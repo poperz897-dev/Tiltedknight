@@ -12,3 +12,7 @@
 * Colour matched to the Gemini ground (tone-on-tone, hue follows the local green): sprigs ~8-20% darker than the green under them (teal-leaning in shade),
   light flicks only ~5-13% lighter (same hue), clumps at the ground's own value in shade and a little lighter in sun. Drawn with partial alpha.
 * About 40% fewer marks and about half the clumps (`BLD_CFG.markCell/clumpCell` and the `dn` density lines in `dBlades`).
+
+## v13c – back to even coverage, Gemini's own colours
+* v13b was too thin and too flat. Coverage is even over all the green again (only a gentle density wobble), about the v13a spread with slightly fewer marks.
+* Colours = the blades' own ratio to the green they were cut from (what Gemini painted), no extra tinting. Blue lift is capped so flicks stay yellow-green on dark ground.
