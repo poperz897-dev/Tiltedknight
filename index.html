@@ -516,12 +516,12 @@ function dBushes(x,R,nx,nz,ox,oy){                // SPECIAL-TERRAIN bush sprite
   const m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return;
   const n00=m11/det,n01=-m01/det,n10=-m10/det,n11=m00/det;                                      // inverse: screen pixels -> chunk pixels, so the picture comes out undistorted
   const K=56/PTP/250,pts=[],CN=3,CP=PCS/CN;      // smaller than the stumps; CN x CN cells per chunk, at most one bush per cell
-  for(let cj=0;cj<CN;cj++)for(let ci=0;ci<CN;ci++){const k=(R()*L.length)|0,sc=.88+R()*.24,fl=R()<.5,ju=R(),jv=R(),skip=R()<.6;if(skip)continue;   // v12: far fewer shrubs (was 25% skipped), and they now grow in loose thickets instead of everywhere
+  for(let cj=0;cj<CN;cj++)for(let ci=0;ci<CN;ci++){const k=(R()*L.length)|0,sc=.88+R()*.24,fl=R()<.5,ju=R(),jv=R(),skip=R()<.8;if(skip)continue;   // v12: far fewer shrubs (was 25% skipped), and they now grow in loose thickets instead of everywhere
     const im=L[k],hw=im.naturalWidth*K*sc*PTP/2+6,u=ci*CP+hw+ju*Math.max(0,CP-2*hw),v=cj*CP+CP*.3+jv*CP*.4;   // the whole bush stays inside its own cell, so two never overlap
     pts.push({u,v,k,sc,fl});}
   pts.sort((a,b)=>a.v-b.v);
   for(const p of pts){const im=L[p.k],ww=im.naturalWidth*K*p.sc,sw=ww*Math.abs(u1[0]-o[0]),sh=sw*im.naturalHeight/im.naturalWidth;   // same shape, and same size relative to the other bushes, as on your sheet
-    if(!seen(p.u,p.v,ww*PTP,ox,oy))continue;{const wx=X0+nx*PCH+p.u/PTP,wz=Z0+nz*PCH+p.v/PTP;if(dirtAt(wx,wz)>.6||forestW(wx,wz)<.6||vnoise(wx*.07+3,wz*.07-8,PG.seed+444)<.4||Math.hypot(wx-SHOW.x,wz-SHOW.z)<SHOW.r+1||!mushOK(wx,wz)||pathField(wx,wz)>.04||pathField(wx+.55,wz)>.04||pathField(wx-.55,wz)>.04||pathField(wx,wz-.45)>.04||pathField(wx,wz+.2)>.04)continue;}
+    if(!seen(p.u,p.v,ww*PTP,ox,oy))continue;{const wx=X0+nx*PCH+p.u/PTP,wz=Z0+nz*PCH+p.v/PTP;if(dirtAt(wx,wz)>.6||forestW(wx,wz)<.6||vnoise(wx*.07+3,wz*.07-8,PG.seed+444)<.5||Math.hypot(wx-SHOW.x,wz-SHOW.z)<SHOW.r+1||!mushOK(wx,wz)||pathField(wx,wz)>.04||pathField(wx+.55,wz)>.04||pathField(wx-.55,wz)>.04||pathField(wx,wz-.45)>.04||pathField(wx,wz+.2)>.04)continue;}
     x.save();x.translate(p.u+ox,p.v+oy);x.transform(n00,n10,n01,n11,0,0);if(p.fl)x.scale(-1,1);
     x.drawImage(im,-sw/2,-sh*.8,sw,sh);x.restore();}}
 function dLitter(x,R,nx,nz,ox,oy){if(PG.ref)return dLitterRef(x,R,nx,nz,ox,oy);              // small green leaf ovals in loose piles

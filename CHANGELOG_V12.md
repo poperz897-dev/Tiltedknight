@@ -33,6 +33,14 @@ The map is now **192 x 192 tiles** (3 x 3 times the old 64 x 64) with five biome
 ## Cutout pack
 The cacti, bones, snow bush / rocks / spires, glowing mushrooms and cave crystals are your own cutouts (`assets/world/cutouts`), placed as normal depth-sorted props. They replaced the versions I had painted with code. Size: `WP_CUT_SCALE` and the `k` values in `WP_TABLE`; how many: `WP.density`. The small grass tufts, drifts, cracks, ripples and spores on the ground are still painted by code (`biomes.js`) because there is no art for them.
 
+## Trees
+Two tree sprites (`assets/world/cutouts/tree_a.png`, `tree_b.png`, cut out of your Gemini images) grow only in the forest biome, in loose groves with open meadows between. They keep off spawn, the clearing and the paths. Size: `WP_TREE_K`; how many: `WP_CAP` (tree_a / tree_b) and their weight in `WP_TABLE[0]`.
+
+## No spam
+* `WP_CAP` is a hard limit per sprite shape for the whole world (tinted copies count toward the same limit), and sites are visited in random order so every biome gets its share.
+* Measured with a sliding screen-sized window: about 5 to 9 props per screen on average and never more than 16; no single sprite more than 5 or 6 in one screen. Total about 600 props on the 192 x 192 map (it was about 1050).
+* Painted ground shrubs are rarer again (80% skipped, thicket noise threshold raised).
+
 ## Fewer repeats
 Props are chosen per site with a penalty for every prop of the same type nearby, plus minimum spacing, so one asset cannot dominate an area. A low-frequency "thicket" noise leaves open meadows between clumps.
 
