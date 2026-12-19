@@ -667,7 +667,69 @@ function dGrass(x,R,nx,nz,ox,oy){
     }
     x.restore();}
 }
-const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dGrass,dTufts,dBushes,dFlowers];   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
+// ---- V13 painted grass blades. Redrawn in code to match how the reference paints grass: NO outline, every blade is a tapered leaf filled with a gradient (darker at the base, lighter and a bit more yellow at the tip)
+// taken from the ground colour underneath it, so the blades read as part of the green paint. Each clump mixes dark / mid / light blades. Four kinds: tiny fans, medium clumps, rare tall clumps, soft blurred "grass mass" washes.
+// GP_DENS: 1 = default amount per kind. GP_SIZE scales all blade sizes (screen px at the default zoom).
+const GP_DENS={tiny:1,mid:1,tall:1,mass:1,edge:1},GP_SIZE=1;
+function gpHsl(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;}return[h,s,l];}
+function gpRgb(h,s,l){h=(((h%360)+360)%360)/360;const f=(p,q,t)=>{t=(t%1+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p;},q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;return[255*f(p,q,h+1/3),255*f(p,q,h),255*f(p,q,h-1/3)];}
+const gpCss=(c,a)=>'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+(a===undefined?1:a)+')';
+function gpTones(g,m){                      // g = ground colour, m 0 (dark shade) .. 1 (sunlit) -> [base colour, tip colour]: the ground's own green family, pulled toward a true green so khaki / olive ground does not give khaki blades
+  const[h,s,l]=gpHsl(g[0],g[1],g[2]),h0=h<112?h+(112-h)*.6:h+(122-h)*.2,hue=h0+(1-m)*5-m*9,sat=Math.min(.72,Math.max(s*(1.05+.2*m),.3+.14*m)),clamp=v=>Math.max(.06,Math.min(.8,v));
+  return[gpRgb(hue,sat,clamp(l*(.6+.3*m))),gpRgb(hue-5,Math.min(.78,sat*1.08),clamp(l*(.86+.42*m)+.02))];}
+function gpBlade(x,bx,by,h,w,ang,bend,tb,al){
+  const N=8,sa=Math.sin(ang),ca=Math.cos(ang),tx=bx+sa*h+bend*.3,ty=by-ca*h,mx=bx+sa*h*.45+bend,my=by-ca*h*.45,L=[],Rr=[];
+  for(let i=0;i<=N;i++){const t=i/N,u=1-t,px=u*u*bx+2*u*t*mx+t*t*tx,py=u*u*by+2*u*t*my+t*t*ty,dx=2*u*(mx-bx)+2*t*(tx-mx),dy=2*u*(my-by)+2*t*(ty-my),l=Math.hypot(dx,dy)||1,
+      ww=w*(t<.22?.38+.62*t/.22:Math.pow(Math.max(0,1-(t-.22)/.78),.85));L.push([px-dy/l*ww,py+dx/l*ww]);Rr.push([px+dy/l*ww,py-dx/l*ww]);}
+  const gr=x.createLinearGradient(bx,by,tx,ty);gr.addColorStop(0,gpCss(tb[0]));gr.addColorStop(1,gpCss(tb[1]));
+  x.globalAlpha=al;x.fillStyle=gr;x.beginPath();x.moveTo(L[0][0],L[0][1]);for(const q of L)x.lineTo(q[0],q[1]);for(let i=N;i>=0;i--)x.lineTo(Rr[i][0],Rr[i][1]);x.closePath();x.fill();
+  if(w>2.6){x.globalAlpha=al*.3;x.strokeStyle=gpCss(tb[1]);x.lineWidth=Math.max(.8,w*.32);x.beginPath();x.moveTo(L[1][0],L[1][1]);for(let i=2;i<=N-2;i++)x.lineTo(L[i][0],L[i][1]);x.stroke();   // soft lit side
+    x.globalAlpha=al*.22;x.strokeStyle=gpCss(tb[0]);x.lineWidth=Math.max(.7,w*.2);x.beginPath();x.moveTo(bx,by);x.quadraticCurveTo(mx,my,bx+(tx-bx)*.82,by+(ty-by)*.82);x.stroke();}   // faint midrib
+  x.globalAlpha=1;}
+const GP_KIND={tiny:{n:[3,5],h:[15,26],w:[1.5,2.3],bs:9,sp:.95,al:.78,blur:.35,m:.5},mid:{n:[5,8],h:[34,54],w:[2.8,4.2],bs:20,sp:1.1,al:.88,blur:.4,m:.5},tall:{n:[6,10],h:[74,112],w:[5,7.5],bs:36,sp:1.05,al:.94,blur:.45,m:.55}};
+function gpClump(x,g,kind,sc,mood,seed){
+  const K=GP_KIND[kind],q=mulb(seed),n=K.n[0]+((q()*(K.n[1]-K.n[0]+1))|0),B=[];
+  for(let k=0;k<n;k++){const f=n>1?k/(n-1)-.5:0,tall=1-.38*Math.abs(f)*2;
+    B.push({f,bx:f*K.bs*sc*(.85+q()*.3)+(q()-.5)*2,h:(K.h[0]+q()*(K.h[1]-K.h[0]))*sc*tall,w:(K.w[0]+q()*(K.w[1]-K.w[0]))*sc,ang:f*K.sp+(q()-.5)*.35,bend:(q()-.5)*.5*K.h[1]*sc*.35+f*6*sc,m:Math.max(0,Math.min(1,mood+(q()-.5)*.75-Math.abs(f)*.25)),by:(q()-.5)*3*sc});}
+  B.sort((a,b)=>Math.abs(b.f)-Math.abs(a.f));          // outer (back) blades first, brightest centre blades last
+  x.filter='blur('+K.blur+'px)';
+  if(kind==='tall'||kind==='mid'){const bt=gpTones(g,.15)[0];x.fillStyle=gpCss(bt,kind==='tall'?.22:.14);x.beginPath();x.ellipse(0,1,K.bs*sc*.95,K.bs*sc*.26,0,0,6.283);x.fill();}   // soft contact shade, same hue as the ground
+  for(const b of B)gpBlade(x,b.bx,b.by,b.h,b.w,b.ang,b.bend,gpTones(g,b.m),K.al);
+  x.filter='none';}
+function gpMass(x,g,sc,mood,seed){                    // a soft blurred wash of short blades, like the lighter yellow-green bloom the reference paints near the paths
+  const q=mulb(seed),t=gpTones(g,mood),n=10+((q()*8)|0);x.filter='blur(1.5px)';
+  const gr=x.createRadialGradient(0,-3,1,0,-3,38*sc);gr.addColorStop(0,gpCss(t[1],.2));gr.addColorStop(1,gpCss(t[1],0));x.save();x.scale(1,.42);x.fillStyle=gr;x.beginPath();x.arc(0,-6,38*sc,0,6.283);x.fill();x.restore();
+  for(let k=0;k<n;k++){const f=q()-.5,m=Math.max(0,Math.min(1,mood+(q()-.5)*.6));gpBlade(x,f*52*sc,(q()-.5)*7*sc,(13+q()*15)*sc,(1.7+q()*1.4)*sc,f*.9+(q()-.5)*.5,(q()-.5)*7,gpTones(g,m),.3);}
+  x.filter='none';}
+function dGrassPaint(x,R,nx,nz,ox,oy){
+  if(!PG.ref)return;
+  const cx=X0+nx*PCH+PCH/2,cz=Z0+nz*PCH+PCH/2,o=P(cx,0,cz),u1=P(cx+1,0,cz),v1=P(cx,0,cz+1);
+  const m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return;
+  const n00=m11/det,n01=-m01/det,n10=-m10/det,n11=m00/det,X=X0+nx*PCH,Z=Z0+nz*PCH,L=[];
+  const th=(wx,wz)=>sstep(.3,.72,vnoise(wx*.06+3.7,wz*.06-9.2,PG.seed+701));                 // "thicket" noise: lush stretches and open stretches
+  const grassy=(wx,wz)=>dirtAt(wx,wz)<.12&&pathField(wx,wz)<.03&&mushOK(wx,wz);
+  // every random number is drawn before any test, so a chunk and its neighbours replay the same marks
+  for(let i=0;i<4;i++){const u=R()*PCS,v=R()*PCS,p=R(),sc=.8+R()*.4,fl=R(),wx=X+u/PTP,wz=Z+v/PTP;
+    if(p<.4*GP_DENS.tall*th(wx,wz)&&grassy(wx,wz)&&grassy(wx+1.3,wz)&&grassy(wx-1.3,wz)&&grassy(wx,wz+.6)&&grassy(wx,wz-1))L.push({u,v,k:'tall',sc,m:.45+fl*.3,seed:((u*13+v*7)|0)+11});}
+  for(let i=0;i<9;i++){const u=R()*PCS,v=R()*PCS,p=R(),sc=.8+R()*.4,fl=R(),wx=X+u/PTP,wz=Z+v/PTP;
+    if(p<(.2+.6*th(wx,wz))*GP_DENS.mid&&grassy(wx,wz)&&grassy(wx+.8,wz)&&grassy(wx-.8,wz)&&grassy(wx,wz-.6))L.push({u,v,k:'mid',sc,m:.3+fl*.55,seed:((u*17+v*3)|0)+23});}
+  for(let i=0;i<38;i++){const u=R()*PCS,v=R()*PCS,p=R(),sc=.8+R()*.5,fl=R(),wx=X+u/PTP,wz=Z+v/PTP;
+    if(p<(.25+.5*th(wx,wz))*GP_DENS.tiny&&grassy(wx,wz))L.push({u,v,k:'tiny',sc,m:.15+fl*.8,seed:((u*5+v*19)|0)+37});}
+  for(let i=0;i<7;i++){const u=R()*PCS,v=R()*PCS,p=R(),sc=.8+R()*.5,fl=R(),wx=X+u/PTP,wz=Z+v/PTP;
+    if(p<(.15+.55*th(wx,wz))*GP_DENS.mass&&grassy(wx,wz))L.push({u,v,k:'mass',sc,m:.35+fl*.5,seed:((u*3+v*11)|0)+53});}
+  // along the sand paths and the clearing border (what dTufts and the old hand marks did): small fans leaning out of the edge
+  const rv=[];for(let i=0;i<600;i++)rv.push(R());
+  const cand=[];for(let i=0;i<150;i++){const u=rv[i*4]*PCS,v=rv[i*4+1]*PCS,k1=rv[i*4+2],k2=rv[i*4+3];if(k1>.6*GP_DENS.edge)continue;
+    const wx=X+u/PTP,wz=Z+v/PTP,c=pathField(wx,wz),so=dirtAt(wx,wz);if(!((c>.04&&c<.8)||(so>.1&&so<.5))||so>.55||!mushOK(wx,wz))continue;
+    let near=0;for(const q of cand)if(Math.abs(q.u-u)<34&&Math.abs(q.v-v)<20){near=1;break;}if(near)continue;
+    cand.push({u,v});L.push({u,v,k:k2<.55?'tiny':'mid',sc:.75+k2*.4,m:.4+k1*.6,seed:((u*7+v*13)|0)+71});}
+  L.sort((a,b)=>a.v-b.v);
+  for(const t of L){const[wx,wz]=wxz(nx,nz,t.u,t.v);if(!seen(t.u,t.v,130,ox,oy))continue;
+    const g=groundColRef(wx,wz);
+    x.save();x.translate(t.u+ox,t.v+oy);x.transform(n00,n10,n01,n11,0,0);
+    if(t.k==='mass')gpMass(x,g,t.sc*GP_SIZE,t.m,t.seed);else gpClump(x,g,t.k,t.sc*GP_SIZE,t.m,t.seed);
+    x.restore();}}
+const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dGrassPaint,dBushes,dFlowers];   // V13: dGrass + dTufts replaced by dGrassPaint;   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
 function paintDecor(x,cx,cz){                   // layer by layer, neighbours in a fixed order, so overlaps look the same in both chunks that share them
   const run=ctx=>PG_LAYERS.forEach((fn,li)=>{for(let nz=cz-1;nz<=cz+1;nz++)for(let nx=cx-1;nx<=cx+1;nx++){
     if(nx<0||nz<0||nx>=PN||nz>=PN)continue;
