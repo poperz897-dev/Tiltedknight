@@ -6,7 +6,7 @@
 //  * biome variants of your art are made at load time by recolouring (frosted bushes, bleached desert wood, blue/purple mushroom groups, dark cave rocks ...)
 // Edit WP_TABLE to change what grows where. Weights are relative, k = tiles per picture pixel (same meaning as SHOWLIST in index.html), r = footprint radius in tiles.
 
-const WP={seed:1,density:{0:.5,1:.5,2:.5,3:.62,4:.4},locked:true};          // density = chance a candidate site gets a prop, per biome (forest is lower: it already has painted grass and shrubs)
+const WP={seed:1,density:{0:.5,1:.95,2:.85,3:1,4:.8},locked:true};          // density = chance a candidate site gets a prop, per biome (forest is lower: it already has painted grass and shrubs)
 // ---- recolour recipes: [blend mode, colour, alpha]; the silhouette of the original sprite is always kept ----
 const WP_TINT={
   frost:  [['saturation','#808080',.45],['color','#a9d2f4',.62],['screen','#ffffff',.26]],
@@ -21,40 +21,53 @@ const WP_TINT={
   violetRock:[['color','#8466d8',.66],['screen','#b8a4ff',.1]],
   cave:   [['color','#4b5a8c',.62],['multiply','#9aa0c8',1]],
   caveCap:[['hue','#2fb8c8',1],['multiply','#8890b8',1]]};
-// biome -> list of [base sprite, tint recipe or null, k, weight, footprint radius]
+// ---- your cutout pack (assets/world/cutouts): registered as props at load. ay = where the ground contact sits (0 top .. 1 bottom), fx/fz = footprint for depth sorting ----
+const WP_CUTOUTS=[
+  ['cactus_tall_branching',.93,.26,.14],['cactus_round_flowering',.9,.34,.2],['cactus_prickly_pear',.9,.34,.2],
+  ['bones_horned_skull',.8,.4,.26],['bones_horned_skull_variant',.8,.4,.26],['bones_ribcage',.78,.42,.24],['bones_ribcage_skull',.8,.42,.26],['bones_ribcage_skull_variant',.8,.42,.26],['bones_ribcage_variant',.78,.42,.24],
+  ['snow_bush',.9,.38,.22],['snow_ice_rocks',.86,.4,.24],['snow_ice_spires',.9,.34,.2],
+  ['mushroom_blue',.9,.3,.18],['mushrooms_pink_cluster',.9,.3,.18],['mushrooms_purple_orange_cluster',.9,.3,.18],
+  ['crystals_amber_blue',.88,.34,.2],['crystals_purple',.88,.32,.18],['crystals_turquoise_purple',.88,.34,.2]];
+// biome -> list of [sprite, tint recipe or null, k, weight, footprint radius]   (k = tiles per picture pixel)
 const WP_TABLE={
   0:[['stump',null,.0055,1,1.3],['log',null,.0055,.8,1.7],['hollow',null,.0055,.45,1.4],
      ['berry_bush_small',null,.0075,1,1.4],['berry_bush_small_mirror',null,.0075,1,1.4],['berry_bush_double',null,.0075,.55,1.9],['berry_bush_double_mirror',null,.0075,.55,1.9],
      ['special_bush_a_r3c3',null,.0038,.9,1],['special_bush_a_r4c4',null,.0038,.8,1],['special_bush_b_r1c1',null,.0038,.8,1],['special_bush_b_r2c1',null,.0038,.7,1],['special_bush_a_r2c4',null,.0038,.6,1],['special_bush_a_r3c1',null,.0038,.6,1],
      ['mushroom_group_left',null,.0021,.45,1.3],['mushroom_group_right',null,.0023,.4,1],
      ['stepstone_2',null,.0058,.3,.9],['stepstone_4',null,.0045,.3,.9],['terrain_rock_slab',null,.0011,.35,1.6]],
-  1:[['special_bush_a_r3c3','frost',.0038,1,1],['special_bush_b_r1c1','frost',.0038,.9,1],['special_bush_a_r3c1','frost',.0038,.7,1],['special_bush_b_r2c1','frost',.0038,.7,1],
-     ['stump','frost',.0055,.7,1.3],['log','frost',.0055,.55,1.7],['berry_bush_small','frost',.0075,.6,1.4],
-     ['terrain_rock_slab','frostRock',.0012,1.4,1.7],['stepstone_2','frostRock',.0058,.7,.9],['stepstone_4','frostRock',.0045,.7,.9],['stepstone_5','frostRock',.008,.5,.6],['hollow','frost',.0055,.25,1.4]],
-  2:[['special_bush_a_r3c3','scorch',.0038,1,1],['special_bush_b_r1c1','scorch',.0038,.8,1],['special_bush_a_r4c4','scorch',.0038,.8,1],['special_bush_a_r3c1','scorch',.0038,.6,1],
-     ['stump','bleach',.0055,.8,1.3],['log','bleach',.0055,.7,1.7],['hollow','bleach',.0055,.35,1.4],
-     ['terrain_rock_slab','sandrock',.0012,1.3,1.7],['stepstone_2','sandrock',.0058,.7,.9],['stepstone_4','sandrock',.0045,.6,.9],['stepstone_5','sandrock',.008,.5,.6]],
-  3:[['mushroom_group_left','blueCap',.0023,1.2,1.4],['mushroom_group_right','blueCap',.0025,1,1],['mushroom_group_left','purpCap',.0023,.9,1.4],['mushroom_group_right','purpCap',.0025,.8,1],
-     ['special_bush_a_r3c3','violet',.0038,.8,1],['special_bush_b_r1c1','violet',.0038,.7,1],['special_bush_a_r4c4','violet',.0038,.6,1],
-     ['stump','violetWood',.0055,.5,1.3],['log','violetWood',.0055,.45,1.7],['berry_bush_small','violet',.0075,.35,1.4],
-     ['terrain_rock_slab','violetRock',.0011,.55,1.6],['stepstone_2','violetRock',.0058,.45,.9]],
-  4:[['terrain_rock_slab','cave',.0012,1.3,1.7],['stepstone_2','cave',.0058,.8,.9],['stepstone_4','cave',.0045,.8,.9],['stepstone_5','cave',.008,.6,.6],
-     ['stump','cave',.0055,.3,1.3],['mushroom_group_left','caveCap',.0021,.4,1.3],['special_bush_a_r3c1','cave',.0038,.4,1]]};
-// small hand-placed scenes (one "camp" per spot): [type, dx, dz, k, tint]
+  1:[['snow_bush',null,.0075,1.3,1.1],['snow_ice_rocks',null,.0085,1.2,1.6],['snow_ice_spires',null,.009,1.1,1.1],
+     ['special_bush_a_r3c3','frost',.0038,.3,1],['special_bush_b_r1c1','frost',.0038,.25,1],['stump','frost',.0055,.35,1.3],['log','frost',.0055,.3,1.7],
+     ['terrain_rock_slab','frostRock',.0012,.5,1.7],['stepstone_2','frostRock',.0058,.4,.9],['stepstone_5','frostRock',.008,.3,.6]],
+  2:[['cactus_tall_branching',null,.0095,1.1,.9],['cactus_round_flowering',null,.008,.8,1],['cactus_prickly_pear',null,.0085,.9,1.1],
+     ['bones_horned_skull',null,.0075,.3,1.3],['bones_horned_skull_variant',null,.0075,.3,1.3],['bones_ribcage',null,.0075,.25,1.4],['bones_ribcage_skull',null,.0072,.22,1.5],['bones_ribcage_skull_variant',null,.007,.22,1.5],['bones_ribcage_variant',null,.0075,.25,1.4],
+     ['special_bush_a_r3c3','scorch',.0038,.45,1],['special_bush_b_r1c1','scorch',.0038,.4,1],['stump','bleach',.0055,.4,1.3],['log','bleach',.0055,.35,1.7],
+     ['terrain_rock_slab','sandrock',.0012,.8,1.7],['stepstone_2','sandrock',.0058,.5,.9],['stepstone_5','sandrock',.008,.4,.6]],
+  3:[['mushroom_blue',null,.0078,1.3,1.4],['mushrooms_pink_cluster',null,.0075,1.1,1.4],['mushrooms_purple_orange_cluster',null,.0078,1.1,1.5],
+     ['mushroom_group_left','blueCap',.0023,.45,1.4],['mushroom_group_right','purpCap',.0025,.4,1],['crystals_purple',null,.0062,.3,1],
+     ['special_bush_a_r3c3','violet',.0038,.4,1],['stump','violetWood',.0055,.3,1.3],['terrain_rock_slab','violetRock',.0011,.35,1.6],['stepstone_2','violetRock',.0058,.3,.9]],
+  4:[['crystals_amber_blue',null,.0072,1.2,1.2],['crystals_purple',null,.0068,1.2,1.1],['crystals_turquoise_purple',null,.0068,1.2,1.2],
+     ['terrain_rock_slab','cave',.0012,1.1,1.7],['stepstone_2','cave',.0058,.8,.9],['stepstone_4','cave',.0045,.8,.9],['stepstone_5','cave',.008,.6,.6],
+     ['stump','cave',.0055,.25,1.3],['mushroom_group_left','caveCap',.0021,.35,1.3]]};
+// small hand-placed scenes (one "camp" per spot): [sprite, dx, dz, k, tint]
 const WP_POI={
   0:[[['item_vine_crate',0,0,.0056],['item_coin',-.9,.8,.0036],['item_coin',-.3,1.1,.0036],['item_coin',.4,.9,.0036],['log',1.9,-.5,.0055],['item_apple',-1.6,.4,.004]],
      [['item_potion_health',0,0,.0027],['stump',-1.3,.2,.0055],['item_apple',.9,.5,.004]]],
-  1:[[['terrain_rock_slab',0,0,.0013,'frostRock'],['item_flame_gem',0,-.35,.0048],['stepstone_2',-2,.8,.0058,'frostRock'],['stepstone_4',2.1,.6,.0045,'frostRock']],
-     [['item_vine_crate',0,0,.0056,'frost'],['item_coin',-.9,.9,.0036],['item_coin',.6,1,.0036]]],
-  2:[[['item_vine_crate',0,0,.0056,'bleach'],['item_potion_health',1.4,.3,.0027],['terrain_rock_slab',-1.8,.4,.0011,'sandrock'],['item_coin',-.3,1,.0036]],
-     [['log',0,0,.0055,'bleach'],['item_coin',-.8,.8,.0036],['item_coin',-.2,1.1,.0036],['item_coin',.5,.9,.0036]]],
-  3:[[['creature_mushroom',0,0,.0045],['creature_mushroom',2.3,.7,.0045],['mushroom_group_left',-2.6,-.6,.0023,'blueCap'],['item_flame_gem',.8,1.3,.0048]],
-     [['creature_mushroom',0,0,.0045],['mushroom_group_right',1.9,.1,.0025,'purpCap'],['item_potion_health',-1.2,.9,.0027]]],
-  4:[[['item_vine_crate',0,0,.0056,'cave'],['item_coin',-.9,.8,.0036],['item_flame_gem',1.5,.5,.0048],['terrain_rock_slab',-2.3,.2,.0011,'cave']]]};
+  1:[[['snow_ice_rocks',0,0,.0085],['item_flame_gem',0,-.4,.0048],['snow_ice_spires',2.2,.6,.009],['snow_bush',-2,.7,.0075]],
+     [['item_vine_crate',0,0,.0056,'frost'],['item_coin',-.9,.9,.0036],['item_coin',.6,1,.0036],['snow_bush',2,.3,.0075]]],
+  2:[[['bones_ribcage_skull',0,0,.0072],['item_vine_crate',2.2,.4,.0056,'bleach'],['item_potion_health',-1.8,.5,.0027],['item_coin',.3,1.3,.0036]],
+     [['bones_horned_skull',0,0,.0075],['cactus_tall_branching',2.2,-.2,.0095],['item_coin',-.8,.9,.0036],['item_coin',-.2,1.2,.0036],['item_coin',.5,1,.0036]]],
+  3:[[['mushrooms_pink_cluster',-2.4,-.5,.0075],['creature_mushroom',0,0,.0045],['creature_mushroom',2.3,.7,.0045],['item_flame_gem',.8,1.4,.0048]],
+     [['mushroom_blue',2.4,.1,.0078],['creature_mushroom',0,0,.0045],['item_potion_health',-1.3,.9,.0027]]],
+  4:[[['crystals_amber_blue',-2.2,-.1,.0072],['item_vine_crate',0,0,.0056,'cave'],['item_coin',-.9,.9,.0036],['item_flame_gem',1.5,.6,.0048],['crystals_purple',2.7,-.2,.0068]]]};
 
+const WP_CUT_SCALE=1.45;
 const WP_VARIANTS=new Map();            // id -> {base,tint}
 const vid=(base,tint)=>tint?base+'__'+tint:base;
 function registerWorldVariants(){
+  if(!WP.scaled){WP.scaled=1;const C=new Set(WP_CUTOUTS.map(c=>c[0]));            // the cutouts are the landmark objects, so they get a size boost (WP_CUT_SCALE) on top of the k values in the tables
+    for(const b in WP_TABLE)for(const r of WP_TABLE[b])if(C.has(r[0])){r[2]*=WP_CUT_SCALE;r[4]*=1.3;}
+    for(const b in WP_POI)for(const sc of WP_POI[b])for(const r of sc)if(C.has(r[0]))r[3]*=WP_CUT_SCALE;}
+  for(const[id,ay,fx,fz]of WP_CUTOUTS)defType(id,'assets/world/cutouts/'+id+'.png',{ay,fx,fz,count:0});
   const want=new Set();
   for(const b in WP_TABLE)for(const r of WP_TABLE[b])if(r[1])want.add(r[0]+'|'+r[1]);
   for(const b in WP_POI)for(const sc of WP_POI[b])for(const r of sc)if(r[4])want.add(r[0]+'|'+r[4]);

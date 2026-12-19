@@ -121,7 +121,8 @@ function evictChunks(){if(pgChunks.size<200)return;for(const[k,ch]of pgChunks)if
 
 // ======== BIOME GROUND DECOR (painted into each 8x8-tile chunk, like the forest's grass and pebbles) ========
 // Same rules as the forest layers: a fixed number of random numbers is drawn per object BEFORE any test, so two chunks that share an edge paint identical objects there.
-// Flat things (drifts, ripples, cracks, spores) are painted on the floor; upright things (crystals, cacti, mushrooms, tufts) use the same "stand-up" transform as the forest tufts.
+// Flat things (drifts, ripples, cracks, spores) are painted on the floor; upright grass tufts use the same "stand-up" transform as the forest tufts.
+// The big landmark objects (cacti, crystals, mushrooms, bones, snow rocks) are NOT painted any more: they are your cutout sprites in assets/world/cutouts, placed by props_world.js.
 function uprF(nx,nz){const cx=X0+nx*PCH+PCH/2,cz=Z0+nz*PCH+PCH/2,o=P(cx,0,cz),u1=P(cx+1,0,cz),v1=P(cx,0,cz+1),
   m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return null;
   return{n00:m11/det,n01:-m01/det,n10:-m10/det,n11:m00/det,un:Math.abs(u1[0]-o[0])/PTP};}
@@ -161,18 +162,6 @@ function dIceTufts(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
       for(let b=0;b<nb;b++){const f=nb>1?b/(nb-1)-.5:0,bx=f*w*.7,L=14+q()*16,lean=f*10+(q()-.5)*6;
         for(const[c,s]of[['rgba(88,130,178,.95)',1],['rgba(198,228,248,.95)',.5]]){x.fillStyle=c;x.beginPath();x.moveTo(bx-1.5*s,0);x.quadraticCurveTo(bx+lean*.3,-L*.55,bx+lean,-L);x.quadraticCurveTo(bx+lean*.3+1.5*s,-L*.55,bx+1.5*s,0);x.fill();}
         x.fillStyle='#fff';x.beginPath();x.arc(bx+lean,-L,1.5,0,6.283);x.fill();}});}}
-function crystalCluster(x,w,h,base,lite,dark,glow){   // upright faceted crystals, origin at the base
-  glowDot(x,0,-h*.45,h*.9,glow,.28);contactShadow(x,w*.7,.3);
-  const sh=[[0,0,1],[-.55,-.1,.62],[.5,-.05,.7],[-.25,.1,.46],[.28,.12,.4]];
-  for(const[dx,dy,sc]of sh){const cw=w*.26*sc+3,ch=h*sc,bx=dx*w*.5,by=dy*10;
-    x.fillStyle=rgba(dark,.97);x.beginPath();x.moveTo(bx,by);x.lineTo(bx+cw,by-ch*.18);x.lineTo(bx+cw*.62,by-ch*.82);x.lineTo(bx,by-ch);x.closePath();x.fill();   // shaded face
-    x.fillStyle=rgba(base,.97);x.beginPath();x.moveTo(bx,by);x.lineTo(bx-cw,by-ch*.2);x.lineTo(bx-cw*.6,by-ch*.82);x.lineTo(bx,by-ch);x.closePath();x.fill();   // lit face
-    x.fillStyle=rgba(lite,.9);x.beginPath();x.moveTo(bx-cw*.6,by-ch*.82);x.lineTo(bx,by-ch);x.lineTo(bx+cw*.2,by-ch*.84);x.lineTo(bx-cw*.2,by-ch*.7);x.closePath();x.fill();   // bright tip
-    x.strokeStyle=rgba(dark,.8);x.lineWidth=1;x.beginPath();x.moveTo(bx,by);x.lineTo(bx,by-ch);x.stroke();}}
-function dIceCrystals(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
-  for(let i=0;i<14;i++){const u=R()*PCS,v=R()*PCS,h=34+R()*46,k=R();if(k>.36||!seen(u,v,90,ox,oy))continue;
-    const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_ICE)<.65||vnoise(wx*.06+7,wz*.06,PG.seed+511)<.52)continue;
-    upr(x,F,u,v,ox,oy,()=>crystalCluster(x,h*.8,h,[150,214,244],[236,252,255],[70,128,188],[120,210,255]));}}
 
 // ---------- DESERT ----------
 function dDuneRipples(x,R,nx,nz,ox,oy){x.lineCap='round';
@@ -199,28 +188,8 @@ function dDryTufts(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
     upr(x,F,u,v,ox,oy,()=>{const q=rng(sd|0);contactShadow(x,w*.5,.2);
       for(let b=0;b<nb;b++){const f=nb>1?b/(nb-1)-.5:0,bx=f*w*.6,L=12+q()*18,lean=f*14+(q()-.5)*8;
         for(const[c,s]of[['rgba(138,104,48,.95)',1],['rgba(222,196,112,.95)',.5]]){x.fillStyle=c;x.beginPath();x.moveTo(bx-1.4*s,0);x.quadraticCurveTo(bx+lean*.3,-L*.55,bx+lean,-L);x.quadraticCurveTo(bx+lean*.3+1.4*s,-L*.55,bx+1.4*s,0);x.fill();}}});}}
-function drawCactus(x,kind,h,w){
-  const G=[76,130,84],D=[44,92,62],L=[132,180,112];
-  const trunk=(cx,cy,tw,th)=>{const gr=x.createLinearGradient(cx-tw,0,cx+tw,0);gr.addColorStop(0,rgba(L,1));gr.addColorStop(.45,rgba(G,1));gr.addColorStop(1,rgba(D,1));
-    x.fillStyle=gr;x.beginPath();x.moveTo(cx-tw,cy);x.lineTo(cx-tw,cy-th+tw);x.arc(cx,cy-th+tw,tw,Math.PI,0);x.lineTo(cx+tw,cy);x.closePath();x.fill();
-    x.strokeStyle=rgba(D,.9);x.lineWidth=1;x.stroke();x.strokeStyle='rgba(30,70,46,.5)';for(const f of[-.5,0,.5]){x.beginPath();x.moveTo(cx+f*tw,cy);x.lineTo(cx+f*tw,cy-th+tw*1.2);x.stroke();}
-    x.fillStyle='rgba(255,244,200,.8)';for(let k=0;k<th/9;k++){x.fillRect(cx-tw*.7+((k*7)%3)*tw*.7,cy-k*9-4,1.2,1.2);}};
-  contactShadow(x,w*1.1,.32);
-  if(kind===0){const tw=w*.5;trunk(0,0,tw,h);                         // saguaro with two arms
-    const arm=(side,ay,len)=>{const ax=side*tw*1.9;x.fillStyle=rgba(G,1);x.strokeStyle=rgba(D,.9);x.lineWidth=1;const aw=tw*.62;
-      x.beginPath();x.moveTo(side*tw*.6,-ay);x.lineTo(ax-side*aw,-ay);x.lineTo(ax-side*aw,-ay-len+aw);x.arc(ax,-ay-len+aw,aw,Math.PI,0,side<0?true:false);x.lineTo(ax+side*aw,-ay+aw*1.4);x.lineTo(side*tw*.6,-ay+aw*1.4);x.closePath();x.fill();x.stroke();};
-    arm(-1,h*.42,h*.34);arm(1,h*.58,h*.28);}
-  else{const r=w*.62;for(let k=0;k<2;k++){const cx=k?r*.9:0,rr=k?r*.7:r;const gr=x.createRadialGradient(cx-rr*.3,-rr*1.1,rr*.1,cx,-rr*.8,rr*1.1);gr.addColorStop(0,rgba(L,1));gr.addColorStop(.6,rgba(G,1));gr.addColorStop(1,rgba(D,1));
-    x.fillStyle=gr;x.beginPath();x.ellipse(cx,-rr*.8,rr,rr*.85,0,0,6.283);x.fill();x.strokeStyle=rgba(D,.9);x.lineWidth=1;x.stroke();
-    x.strokeStyle='rgba(30,70,46,.5)';for(const f of[-.55,0,.55]){x.beginPath();x.ellipse(cx,-rr*.8,rr*Math.abs(f)+.01,rr*.85,0,-1.57,1.57);x.stroke();}
-    x.fillStyle='#f0a0c0';x.beginPath();x.arc(cx,-rr*1.6,rr*.2,0,6.283);x.fill();}}}
-function dCacti(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
-  for(let i=0;i<10;i++){const u=R()*PCS,v=R()*PCS,h=64+R()*50,w=18+R()*8,kind=R()<.62?0:1,k=R();if(k>.3||!seen(u,v,130,ox,oy))continue;
-    const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_DESERT)<.7||desertHard(wx,wz)>.5||vnoise(wx*.07+9,wz*.07-3,PG.seed+611)<.5)continue;
-    upr(x,F,u,v,ox,oy,()=>drawCactus(x,kind,kind?w*1.6:h,kind?w:w));}}
 
 // ---------- MUSHROOM HOLLOW ----------
-const MUSH_CAPS=[[78,116,240],[158,92,230],[62,196,226],[218,112,230],[112,92,236]];
 function dGlowBlotches(x,R,nx,nz,ox,oy){
   for(let i=0;i<16;i++){const u=R()*PCS,v=R()*PCS,r=40+R()*120,t=R(),a=.05+R()*.08,rot=R()*3.14;if(!seen(u,v,r*1.3,ox,oy))continue;
     const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_MUSH)<.35)continue;
@@ -239,25 +208,6 @@ function dGlowTufts(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
       for(let b=0;b<nb;b++){const f=nb>1?b/(nb-1)-.5:0,bx=f*w*.7,L=14+q()*18,lean=f*12+(q()-.5)*8;
         for(const[c,s]of[[d[0],1],[d[1],.5]]){x.fillStyle=rgba(c,.96);x.beginPath();x.moveTo(bx-1.6*s,0);x.quadraticCurveTo(bx+lean*.3,-L*.55,bx+lean,-L);x.quadraticCurveTo(bx+lean*.3+1.6*s,-L*.55,bx+1.6*s,0);x.fill();}
         glowDot(x,bx+lean,-L,5,d[1],.7);}});}}
-function drawMushroom(x,w,col,sd){
-  const q=rng(sd|0),h=w*(.55+q()*.2),sw=w*.2,sh=w*(.45+q()*.35),lite=mixc(col,[255,255,255],.45),dark=mixc(col,[16,10,50],.5),sc=[236,226,255];
-  contactShadow(x,w*.55,.34);
-  const gs=x.createLinearGradient(-sw,0,sw,0);gs.addColorStop(0,rgba([246,238,255],1));gs.addColorStop(1,rgba([156,140,206],1));
-  x.fillStyle=gs;x.beginPath();x.moveTo(-sw*1.2,0);x.quadraticCurveTo(-sw*.7,-sh*.5,-sw*.8,-sh);x.lineTo(sw*.8,-sh);x.quadraticCurveTo(sw*.7,-sh*.5,sw*1.2,0);x.closePath();x.fill();
-  x.strokeStyle='rgba(60,40,110,.7)';x.lineWidth=1;x.stroke();
-  x.fillStyle=rgba(dark,1);x.beginPath();x.ellipse(0,-sh,w*.5,w*.12,0,0,6.283);x.fill();                        // gills
-  const gc=x.createRadialGradient(-w*.15,-sh-h*.8,w*.05,0,-sh-h*.4,w*.6);gc.addColorStop(0,rgba(lite,1));gc.addColorStop(.55,rgba(col,1));gc.addColorStop(1,rgba(dark,1));
-  x.fillStyle=gc;x.beginPath();x.moveTo(-w*.5,-sh);x.bezierCurveTo(-w*.52,-sh-h*1.25,w*.52,-sh-h*1.25,w*.5,-sh);x.bezierCurveTo(w*.3,-sh+h*.14,-w*.3,-sh+h*.14,-w*.5,-sh);x.closePath();x.fill();
-  x.strokeStyle=rgba(mixc(dark,[0,0,30],.5),.85);x.lineWidth=1.2;x.stroke();
-  x.fillStyle='rgba(236,246,255,.88)';for(let k=0;k<4+((q()*3)|0);k++){const a=q()*3.1+.05,rr=q()*.5;x.beginPath();x.ellipse(Math.cos(a+3.14)*w*.34*rr*1.6,-sh-h*(.35+Math.sin(a)*.5*(1-rr*.4)),w*(.04+q()*.05),w*(.03+q()*.03),0,0,6.283);x.fill();}
-  x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.ellipse(-w*.18,-sh-h*.75,w*.14,h*.1,-.5,0,6.283);x.fill();}
-function dMushrooms(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
-  const items=[];
-  for(let i=0;i<16;i++){const u=R()*PCS,v=R()*PCS,w=30+R()*38,n=1+((R()*3)|0),ci=(R()*MUSH_CAPS.length)|0,k=R(),sd=R()*99999,J=[R(),R(),R(),R(),R(),R()];if(k>.32||!seen(u,v,120,ox,oy))continue;
-    const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_MUSH)<.55||vnoise(wx*.08-2,wz*.08+5,PG.seed+711)<.46)continue;items.push({u,v,w,n,ci,sd,J});}
-  items.sort((a,b)=>a.v-b.v);
-  for(const t of items){const sub=[];for(let k=0;k<t.n;k++)sub.push({du:(t.J[k*2]-.5)*t.w*1.5,dv:(t.J[k*2+1]-.3)*t.w*.5,w:t.w*(k?(.4+t.J[k]*.35):1),ci:(t.ci+(k?((t.J[k+3]*3)|0):0))%MUSH_CAPS.length});
-    sub.sort((a,b)=>a.dv-b.dv);for(const s of sub)upr(x,F,t.u+s.du,t.v+s.dv,ox,oy,()=>drawMushroom(x,s.w,MUSH_CAPS[s.ci],t.sd+s.du));}}
 
 // ---------- UNDERGROUND (teaser) ----------
 function dCaveStones(x,R,nx,nz,ox,oy){
@@ -268,13 +218,9 @@ function dCaveStones(x,R,nx,nz,ox,oy){
 function dCaveGlow(x,R,nx,nz,ox,oy){
   for(let i=0;i<10;i++){const u=R()*PCS,v=R()*PCS,r=50+R()*110,t=R(),rot=R()*3.14;if(!seen(u,v,r*1.3,ox,oy))continue;const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_CAVE)<.4)continue;
     softOval(x,u+ox,v+oy,r,r*.5,rot,t<.5?[10,8,22]:t<.8?[70,130,160]:[130,90,190],t<.5?.16:.07);}}
-function dCaveCrystals(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
-  for(let i=0;i<12;i++){const u=R()*PCS,v=R()*PCS,h=30+R()*50,k=R(),vi=R()<.4;if(k>.5||!seen(u,v,100,ox,oy))continue;
-    const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_CAVE)<.65||vnoise(wx*.07+1,wz*.07+8,PG.seed+811)<.5)continue;
-    upr(x,F,u,v,ox,oy,()=>vi?crystalCluster(x,h*.8,h,[170,120,240],[236,214,255],[84,50,150],[170,120,255]):crystalCluster(x,h*.8,h,[90,206,228],[214,252,255],[34,108,140],[90,220,240]));}}
 
-const BIO_DECOR=[null,[dIceDrifts,dIceCracks,dIceSparkle,dIceTufts,dIceCrystals],[dDesertBlotches,dDuneRipples,dDesertCracks,dDesertPebbles,dDryTufts,dCacti],
-  [dGlowBlotches,dSpores,dGlowTufts,dMushrooms],[dCaveGlow,dCaveStones,dCaveCrystals]];
+const BIO_DECOR=[null,[dIceDrifts,dIceCracks,dIceSparkle,dIceTufts],[dDesertBlotches,dDuneRipples,dDesertCracks,dDesertPebbles,dDryTufts],
+  [dGlowBlotches,dSpores,dGlowTufts],[dCaveGlow,dCaveStones]];
 function paintBiomeDecor(x,cx,cz){
   for(let bi=1;bi<NB;bi++){if(biomeRange(cx,cz,bi)<.03)continue;
     BIO_DECOR[bi].forEach((fn,li)=>{for(let nz=cz-1;nz<=cz+1;nz++)for(let nx=cx-1;nx<=cx+1;nx++){

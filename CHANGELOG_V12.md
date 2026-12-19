@@ -20,6 +20,7 @@ The map is now **192 x 192 tiles** (3 x 3 times the old 64 x 64) with five biome
 |---|---|
 | `assets/world/biomes.js` | biome layout, ground colours, ground decor (drifts, cracks, crystals, dunes, cacti, glowing mushrooms ...), minimap |
 | `assets/world/props_world.js` | where your sprites are placed, per biome, and the recoloured variants |
+| `assets/world/cutouts/` | your cutout pack (cacti, bones, snow bushes and rocks, mushrooms, crystals): these are the landmark objects of each biome |
 | `index.html` | map size, forest paint limited to the forest, draw loop only visits what is on screen |
 
 ## Tuning (all near the top of the files)
@@ -28,6 +29,9 @@ The map is now **192 x 192 tiles** (3 x 3 times the old 64 x 64) with five biome
 * **Camps** (crate, coins, potion, mushroom mobs): `WP_POI`. The mushroom hollow has two camps with the red mushroom creature as a static preview.
 * **Shrubs painted on the ground** (the ones that overcrowded): now skipped 60% of the time (was 25%), only inside noisy "thickets", forest biome only. See `dBushes` in `index.html`.
 * **Scatter again** re-rolls all world props. The same seed always gives the same world.
+
+## Cutout pack
+The cacti, bones, snow bush / rocks / spires, glowing mushrooms and cave crystals are your own cutouts (`assets/world/cutouts`), placed as normal depth-sorted props. They replaced the versions I had painted with code. Size: `WP_CUT_SCALE` and the `k` values in `WP_TABLE`; how many: `WP.density`. The small grass tufts, drifts, cracks, ripples and spores on the ground are still painted by code (`biomes.js`) because there is no art for them.
 
 ## Fewer repeats
 Props are chosen per site with a penalty for every prop of the same type nearby, plus minimum spacing, so one asset cannot dominate an area. A low-frequency "thicket" noise leaves open meadows between clumps.
