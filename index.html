@@ -144,6 +144,7 @@ input[type=color]{width:100%;height:32px;box-sizing:border-box;background:#000;b
 </aside>
 <script src="assets/props/props.js"></script>
 <script src="assets/world/biomes.js"></script>
+<script src="assets/ground_blades/blades.js"></script>
 <script src="assets/world/props_world.js"></script>
 <script>
 // log and stump sprites cut out of the preview sheet (background removed)
@@ -667,7 +668,41 @@ function dGrass(x,R,nx,nz,ox,oy){
     }
     x.restore();}
 }
-const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dGrass,dTufts,dBushes,dFlowers];   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
+// ---- V13 REAL grass blades: sprites CUT from the supplied sheets (assets/ground_blades/blades.js, made by docs/tools/v13/extract_blades.py). Nothing is drawn.
+// Each sprite is stored as a ratio colour + alpha, so it is re-toned for the green it lands on: lighter-than-ground flicks (stronger contrast on dark green),
+// darker outlined sprigs on bright green, and the berry-side blade clumps toned from the ground colour. Placement is a jittered world grid (no seams between chunks).
+const BLD={l:[],d:[],c:[],n:0};
+if(typeof BLADES!=='undefined')BLADES.forEach(b=>{const im=new Image();im.onload=()=>{b.im=im;if(++BLD.n===BLADES.length)repaint();};im.src=b.src;(b.t==='c'?BLD.c:b.p==='d'?BLD.d:BLD.l).push(b);});
+const BLD_SC=document.createElement('canvas');BLD_SC.width=BLD_SC.height=128;const BLD_X=BLD_SC.getContext('2d');
+const BLD_CFG={mark:.8,clump:.62,markCell:.5,clumpCell:1.5};          // sprite-pixel -> chunk-pixel scale, and grid cell sizes in tiles
+function bladeDraw(x,b,tone,fl,sc,u,v,M,un){
+  const w=b.w,h=b.h,X=BLD_X;X.globalCompositeOperation='source-over';X.clearRect(0,0,128,128);
+  X.fillStyle='rgb('+Math.min(255,tone[0])+','+Math.min(255,tone[1])+','+Math.min(255,tone[2])+')';X.fillRect(0,0,w,h);
+  X.globalCompositeOperation='multiply';X.drawImage(b.im,0,0);X.globalCompositeOperation='destination-in';X.drawImage(b.im,0,0);X.globalCompositeOperation='source-over';
+  x.save();x.translate(u,v);x.transform(M[0],M[1],M[2],M[3],0,0);x.scale(un*sc*(fl?-1:1),un*sc);x.drawImage(BLD_SC,0,0,w,h,-b.ax,-b.ay,w,h);x.restore();}
+function dBlades(x,R,nx,nz,ox,oy){
+  if(!PG.ref||BLD.n<(typeof BLADES!=='undefined'?BLADES.length:0)||!BLD.l.length)return;
+  const cx=X0+nx*PCH+PCH/2,cz=Z0+nz*PCH+PCH/2,o=P(cx,0,cz),u1=P(cx+1,0,cz),v1=P(cx,0,cz+1);
+  const m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return;
+  const M=[m11/det,-m10/det,-m01/det,m00/det],un=Math.abs(u1[0]-o[0])/PTP,s=PG.seed,items=[];
+  const grid=(cellT,isClump)=>{const N=Math.round(PCH/cellT),cp=PCS/N;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k0=R(),k1=R(),k2=R(),k3=R(),k4=R(),k5=R(),k6=R();      // fixed draws per cell: neighbouring chunks replay the same marks
+      const u=(i+.12+.76*k1)*cp,v=(j+.12+.76*k2)*cp;if(!seen(u,v,50,ox,oy))continue;
+      const[wx,wz]=wxz(nx,nz,u,v),so=dirtAt(wx,wz);if(so>.22)continue;
+      const pa=pathField(wx,wz);if(pa>.05||!mushOK(wx,wz))continue;
+      const c=groundColRef(wx,wz);if(c[1]<c[0]*1.03)continue;                                  // green ground only
+      const L=c[0]*.3+c[1]*.59+c[2]*.11,rim=Math.max(sstep(.02,.2,so)*(1-sstep(.2,.22,so)),sstep(.04,.5,pa)*(1-sstep(.5,1,pa)));
+      if(isClump){const dn=.16+.2*sstep(.3,.75,vnoise(wx*.17+9,wz*.17-3,s+711))+.5*rim;if(k0>dn)continue;
+        const b=BLD.c[(k3*BLD.c.length)|0],t=sstep(70,165,L),kk=1+.12*(1-t),tone=[c[0]*kk*1.03*b.g[0]|0,c[1]*kk*b.g[1]|0,c[2]*kk*.92*b.g[2]|0];
+        items.push({b,tone,fl:k4<.5,sc:BLD_CFG.clump*(.8+.5*k5),u,v});}
+      else{const dn=.2+.6*sstep(.25,.7,vnoise(wx*.23+5,wz*.23-9,s+701))+.3*rim;if(k0>dn)continue;
+        const t=sstep(115,160,L),dark=k3<.34*t&&BLD.d.length,b=dark?BLD.d[(k6*BLD.d.length)|0]:BLD.l[(k6*BLD.l.length)|0];let tone;
+        if(dark)tone=[c[0]*.9|0,c[1]*.92|0,c[2]*.86|0];
+        else{const kb=2.3-1.3*sstep(55,140,L);tone=[c[0]*(1+(b.g[0]-1)*kb)|0,c[1]*(1+(b.g[1]-1)*kb)|0,c[2]*(1+(b.g[2]-1)*kb*.3)|0];}   // darker ground -> stronger lightening
+        items.push({b,tone,fl:k4<.5,sc:BLD_CFG.mark*(.78+.5*k5),u,v});}}};
+  grid(BLD_CFG.markCell,false);grid(BLD_CFG.clumpCell,true);
+  items.sort((a,b)=>a.v-b.v);for(const it of items)bladeDraw(x,it.b,it.tone,it.fl,it.sc,it.u+ox,it.v+oy,M,un);}
+const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dBlades,dBushes,dFlowers];   // V13: drawn blades (dGrass) and drawn path tufts (dTufts) replaced by dBlades = cut-out sprites   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
 function paintDecor(x,cx,cz){                   // layer by layer, neighbours in a fixed order, so overlaps look the same in both chunks that share them
   const run=ctx=>PG_LAYERS.forEach((fn,li)=>{for(let nz=cz-1;nz<=cz+1;nz++)for(let nx=cx-1;nx<=cx+1;nx++){
     if(nx<0||nz<0||nx>=PN||nz>=PN)continue;
