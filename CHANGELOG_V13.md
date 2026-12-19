@@ -7,3 +7,8 @@
 * `dBlades` (index.html) stamps them on a jittered world grid over green ground only (not soil, not sand paths), denser in noise-driven patches,
   clumps favoured along soil/path edges. Replaces the drawn `dGrass` and `dTufts` layers (functions kept, no longer in `PG_LAYERS`).
 * Tuning: `BLD_CFG` (scale and grid cell), the density/tone lines in `dBlades`.
+
+## v13b – tone matching + density
+* Colour matched to the Gemini ground (tone-on-tone, hue follows the local green): sprigs ~8-20% darker than the green under them (teal-leaning in shade),
+  light flicks only ~5-13% lighter (same hue), clumps at the ground's own value in shade and a little lighter in sun. Drawn with partial alpha.
+* About 40% fewer marks and about half the clumps (`BLD_CFG.markCell/clumpCell` and the `dn` density lines in `dBlades`).
