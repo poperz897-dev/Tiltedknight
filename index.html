@@ -667,7 +667,64 @@ function dGrass(x,R,nx,nz,ox,oy){
     }
     x.restore();}
 }
-const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dGrass,dTufts,dBushes,dFlowers];   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
+// ---- V13 grass sprites (assets/grass/*.png, cut from the two grass sheets). They replace the code-drawn blades (dGrass hand marks + sprig grid, dTufts path-edge tufts; both functions are kept below but no longer run):
+//  * painted green areas: large/medium/small patches and low carpets on a jittered grid, thinned by a "thicket" noise so there are open meadow gaps and lush clumps
+//  * edging: connector strips + tufts along the soil/sand border (the old hand-mark ring) and along the paths
+//  * a light scatter of tufts, clumps and ground details (clover, sprouts, flower sprouts)
+// GS_SET: category -> [number of files, tiles per picture pixel, anchor (0 top .. 1 bottom = where the sprite touches the ground)]. GS_DENS: 1 = default amount.
+const GS_SET={patch_large:[4,.0085,.62],patch_medium:[4,.009,.62],patch_small:[4,.0095,.65],carpet:[6,.0095,.62],clump:[8,.0115,.8],tuft:[8,.0125,.9],edge:[8,.009,.72],detail:[10,.011,.85]};
+const GS_DENS={patch:1,scatter:.6,edge:.7};
+const GS_IMG={},GS_SHADE={};let gsLoad=0,gsTotal=0;
+for(const k in GS_SET){GS_IMG[k]=[];for(let i=1;i<=GS_SET[k][0];i++){gsTotal++;const im=new Image();im.onload=()=>{if(++gsLoad===gsTotal)repaint();};im.src='assets/grass/'+k+'_'+String(i).padStart(2,'0')+'.png';GS_IMG[k].push(im);}}
+function gsPick(k,r,shade){const L=GS_IMG[k],i=Math.min(L.length-1,(r*L.length)|0),im=L[i];if(!im.naturalWidth)return null;
+  if(!shade)return im;const key=k+i;let c=GS_SHADE[key];                              // shaded copy (made once) for the dark parts of the meadow
+  if(!c){c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const g=c.getContext('2d');g.drawImage(im,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='rgba(26,48,66,.32)';g.fillRect(0,0,c.width,c.height);GS_SHADE[key]=c;}
+  return c;}
+function dGrassSprites(x,R,nx,nz,ox,oy){
+  if(!PG.ref)return;
+  const cx=X0+nx*PCH+PCH/2,cz=Z0+nz*PCH+PCH/2,o=P(cx,0,cz),u1=P(cx+1,0,cz),v1=P(cx,0,cz+1);
+  const m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return;
+  const n00=m11/det,n01=-m01/det,n10=-m10/det,n11=m00/det,sx=Math.abs(u1[0]-o[0]);
+  const X=X0+nx*PCH,Z=Z0+nz*PCH,A=[],B=[];                                    // A = flat green areas (drawn first), B = edging, tufts and details on top
+  const meadow=(wx,wz)=>dirtAt(wx,wz)<.15&&pathField(wx,wz)<.04&&mushOK(wx,wz);
+  // 1) painted green areas: 3 x 3 cells per chunk, at most one patch per cell; every random number is drawn before any test (chunks replay their neighbours' marks)
+  const CN=3,CP=PCS/CN;
+  for(let cj=0;cj<CN;cj++)for(let ci=0;ci<CN;ci++){
+    const skip=R(),ju=R(),jv=R(),kind=R(),var_=R(),fl=R()<.5,sc=.9+R()*.25;
+    const u=(ci+.2+.6*ju)*CP,v=(cj+.25+.5*jv)*CP,wx=X+u/PTP,wz=Z+v/PTP;
+    const th=sstep(.34,.68,vnoise(wx*.055+9.1,wz*.055-4.7,PG.seed+601)),q=th*.8*GS_DENS.patch;
+    if(skip>q||!meadow(wx,wz)||!meadow(wx+.9,wz)||!meadow(wx-.9,wz)||!meadow(wx,wz+.5)||!meadow(wx,wz-.5)||pathField(wx+1.4,wz)>.04||pathField(wx-1.4,wz)>.04)continue;
+    const k=kind<.26?'patch_large':kind<.55?'patch_medium':kind<.78?'patch_small':'carpet';
+    A.push({u,v,k,r:var_,fl,sc});}
+  // 2) edging along the soil/sand border: the old hand-mark ring and the sprig grid, now tufts / clumps / connector strips
+  const mk=(m,wx,wz)=>{const u=(wx-X)*PTP,v=(wz-Z)*PTP,r=(m.seed%97)/97,k=m.n>=4?'edge':m.n===3?'clump':'tuft';B.push({u,v,k,r,fl:(m.seed&1)===1,sc:(.85+.4*((m.seed>>2)&3)/3)*(k==='tuft'?m.sc*.9+.2:1)});};
+  if(GS_DENS.edge>0){
+    for(const m of hgWorld()){if(m.seed%10>=GS_DENS.edge*10)continue;const u=(m.x-X)*PTP,v=(m.z-Z)*PTP;if(!seen(u,v,90,ox,oy)||!mushOK(m.x,m.z))continue;mk(m,m.x,m.z);}
+    const cell=1.7,jx=((nx*13+7)%17)*.09,jz=((nz*11+3)%19)*.09;
+    for(let gx=-1;gx<=PCH/cell+1;gx++)for(let gz=-1;gz<=PCH/cell+1;gz++){
+      const wx=X+(gx+.35+jx)*cell,wz=Z+(gz+.4+jz)*cell,so=dirtAt(wx,wz),pa=pathField(wx,wz);if(so>.45||pa>.04||so<.04&&pa<.05&&((nx*31+nz*17+gx*5+gz*9)&7)>1||!mushOK(wx,wz))continue;
+      const seed=((wx*100|0)*73856093^(wz*100|0)*19349663)&0xffff;mk({n:2+(seed%2),sc:.8,seed:seed+90},wx,wz);}
+  }
+  // 3) along the paths (what dTufts did): connector strips and tufts on the soft edge of the sand
+  {let any=0;for(let j=-1;j<=PCH&&!any;j++)for(let i=-1;i<=PCH;i++)if(pathField(X+i+.5,Z+j+.5)>.02){any=1;break;}
+   const rv=[];for(let i=0;i<1500;i++)rv.push(R());
+   if(any&&GS_DENS.edge>0){const cand=[];
+    for(let i=0;i<300;i++){const u=rv[i*5]*PCS,v=rv[i*5+1]*PCS,k1=rv[i*5+2],k2=rv[i*5+3],k3=rv[i*5+4];
+      if(k1>.8||!seen(u,v,60,ox,oy))continue;
+      const wx=X+u/PTP,wz=Z+v/PTP,c=pathField(wx,wz);if(c<.02||c>.86||dirtAt(wx,wz)>.4||!mushOK(wx,wz))continue;
+      if(Math.max(pathField(wx+.5,wz),pathField(wx-.5,wz),pathField(wx,wz+.4),pathField(wx,wz-.4))<.85)continue;
+      let near=0;for(const q of cand)if(Math.abs(q.u-u)<62&&Math.abs(q.v-v)<34){near=1;break;}if(near)continue;
+      cand.push({u,v});B.push({u,v,k:k2<.4?'edge':k2<.62?'clump':'tuft',r:k3,fl:k1<.4,sc:.85+k2*.3});}}}
+  // 4) light scatter in the open meadow: tufts, clumps and ground details
+  for(let i=0;i<14;i++){const u=R()*PCS,v=R()*PCS,p=R(),k=R(),r=R(),fl=R()<.5,sc=.85+R()*.3,wx=X+u/PTP,wz=Z+v/PTP;
+    if(p<.55*GS_DENS.scatter&&meadow(wx,wz)&&pathField(wx+.5,wz)<.04&&pathField(wx-.5,wz)<.04)B.push({u,v,k:k<.4?'tuft':k<.72?'detail':'clump',r,fl,sc});}
+  const run=L=>{L.sort((a,b)=>a.v-b.v);
+    for(const p of L){const S=GS_SET[p.k],[wx,wz]=wxz(nx,nz,p.u,p.v),c=groundColRef(wx,wz),im=gsPick(p.k,p.r,c[0]*.3+c[1]*.59+c[2]*.11<100);if(!im)continue;
+      const ww=im.width*S[1]*p.sc;if(!seen(p.u,p.v,ww*PTP,ox,oy))continue;
+      const sw=ww*sx,sh=sw*im.height/im.width;
+      x.save();x.translate(p.u+ox,p.v+oy);x.transform(n00,n10,n01,n11,0,0);if(p.fl)x.scale(-1,1);x.drawImage(im,-sw/2,-sh*S[2],sw,sh);x.restore();}};
+  run(A);run(B);}
+const PG_LAYERS=[dBlotches,dStrokes,dDots,dPebbles,dGrassSprites,dBushes,dFlowers];   // V13: dGrass + dTufts (code-drawn blades) replaced by dGrassSprites;   // V9: dLitter (the dark-green ovals) removed   // v7: dUpright (generated grass/mushroom sprites of v6) removed from the active environment; code kept below, archived assets in archive/v6_generated_assets/
 function paintDecor(x,cx,cz){                   // layer by layer, neighbours in a fixed order, so overlaps look the same in both chunks that share them
   const run=ctx=>PG_LAYERS.forEach((fn,li)=>{for(let nz=cz-1;nz<=cz+1;nz++)for(let nx=cx-1;nx<=cx+1;nx++){
     if(nx<0||nz<0||nx>=PN||nz>=PN)continue;
