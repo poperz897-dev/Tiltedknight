@@ -1,3 +1,4 @@
+V12: see CHANGELOG_V12.md (192x192 map: forest hub + ice, desert, mushroom and underground biomes; minimap, keys 1-5).
 V11: see CHANGELOG_V11.md (paths rebuilt on V10).
 
 v7: see GEMINI_REFERENCE_RECONSTRUCTION.md. Ground now uses a baked, object-free copy of the Gemini image (PLB). The two supplied mushroom groups are assets/props/mushroom_group_left.png and mushroom_group_right.png.
