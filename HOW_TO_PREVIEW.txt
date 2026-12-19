@@ -1,0 +1,63 @@
+HOW TO USE THE PREVIEW
+======================
+
+Open the game
+  Double-click index.html (any browser). Keep the folder together: index.html needs the
+  assets folder next to it.
+
+Where the controls are
+  Menu (top right, Tab hides/shows it) > Display, the first section.
+
+1. Floor: Normal or Grey
+  Normal = the usual stone floor with all its pits.
+  Grey   = one flat solid layer (#362f3f) over every tile, pits filled while it is on.
+  Switch back to Normal any time and everything returns. Walls, turrets, slimes and the
+  player show in both. Digging is paused while the floor is grey.
+
+2. Move the view
+  Drag the empty floor with the left mouse button (or hold the middle button).
+  A click without moving still uses the current tool.
+  C or Home, or "Recenter view", brings the view back to the player.
+  Mouse wheel zooms.
+
+3. Preview props (stumps, logs, anything you add)
+  Tick "Preview props" to show them. Each one can be dragged with the left mouse button;
+  it lifts and glows while you hold it.
+  Size slider        makes all props bigger or smaller.
+  Scatter again      re-rolls the random positions inside the part of the map you see now.
+  The list under the tick shows how many of each there are.
+
+Add a new asset to the preview
+
+  A) Quick look (nothing to edit, not saved)
+     Drag one or more image files onto the game page, or press "Add images..." in the menu.
+     Each image is scattered 5 times and is draggable straight away.
+     "Remove added" clears these again. They are gone when you reload the page.
+
+  B) Permanent (shows every time the game opens)
+     1. Save your picture as a PNG with a transparent background.
+     2. Put it in the folder:  assets/props/
+     3. Open assets/props/props.js in a text editor and add one line to the list, for example:
+          {id:'bush', file:'bush.png', count:5, ay:.85, fx:.4, fz:.25},
+        (put a comma after the line above it; the last line has no comma)
+     4. Reload index.html.
+
+  What the fields mean
+     id     any name you like, no spaces
+     file   the file name inside assets/props/
+     count  how many get scattered
+     ay     where the ground contact sits in the picture: 0 = top, 1 = bottom
+            (so the picture stands on the floor at that height; lower it if it floats)
+     fx/fz  size of its footprint as a share of the picture width; only used so props
+            and walls overlap in the right order. .4 and .22 are fine for most things.
+  Picture size: 150 pixels of picture = 1 floor tile at size 1.0. A 300 px wide image is
+  2 tiles wide. Use the Size slider to adjust without editing the file.
+
+If something does not show
+  - Props missing: check that the folder is still named assets/props next to index.html and
+    that the file name in props.js matches exactly (capitals count).
+  - Edited props.js but nothing changed: reload the page (Ctrl+F5).
+  - A prop is hard to grab by its transparent corners: some browsers block reading local
+    files, so the whole picture rectangle is grabbable instead. Nothing is wrong.
+  - If a file is missing, the three built-in sprites (stump, log, hollow) still load from
+    copies inside index.html, but your own additions need their file.

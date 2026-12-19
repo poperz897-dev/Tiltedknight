@@ -1,0 +1,10 @@
+ASSET LIBRARY (everything lives in this one folder; the file-name prefix is the category)
+
+special_bush_a_*   SPECIAL TERRAIN ONLY. Bush group A, for map 1. Painted into the ground by the floor code. Do not use on general maps.
+special_bush_b_*   SPECIAL TERRAIN ONLY. Bush group B, for map 2. Same rules. (file name ends with row/column on the original sheet)
+creature_*         creatures: spiky_gourd, mushroom, pumpkin_root, spiky_berry, pitcher_plant, berry_brute      (saved, not planted)
+item_*             pickups: apple, coin, flame_gem, potion_health, vine_crate                                    (saved, not planted)
+terrain_*          terrain pieces: rock_slab                                                                      (saved, not planted)
+stump / log / hollow   original preview props
+
+props.js lists all of them. count:0 means saved but not scattered; set count to a number to plant that many.
