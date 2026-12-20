@@ -22,6 +22,8 @@ namespace TiltedKnight.MapPreview
         /// <summary>When set, the camera follows the player like the web game (focus = player + pan + LOOK_Z); WASD/arrows then move the player, drag pans, C / Home recentres.</summary>
         public PlayerController follow;
         Vector2 pan;
+        public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
+        bool leftMoved; Vector2 downPx;
 
         Camera cam;
         bool dragging;
@@ -90,10 +92,19 @@ namespace TiltedKnight.MapPreview
                 focus += mv * speed * Time.unscaledDeltaTime;
             }
 
-            float sc = Input.mouseScrollDelta.y;
+            float sc = mouseBlocked ? 0f : Input.mouseScrollDelta.y;
             if (Mathf.Abs(sc) > 0.01f) dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, sc), 4f, 900f);
 
             bool down = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
+            if (follow != null)
+            {
+                bool left = Input.GetMouseButton(0);
+                if (Input.GetMouseButtonDown(0)) { leftMoved = false; downPx = Input.mousePosition; }
+                if (left && !leftMoved && ((Vector2)Input.mousePosition - downPx).magnitude > 6f) leftMoved = true;   // JS: pd.moved after 6 px
+                if (!left) leftMoved = false;
+                down = Input.GetMouseButton(2) || (left && leftMoved);
+                if (mouseBlocked && !dragging) down = false;
+            }
             if (!down) dragging = false;
             else
             {
@@ -107,7 +118,7 @@ namespace TiltedKnight.MapPreview
             }
 
             if (Input.GetKeyDown(KeyCode.T)) SetPitch(pitch > 80f ? tiltedPitch : 90f);
-            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
+            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);

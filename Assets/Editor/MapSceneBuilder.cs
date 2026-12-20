@@ -220,6 +220,7 @@ namespace TiltedKnight.EditorTools
                 var playerGo = new GameObject("Player");
                 var player = playerGo.AddComponent<TiltedKnight.Gameplay.PlayerController>();
                 rig.follow = player;
+                playerGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
                 rig.Apply();
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD

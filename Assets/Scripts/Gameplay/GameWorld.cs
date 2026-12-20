@@ -34,6 +34,7 @@ namespace TiltedKnight.Gameplay
         public List<Wall> walls = new List<Wall>();
         public int nid = 1;
         public double plX = 0.5, plZ = 0.5;
+        public bool NewPillar = false; public string NewCol = "#c99b5e";   // JS wType==='pillar' / nwCol: used for walls created by BuildRoom
 
         public GameWorld()
         {
@@ -190,7 +191,7 @@ namespace TiltedKnight.Gameplay
             double ox = (W % 2 != 0) ? Math.Floor(plX) + .5 : Math.Floor(plX + 0.5);
             double oz = (W % 2 != 0) ? Math.Floor(plZ) + .5 : Math.Floor(plZ + 0.5);
             Action<string, double, double, int, int> add = (name, xmin, zmin, sx, sz) =>
-                AddWall(ox + xmin, oz - (zmin + sz), sx, sz, H, name, !(name.Contains(" left ") || name.Contains(" right ")));
+                AddWall(ox + xmin, oz - (zmin + sz), sx, sz, H, name, !(name.Contains(" left ") || name.Contains(" right ")), NewPillar, NewCol);
             foreach (var s in new[] { "front", "back" }) { string row = s == "front" ? p.front : p.back; for (int i = 0; i < SLOTS; i++) if (row[i] == '1') add("Room " + s + " " + (i + 1), x0 + i * L, s == "front" ? z1 : z0 - T, L, T); }
             foreach (var s in new[] { "left", "right" }) { string row = s == "left" ? p.left : p.right; for (int i = 0; i < SLOTS; i++) if (row[i] == '1') add("Room " + s + " " + (i + 1), s == "left" ? x0 - T : x1, z0 + i * L, T, L); }
             var cb = new (string n, double x, double z)[] { ("front-left", x0 - T, z1), ("front-right", x1, z1), ("back-left", x0 - T, z0 - T), ("back-right", x1, z0 - T) };

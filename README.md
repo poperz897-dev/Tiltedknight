@@ -25,5 +25,9 @@ These give the same numbers as the web preview (checked at the same world coordi
 ## Player (this commit)
 `Gameplay/PlayerController.cs` is the web game's player: WASD/arrows via the ported `GameWorld.Move`, and the original's black ring + white pole marker (hidden by default, P toggles). The web game has no player sprite or animation, so none was added. `MapCameraRig.follow` makes the camera follow it (drag = pan, C/Home = recentre). Rebuild the scene with *Tilted Knight > Build MAP scene (rebuild)*. Not yet verified inside the Unity editor.
 
+## Tools, walls, HUD and menu (second commit)
+`Gameplay/WallRenderer.cs` draws the walls like `drawBox()` (front/back faces x0.8, sides x0.6, top x1.0 of the wall colour; pillar walls = post, span, post). `Gameplay/GameController.cs` is the web game's tool layer: Mine tool (left dig / right fill through `GameWorld.Dig`), Walls tool (click floor = place, click wall = select, right click = delete, dashed placement preview and selection box), wall type / direction (R) / length / thickness / height / colour, Add wall at player, Remove all, Colour all, the five room presets, wall list and inspector (X, Z, H, W, D, pillars, colour, Rotate 90, Duplicate), the Painted ground switch, and the HUD (backpack + tool line). Keys: Tab menu, H HUD, R direction, Delete/Backspace delete wall.
+Differences from the browser: numeric fields are +/- steppers, colours are hex text fields, selection/preview lines are world-space dashes.
+
 ## Not ported yet
-Digging and wall UI, the HUD/menu, mob and turret rendering, the player ground-elevation offset (dip + snow). The web preview in `WebPreview/` (open `WebPreview/index.html`) remains the reference for all of them.
+Hit (crumble) and Turret tools and drawing of crumbled walls / debris / slimes / turrets / bullets, stone-floor pit rendering (digging only changes data while the painted ground is on or off), player ground-elevation offset (dip + snow), props drag/menu, floor/camera/biome menu sections, copy-layout-as-JSON.

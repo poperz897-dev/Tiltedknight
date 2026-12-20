@@ -1,0 +1,302 @@
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using TiltedKnight.MapPreview;
+using UnityEngine;
+
+namespace TiltedKnight.Gameplay
+{
+    /// <summary>
+    /// The tools, input, HUD and menu of WebPreview/index.html (Mine + Walls tools, wall type / direction / size / colour, add wall at
+    /// player, room presets, wall list and inspector, Painted-ground switch), driving the ported GameWorld and drawing the walls with
+    /// WallRenderer. Only what exists in the web game is here. Hit (crumble) and Turret tools, mob drawing and the other menu sections
+    /// are not wired yet.
+    /// Keys: Tab menu, H HUD, R new-wall direction, Delete/Backspace delete selected wall, P player marker, C/Home recentre camera.
+    /// Mouse: left click acts on release (a drag over 6 px pans instead), right click acts at once.
+    /// </summary>
+    public class GameController : MonoBehaviour
+    {
+        enum Tool { Mine, Walls }
+        struct Pick { public bool cell; public int cx, cz; public int wall; }
+
+        PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W;
+
+        // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
+        Tool tool = Tool.Mine; bool hud = true, menuOpen = true;
+        bool pillarType = false, sideFacing = false;
+        int nwW = 3, nwD = 1, nwH = 3; string nwCol = "#c99b5e";
+        int sel = 0;
+        int presetIx = 0, roomL = 3, roomH = 3, roomT = 1;
+        string[] presetKeys, presetNames;
+
+        Pick hover; bool hasHover;
+        Vector2 downPos; Pick downHit; bool downValid;
+        Rect menuRect, hudRect; Vector2 scroll; string colBuf = "#c99b5e", selColBuf = "";
+        static readonly Regex Hex = new Regex("^#[0-9a-fA-F]{6}$");
+
+        void Start()
+        {
+            player = GetComponent<PlayerController>();
+            rig = FindObjectOfType<MapCameraRig>();
+            cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
+            W = player.World;
+            var go = new GameObject("Walls"); walls = go.AddComponent<WallRenderer>(); walls.world = W;
+            var keys = new List<string>(); var names = new List<string>();
+            foreach (var kv in GameWorld.PRESETS) { keys.Add(kv.Key); names.Add(kv.Value.name); }
+            presetKeys = keys.ToArray(); presetNames = names.ToArray();
+        }
+
+        // ---------- helpers ----------
+        Wall Sel() { foreach (var w in W.walls) if (w.id == sel) return w; return null; }
+        static int ClampI(double v, int a, int b) { int r = (int)System.Math.Floor(v + 0.5); return Mathf.Max(a, Mathf.Min(b, r)); }
+        void Dims(out int w, out int d, out int h) { if (sideFacing) { w = nwD; d = nwW; } else { w = nwW; d = nwD; } h = nwH; }
+        void Changed() { walls.Rebuild(); }
+
+        Wall AddWallHere(double x, double z, int w, int d, int h)
+        {
+            var o = W.AddWall(x, z, w, d, h, null, !sideFacing, pillarType, nwCol);   // JS addWall(): pil from wType, colour nwCol
+            Changed(); return o;
+        }
+        void DelWall(int id) { W.DelWall(id); if (sel == id) sel = 0; Changed(); }
+        void Recolor(Wall w, string hex) { w.col = hex; if (w.parts != null) foreach (var q in w.parts) q.col = GameWorld.Tint(w.col, q.f); Changed(); }
+        void Reshape(Wall w) { w.vox = null; w.parts = null; W.Flatten(w); Changed(); }   // JS: w.vox=null,w.parts=null; flatten(w)
+
+        // ---------- picking ----------
+        Pick PickAt(Vector2 m)
+        {
+            var p = new Pick();
+            Ray ray = cam.ScreenPointToRay(m);
+            float best = float.MaxValue;
+            foreach (var h in Physics.RaycastAll(ray, 5000f))
+            {
+                var r = h.collider.GetComponent<WallRef>();
+                if (r != null && h.distance < best) { best = h.distance; p.wall = r.id; }
+            }
+            if (p.wall == 0)
+            {
+                var plane = new Plane(Vector3.up, Vector3.zero); float t;
+                if (plane.Raycast(ray, out t)) { Vector3 g = ray.GetPoint(t); p.cell = true; p.cx = Mathf.FloorToInt(g.x); p.cz = Mathf.FloorToInt(g.z); }
+            }
+            return p;
+        }
+
+        bool OverUI(Vector2 m)
+        {
+            Vector2 g = new Vector2(m.x, Screen.height - m.y);
+            return (menuOpen && menuRect.Contains(g)) || (hud && hudRect.Contains(g));
+        }
+
+        // ---------- act() ----------
+        void Act(int btn, Pick h)
+        {
+            if (tool == Tool.Walls)
+            {
+                if (btn == 2) { if (h.wall != 0) DelWall(h.wall); return; }
+                if (btn == 0)
+                {
+                    if (h.wall != 0) { sel = h.wall; SyncSel(); }
+                    else if (h.cell) { int w, d, hh; Dims(out w, out d, out hh); var o = AddWallHere(h.cx, h.cz, w, d, hh); sel = o.id; SyncSel(); }
+                }
+                return;
+            }
+            if (h.cell && W.Dig(btn, h.cx, h.cz)) { /* depths / inventory changed; pit drawing for the stone floor is not ported */ }
+        }
+        void SyncSel() { var w = Sel(); selColBuf = w != null ? w.col : ""; }
+
+        // ---------- per frame ----------
+        void Update()
+        {
+            Vector2 m = Input.mousePosition;
+            bool over = OverUI(m);
+            if (rig != null) rig.mouseBlocked = over;
+
+            if (Input.GetKeyDown(KeyCode.Tab)) menuOpen = !menuOpen;
+            if (Input.GetKeyDown(KeyCode.H)) hud = !hud;
+            if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
+            if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
+
+            if (Input.GetMouseButtonDown(0)) { downValid = !over; if (downValid) { downPos = m; downHit = PickAt(m); } }
+            if (Input.GetMouseButtonUp(0) && downValid)
+            {
+                downValid = false;
+                if ((m - downPos).magnitude <= 6f) Act(0, downHit);   // JS: acts on release unless it turned into a pan
+            }
+            if (Input.GetMouseButtonDown(1) && !over) Act(2, PickAt(m));
+
+            hasHover = !over; if (hasHover) hover = PickAt(m);
+        }
+
+        // ---------- overlays (GL lines, drawn on top like the JS 2D overlay) ----------
+        static Material glMat;
+        static void EnsureGL()
+        {
+            if (glMat != null) return;
+            glMat = new Material(Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
+            glMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            glMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            glMat.SetInt("_Cull", 0); glMat.SetInt("_ZWrite", 0);
+            glMat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
+        }
+        static void Seg(Vector3 a, Vector3 b, bool dashed)
+        {
+            if (!dashed) { GL.Vertex(a); GL.Vertex(b); return; }
+            float len = (b - a).magnitude; if (len < 1e-4f) return; Vector3 dir = (b - a) / len;
+            for (float t = 0; t < len; t += 0.45f) { GL.Vertex(a + dir * t); GL.Vertex(a + dir * Mathf.Min(len, t + 0.25f)); }
+        }
+        static void Box(float x, float z, float w, float d, float h, bool dashed)
+        {
+            foreach (float y in new[] { 0.01f, h })
+            {
+                Vector3 a = new Vector3(x, y, z), b = new Vector3(x + w, y, z), c = new Vector3(x + w, y, z + d), e = new Vector3(x, y, z + d);
+                Seg(a, b, dashed); Seg(b, c, dashed); Seg(c, e, dashed); Seg(e, a, dashed);
+            }
+            foreach (var p in new[] { new Vector2(x, z), new Vector2(x + w, z), new Vector2(x + w, z + d), new Vector2(x, z + d) })
+                Seg(new Vector3(p.x, 0.01f, p.y), new Vector3(p.x, h, p.y), dashed);
+        }
+
+        void OnRenderObject()
+        {
+            if (W == null || cam == null || Camera.current != cam) return;
+            EnsureGL(); glMat.SetPass(0);
+            GL.PushMatrix(); GL.MultMatrix(Matrix4x4.identity); GL.Begin(GL.LINES); GL.Color(Color.white);
+            if (hasHover && hover.cell)
+            {
+                if (tool == Tool.Mine && !W.COVER && System.Math.Sqrt(System.Math.Pow(W.plX - (hover.cx + .5), 2) + System.Math.Pow(W.plZ - (hover.cz + .5), 2)) <= GameWorld.REACH)
+                { float x = hover.cx, z = hover.cz; Seg(new Vector3(x, .01f, z), new Vector3(x + 1, .01f, z), false); Seg(new Vector3(x + 1, .01f, z), new Vector3(x + 1, .01f, z + 1), false); Seg(new Vector3(x + 1, .01f, z + 1), new Vector3(x, .01f, z + 1), false); Seg(new Vector3(x, .01f, z + 1), new Vector3(x, .01f, z), false); }
+                if (tool == Tool.Walls)
+                {
+                    int gx = ClampI(hover.cx, GameWorld.X0, GameWorld.X0 + GameWorld.MAP_W - 1), gz = ClampI(hover.cz, GameWorld.Z0, GameWorld.Z0 + GameWorld.MAP_H - 1);
+                    int w, d, h; Dims(out w, out d, out h); Box(gx, gz, w, d, h, true);   // dashed placement preview
+                }
+            }
+            var s = Sel();
+            if (tool == Tool.Walls && s != null) Box((float)s.x, (float)s.z, (float)s.w, (float)s.d, (float)s.h, true);   // dashed selection box
+            GL.End(); GL.PopMatrix();
+        }
+
+        // ---------- HUD + menu ----------
+        Texture2D white; GUIStyle mono;
+        void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = o; }
+
+        void OnGUI()
+        {
+            if (W == null) return;
+            if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+            if (mono == null)
+            {
+                mono = new GUIStyle(GUI.skin.label) { fontSize = 13, richText = false };
+                var f = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Menlo", "Courier New" }, 13); if (f != null) mono.font = f;
+                mono.normal.textColor = Color.white;
+            }
+            if (hud) DrawHud();
+            if (menuOpen) DrawMenu(); else GUI.Label(new Rect(Screen.width - 150, 8, 140, 20), "Tab: menu");
+        }
+
+        void DrawHud()
+        {
+            var parts = new List<string>();
+            foreach (var n in GameWorld.LAYER) parts.Add(n + " " + W.inv[n]);
+            for (int i = 1; i < GameWorld.ORE.Length; i++) parts.Add(GameWorld.ORE[i] + " " + W.inv[GameWorld.ORE[i]]);
+            string l1 = string.Join("   ", parts);
+            string l2 = tool == Tool.Mine ? (W.COVER ? "MINE  off while the ground is painted (Menu > Display > Floor)" : "MINE  left click mine, right click fill")
+                                          : "WALLS  left click place or select, right click delete";
+            Vector2 s1 = mono.CalcSize(new GUIContent(l1)), s2 = mono.CalcSize(new GUIContent(l2));
+            float w = Mathf.Max(s1.x, s2.x) + 16, hh = 13 * 2 + 22;
+            hudRect = new Rect(8, 8, w, hh);
+            Fill(hudRect, Color.black);
+            Fill(new Rect(8, 8, w, 1), Color.white); Fill(new Rect(8, 8 + hh - 1, w, 1), Color.white); Fill(new Rect(8, 8, 1, hh), Color.white); Fill(new Rect(8 + w - 1, 8, 1, hh), Color.white);
+            GUI.Label(new Rect(16, 12, w, 20), l1, mono); GUI.Label(new Rect(16, 12 + 13 + 8, w, 20), l2, mono);
+        }
+
+        int Step(string label, int v, int lo, int hi)
+        {
+            GUILayout.BeginHorizontal(); GUILayout.Label(label, GUILayout.Width(90));
+            if (GUILayout.Button("-", GUILayout.Width(28))) v--;
+            GUILayout.Label(v.ToString(), GUILayout.Width(34));
+            if (GUILayout.Button("+", GUILayout.Width(28))) v++;
+            GUILayout.EndHorizontal(); return Mathf.Clamp(v, lo, hi);
+        }
+
+        void DrawMenu()
+        {
+            menuRect = new Rect(Screen.width - 318, 8, 310, Screen.height - 16);
+            GUI.Box(menuRect, "TiltedKnight  floor + walls");
+            GUILayout.BeginArea(new Rect(menuRect.x + 6, menuRect.y + 24, menuRect.width - 12, menuRect.height - 30));
+            scroll = GUILayout.BeginScrollView(scroll);
+
+            GUILayout.Label("Tool");
+            int t = GUILayout.Toolbar((int)tool, new[] { "Mine", "Walls" }); tool = (Tool)t;
+            GUILayout.Label("Mine: left click digs, right click fills. Walls: click the floor to place, click a wall to select, right click to delete.");
+
+            GUILayout.Space(6); GUILayout.Label("Display");
+            bool painted = GUILayout.Toggle(W.COVER, " Painted ground (digging paused)");
+            if (painted != W.COVER) W.SetCover(painted);
+            player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
+            hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
+
+            GUILayout.Space(6); GUILayout.Label("Walls");
+            int ty = GUILayout.Toolbar(pillarType ? 1 : 0, new[] { "Standard (3)", "Pillar (5)" });
+            if ((ty == 1) != pillarType) { pillarType = ty == 1; nwW = pillarType ? 5 : 3; roomL = nwW; }
+            sideFacing = GUILayout.Toolbar(sideFacing ? 1 : 0, new[] { "Front-facing", "Side-facing (R)" }) == 1;
+            nwW = Step("Length", nwW, 1, 12); nwD = Step("Thickness", nwD, 1, 12); nwH = Step("Height", nwH, 1, 12);
+            GUILayout.BeginHorizontal(); GUILayout.Label("Colour (new)", GUILayout.Width(90));
+            colBuf = GUILayout.TextField(colBuf, 7); if (Hex.IsMatch(colBuf)) nwCol = colBuf.ToLowerInvariant();
+            var oc = GUI.color; GUI.color = Hex.IsMatch(colBuf) ? ParseCol(colBuf) : Color.gray; GUILayout.Label(white, GUILayout.Width(24), GUILayout.Height(18)); GUI.color = oc; GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Add wall at player"))
+            {
+                int w, d, h; Dims(out w, out d, out h);
+                var o = AddWallHere((int)System.Math.Floor(W.plX) - (int)System.Math.Floor(w / 2.0), (int)System.Math.Floor(W.plZ) + 2, w, d, h); sel = o.id; SyncSel();
+            }
+            if (GUILayout.Button("Remove all")) { W.walls.Clear(); sel = 0; Changed(); }
+            if (GUILayout.Button("Colour all")) { foreach (var w in W.walls) Recolor(w, nwCol); SyncSel(); }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4); GUILayout.Label("Room preset (PixelForge layout)");
+            presetIx = GUILayout.SelectionGrid(presetIx, presetNames, 1);
+            roomL = Step("Length", roomL, 1, 6); roomH = Step("Height", roomH, 1, 12); roomT = Step("Thickness", roomT, 1, 3);
+            if (GUILayout.Button("Build room around player")) { W.NewPillar = pillarType; W.NewCol = nwCol; W.BuildRoom(presetKeys[presetIx], roomL, roomH, roomT); Changed(); }
+
+            GUILayout.Space(6);
+            if (W.walls.Count == 0) GUILayout.Label("No walls yet. Add one, build a room, or switch to the Walls tool and click the floor.");
+            int del = 0, pick = 0;
+            foreach (var w in W.walls)
+            {
+                GUILayout.BeginHorizontal();
+                var st = new GUIStyle(GUI.skin.button) { alignment = TextAnchor.MiddleLeft, fontStyle = w.id == sel ? FontStyle.Bold : FontStyle.Normal };
+                if (GUILayout.Button(w.name + "   " + w.w + "x" + w.d + "x" + w.h, st)) pick = w.id;
+                if (GUILayout.Button("x", GUILayout.Width(24))) del = w.id;
+                GUILayout.EndHorizontal();
+            }
+            if (pick != 0) { sel = pick; SyncSel(); }
+            if (del != 0) DelWall(del);
+
+            var s = Sel();
+            if (s != null)
+            {
+                GUILayout.Space(6); GUILayout.Label(s.name);
+                int nx = Step("X", (int)s.x, GameWorld.X0, GameWorld.X0 + GameWorld.MAP_W - 1), nz = Step("Z", (int)s.z, GameWorld.Z0, GameWorld.Z0 + GameWorld.MAP_H - 1);
+                int nh = Step("Height", (int)s.h, 1, 12), nw2 = Step("Width", (int)s.w, 1, 24), nd = Step("Depth", (int)s.d, 1, 24);
+                if (nx != (int)s.x || nz != (int)s.z || nh != (int)s.h || nw2 != (int)s.w || nd != (int)s.d) { s.x = nx; s.z = nz; s.h = nh; s.w = nw2; s.d = nd; Reshape(s); }
+                bool pil = GUILayout.Toggle(s.pil, " Pillars");
+                if (pil != s.pil) { s.pil = pil; s.vox = null; s.parts = null; Changed(); }
+                GUILayout.BeginHorizontal(); GUILayout.Label("Colour", GUILayout.Width(90));
+                string nb = GUILayout.TextField(selColBuf, 7);
+                if (nb != selColBuf) { selColBuf = nb; if (Hex.IsMatch(nb)) Recolor(s, nb.ToLowerInvariant()); }
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Rotate 90"))
+                {
+                    double tmp = s.w; s.w = s.d; s.d = tmp; s.ax = !s.ax; Reshape(s);
+                }
+                if (GUILayout.Button("Duplicate"))
+                {
+                    var n = W.AddWall(s.x + s.w, s.z, (int)s.w, (int)s.d, (int)s.h, s.name + " copy", s.ax, s.pil, s.col); sel = n.id; SyncSel(); Changed();
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView(); GUILayout.EndArea();
+        }
+
+        static Color ParseCol(string hex) { int n = System.Convert.ToInt32(hex.Substring(1), 16); return new Color32((byte)(n >> 16), (byte)((n >> 8) & 255), (byte)(n & 255), 255); }
+    }
+}
