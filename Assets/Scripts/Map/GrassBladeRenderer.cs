@@ -107,7 +107,7 @@ namespace TiltedKnight.MapPreview
             return output;
         }
 
-        void BuildGrid(Vector2Int chunk, bool isClump, List<GameObject> output)
+        void BuildGrid(Vector2Int chunk, bool isClump, List<GameObject> output, RandomStream random)
         {
             float cell = isClump ? ClumpCell : MarkCell;
             int count = Mathf.RoundToInt(ChunkTiles / cell);
