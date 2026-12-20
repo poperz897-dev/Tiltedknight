@@ -35,3 +35,4 @@ crashlytics-build.properties
 Tools/parity/*.exe
 Tools/parity/gameplay_*.txt
 Tools/parity/crumble_*.txt
+Tools/parity/mobs_*.txt

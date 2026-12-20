@@ -2,7 +2,7 @@
 # usage: Tools/parity/run_crumble_parity.sh  (node + mono-mcs). Real JS crumble physics vs C# port, seeded RNG.
 set -e; cd "$(dirname "$0")"; R=../../Assets/Scripts
 node crumble_parity_js.js
-mcs -out:crumble_parity.exe CrumbleParity.cs $R/Core/Noise.cs $R/Gameplay/GameWorld.cs $R/Gameplay/Crumble.cs
+mcs -out:crumble_parity.exe CrumbleParity.cs $R/Core/Noise.cs $R/Gameplay/GameWorld.cs $R/Gameplay/Crumble.cs $R/Gameplay/Mobs.cs
 mono crumble_parity.exe crumble_cs.txt
 python3 - <<'PY'
 js=open('crumble_js.txt').read().split('\n'); cs=open('crumble_cs.txt').read().split('\n')
