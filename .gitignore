@@ -25,3 +25,9 @@ Thumbs.db
 *.aab
 sysinfo.txt
 crashlytics-build.properties
+
+# Map images are unpacked from TiltedKnight_Unity_Map.zip (Git LFS) by Assets/Editor/MapBakeExtractor.cs on first open
+/Assets/MapBake/Ground/*.png
+/Assets/MapBake/Ground/*.png.meta
+/Assets/MapBake/Props/*.png
+/Assets/MapBake/Props/*.png.meta

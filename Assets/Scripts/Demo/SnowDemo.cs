@@ -24,6 +24,7 @@ namespace TiltedKnight.Demo
         static void Boot()
         {
             if (FindObjectOfType<SnowDemo>() != null) return;
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.StartsWith("TK_")) return; // gallery scenes made by the preview builder
             new GameObject("SnowDemo").AddComponent<SnowDemo>();
         }
 
