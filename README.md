@@ -8,6 +8,14 @@ This repo is now a **Unity project** (open the repo root in Unity Hub) with the 
 3. Open any scene (an empty one is fine) and press Play. `Assets/Scripts/Demo/SnowDemo.cs` builds the camera and bakes a patch of the frozen biome with the painted-snow look. The slider top-left sets the snow height.
 4. After the first open, Unity creates `.meta` files next to every asset. Commit them (they are needed to keep references stable).
 
+## What is inside Assets/ (everything from the web preview is reachable from Unity)
+- `Art/`: all props, cutouts, ground sheets, mushrooms and the reference images (same sub-folders as the preview). Imported automatically as Sprites (`Editor/ArtImportSettings.cs`).
+- `Art/Extracted/`: art that was hidden inside the HTML/JS as text: 29 grass-blade sprites + `Blades/blades_meta.json`, stump/log/hollow props, `Sheets/tile_atlas.png`, `Sheets/sprite_sheet.png` (creature animations).
+- `Data/ForestClearingBake.json`: the baked forest-clearing ground data.
+- `WebSource/`: readable copies of the game logic (`index_game_logic.html.txt`, `biomes.js.txt`, `props_world.js.txt`, ...) to port from. The runnable originals stay in `WebPreview/`.
+- `Docs/`: changelogs and notes.
+(The images exist twice, here and in `WebPreview/assets`, so the web preview keeps running on its own.)
+
 ## What is ported so far
 - `Core/Noise.cs`: hash / value noise / smoothstep, identical to the preview.
 - `World/SnowField.cs`: snow painted with round brush dabs, each with its own height and a soft rounded slope; crisp painted slab look (lip, front face, foot line, contact shadow).
