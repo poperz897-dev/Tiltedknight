@@ -31,3 +31,6 @@ crashlytics-build.properties
 /Assets/MapBake/Ground/*.png.meta
 /Assets/MapBake/Props/*.png
 /Assets/MapBake/Props/*.png.meta
+
+Tools/parity/*.exe
+Tools/parity/gameplay_*.txt
