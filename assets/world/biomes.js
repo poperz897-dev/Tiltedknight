@@ -14,18 +14,20 @@ const BIOMES=[
   {id:'mushroom', name:'Glowcap Hollow'},
   {id:'cave',     name:'Underground (coming soon)'}];
 const B_FOREST=0,B_ICE=1,B_DESERT=2,B_MUSH=3,B_CAVE=4,NB=5;
-const BIO_CEN  =[[2,-6],[0,-96],[96,0],[-96,0],[0,96]];     // forest sits on spawn; the others are centred just past the map edge so each gets a big, irregular slice
-const BIO_SCALE=[.86,1,1,1,1];                              // forest distance is multiplied by this, so it wins a bigger area (about 50 tiles each way from spawn)
-const BIO_BLEND=9;                                          // tiles over which two biomes fade into each other (the border is also warped by noise)
+const BIO_CEN  =[[2,-6],[0,-250],[250,0],[-250,0],[0,250]];     // forest sits on spawn; the others are centred just past the map edge so each gets a big, irregular slice
+const BIO_SCALE=[.8,1,1,1,1];                              // forest distance is multiplied by this, so it wins a bigger area (about 50 tiles each way from spawn)
+const BIO_BLEND=36;                                          // tiles over which two biomes fade into each other (the border is also warped by noise)
 const _BW=new Float32Array(NB);
 let pgFrame=0;
 
 function biomeMix(wx,wz){               // fills _BW with the weight of each biome here (sums to 1); returns the strongest
+  // v14: no more straight wedges. The position is warped by big slow noise (lumps ~80 tiles across) and every biome also gets its own lumpy noise,
+  // so each biome is a rounded, irregular region instead of a triangle cut by straight lines.
   const s=PG.seed+900,
-    qx=wx+(vnoise(wx*.045+3.1,wz*.045-8.2,s)-.5)*26+(vnoise(wx*.13-2,wz*.13+6,s+1)-.5)*7,
-    qz=wz+(vnoise(wx*.045-9.4,wz*.045+1.7,s+2)-.5)*26+(vnoise(wx*.13+4,wz*.13-1,s+3)-.5)*7;
+    qx=wx+(vnoise(wx*.008+3.1,wz*.008-8.2,s)-.5)*210+(vnoise(wx*.03-2,wz*.03+6,s+1)-.5)*46+(vnoise(wx*.1-2,wz*.1+6,s+1)-.5)*8,
+    qz=wz+(vnoise(wx*.008-9.4,wz*.008+1.7,s+2)-.5)*210+(vnoise(wx*.03+4,wz*.03-1,s+3)-.5)*46+(vnoise(wx*.1+4,wz*.1-1,s+3)-.5)*8;
   let dm=1e9,best=0;const d=[0,0,0,0,0];
-  for(let i=0;i<NB;i++){const dd=Math.hypot(qx-BIO_CEN[i][0],qz-BIO_CEN[i][1])*BIO_SCALE[i];d[i]=dd;if(dd<dm){dm=dd;best=i;}}
+  for(let i=0;i<NB;i++){const dd=Math.hypot(qx-BIO_CEN[i][0],qz-BIO_CEN[i][1])*BIO_SCALE[i]+(vnoise(wx*.01+i*7.3,wz*.01-i*3.1,s+10+i)-.5)*150;d[i]=dd;if(dd<dm){dm=dd;best=i;}}
   let sum=0;for(let i=0;i<NB;i++){const w=1-sstep(0,BIO_BLEND,d[i]-dm);_BW[i]=w;sum+=w;}
   for(let i=0;i<NB;i++)_BW[i]/=sum;
   return best;}
@@ -34,16 +36,70 @@ function biomeAt(wx,wz){return biomeMix(wx,wz);}
 function biomeW(wx,wz,i){biomeMix(wx,wz);return _BW[i];}
 
 // ---- ground colours (each returns [r,g,b]) ----
-function iceSheetAt(wx,wz){const s=PG.seed+500;return sstep(.5,.62,.62*vnoise(wx*.04,wz*.04,s)+.38*vnoise(wx*.11+5,wz*.11-3,s+1));}
+function snowN(wx,wz){const s=PG.seed+500,qx=wx+(vnoise(wx*.09+7,wz*.09-2,s+20)-.5)*9+(vnoise(wx*.3,wz*.3+4,s+22)-.5)*1.6,qz=wz+(vnoise(wx*.09-3,wz*.09+8,s+21)-.5)*9+(vnoise(wx*.3+6,wz*.3,s+23)-.5)*1.6;   // warped, so the patches are round and ragged
+  const c1=.825,s1=.565,c2=.62,s2=-.785;   // each octave is rotated differently, so the lattice of the noise never lines up into rectangles
+  return .5*vnoise((qx*c1-qz*s1)*.05,(qx*s1+qz*c1)*.05,s)+.35*vnoise((qx*c2-qz*s2)*.17+5,(qx*s2+qz*c2)*.17-3,s+1)+.15*vnoise(qx*.45,qz*.45,s+24);}
+function snowCoverIw(wx,wz,iw){const m=sstep(.545,.565,snowN(wx,wz)),bd=sstep(.3,.42,iw)*(1-sstep(.6,.8,iw));return Math.max(m,bd);}   // snow always lies along the biome border (that is where it piles up); inside, patches of it with bare ice between
+function snowCover(wx,wz){return snowCoverIw(wx,wz,biomeW(wx,wz,B_ICE));}   // 1 = snow, 0 = bare frozen blue ice
+
+// ---- the snow's HEIGHT layer (v14). Snow is a raised slab: ~SNOW_UP tiles above the normal ground, with soft mounds on top. It rises as a bank where another biome turns into the ice biome,
+// and the bare-ice patches inside stay at ground level, so the snow reads as piled up. It uses the project's existing height mechanism (heights are "tiles lowered", projected through P(); raised = negative).
+// Tiles with a ramp in them are drawn as 4 x 4 quarter tiles so the bank is a smooth round slope, not a square step. Actors only feel a heavily smoothed version (snowElev), so walking never wobbles; collision is untouched.
+const SNOW_UP=.26,SQ=6;   // v14: snow is a raised layer about a quarter tile thick (well below a mob), with a crisp round edge and a visible side face
+function snowDropAt(wx,wz){const iw=biomeW(wx,wz,B_ICE);if(iw<.3)return 0;const m=snowCoverIw(wx,wz,iw);if(m<=0)return 0;
+  const mound=vnoise(wx*.045+2,wz*.045-5,PG.seed+530);return-SNOW_UP*sstep(.485,.498,iw)*m*(.8+.2*sstep(.3,.8,mound));}
+let _snV=null,_snE=null;const _snHs=new Map();
+function snowReset(){_snV=null;_snE=null;_snHs.clear();}
+function snowV(x,z){if(!_snV)_snV=new Float32Array((MAP_W+1)*(MAP_H+1)).fill(NaN);const k=(z-Z0)*(MAP_W+1)+(x-X0);let v=_snV[k];if(v!==v){v=snowDropAt(x,z);_snV[k]=v;}return v;}
+function snowHs(cx,cz){const k=cx+cz*PN;let a=_snHs.get(k);if(a!==undefined)return a;
+  if(biomeRange(cx,cz,B_ICE)<.12){_snHs.set(k,null);return null;}
+  const SV=PCH*SQ+1;a=new Float32Array(SV*SV);const x0=X0+cx*PCH,z0=Z0+cz*PCH;
+  for(let j=0;j<SV;j++)for(let i=0;i<SV;i++)a[j*SV+i]=snowDropAt(x0+i/SQ,z0+j/SQ);_snHs.set(k,a);return a;}
+function snowEdgeCell(x,z){                                                // 0 = flat, 1 = gentle mound (4 x 4 quarter tiles), 2 = the edge of the snow (8 x 8)
+  if(!_snE)_snE=new Uint8Array(MAP_W*MAP_H);const k=(x-X0)+(z-Z0)*MAP_W;if(_snE[k])return _snE[k]-1;
+  const cx=((x-X0)/PCH)|0,cz=((z-Z0)/PCH)|0,a=snowHs(cx,cz);let kind=0;
+  if(a){const SV=PCH*SQ+1,i0=((x-X0)%PCH)*SQ,j0=((z-Z0)%PCH)*SQ;let mn=9,mx=-9;
+    for(let j=0;j<=SQ;j++)for(let i=0;i<=SQ;i++){const v=a[(j0+j)*SV+i0+i];if(v<mn)mn=v;if(v>mx)mx=v;}const r=mx-mn;kind=r>.03?2:0;}
+  _snE[k]=kind+1;return kind;}
+function snowDropBil(wx,wz){
+  const cx=Math.floor((wx-X0)/PCH),cz=Math.floor((wz-Z0)/PCH);if(cx<0||cz<0||cx>=PN||cz>=PN)return 0;const a=snowHs(cx,cz);if(!a)return 0;
+  const SV=PCH*SQ+1,u=(wx-X0-cx*PCH)*SQ,v=(wz-Z0-cz*PCH)*SQ,i=Math.min(SV-2,u|0),j=Math.min(SV-2,v|0),fu=u-i,fv=v-j,k=j*SV+i;
+  return(a[k]*(1-fu)+a[k+1]*fu)*(1-fv)+(a[k+SV]*(1-fu)+a[k+SV+1]*fu)*fv;}
+function snowElev(wx,wz){const r=1.8;return(snowDropBil(wx,wz)*2+snowDropBil(wx+r,wz)+snowDropBil(wx-r,wz)+snowDropBil(wx,wz+r)+snowDropBil(wx,wz-r))/6;}   // what actors and props stand at: smoothed over ~2 tiles, so there is no wobble
+function paintSnowEdge(x,z,img,tp,full,mo,sx,sy){
+  const Q=6,st=SQ/Q,qt=tp/Q,cx=((x-X0)/PCH)|0,cz=((z-Z0)/PCH)|0,a=snowHs(cx,cz),SV=PCH*SQ+1,i0=((x-X0)%PCH)*SQ,j0=((z-Z0)%PCH)*SQ,asc=x<Math.floor(CF.cp[0]);
+  const H=[];for(let j=0;j<=Q;j++){const row=[];for(let i=0;i<=Q;i++)row.push(dipAt(x+i/Q,z+j/Q)+a[(j0+j*st)*SV+i0+i*st]);H.push(row);}
+  const flat=(i,j)=>{const h=H[j][i];return Math.abs(H[j][i+1]-h)<.002&&Math.abs(H[j+1][i]-h)<.002&&Math.abs(H[j+1][i+1]-h)<.002;};
+  g.imageSmoothingEnabled=true;
+  const draw=(ia,ib,j)=>{                                                   // quarter-tile columns ia..ib-1 of row j as one parallelogram (flat runs are merged, so a cell is ~12 pieces, not 36)
+    const wx0=x+ia/Q,wx1=x+ib/Q,wz0=z+j/Q,wz1=z+(j+1)/Q,h00=H[j][ia],h01=H[j+1][ia],h11=H[j+1][ib],h10=H[j][ib];
+    const A=P(wx0,-h00,wz0),B=P(wx0,-h01,wz1),C=P(wx1,-h11,wz1),D=P(wx1,-h10,wz0),w=(ib-ia)*qt,ax=sx+ia*qt,ay=sy+j*qt,pad=.6;
+    const err=Math.hypot(C[0]-(D[0]+B[0]-A[0]),C[1]-(D[1]+B[1]-A[1]));
+    if(err<1.4*dpr){                                                       // no clip needed: a source rectangle maps exactly onto a parallelogram
+      const ux=(D[0]-A[0])/w,uy=(D[1]-A[1])/w,vx=(B[0]-A[0])/qt,vy=(B[1]-A[1])/qt;
+      g.setTransform(ux,uy,vx,vy,A[0]-ux*pad-vx*pad,A[1]-uy*pad-vy*pad);
+      const sx0=Math.max(0,ax-pad),sy0=Math.max(0,ay-pad),sw=Math.min(full,ax+w+pad)-sx0,sh=Math.min(full,ay+qt+pad)-sy0;
+      g.drawImage(img,sx0,sy0,sw,sh,sx0-ax+pad,sy0-ay+pad,sw,sh);g.setTransform(1,0,0,1,0,0);}
+    else{const x1=Math.max(0,ax-1),y1=Math.max(0,ay-1),sr=[x1,y1,Math.min(full,ax+w+1)-x1,Math.min(full,ay+qt+1)-y1],sA=[ax,ay],sD=[ax+w,ay],sC=[ax+w,ay+qt],sB=[ax,ay+qt];paintTri(img,sr,sA,sD,sC,A,D,C);paintTri(img,sr,sA,sC,sB,A,C,B);}
+    // the side of the snow: slopes that face the light get a bright rim, the rest of the steep part is blue-grey. Continuous in the slope, drawn per small quad so it follows the round edge.
+    const n=ib-ia,gx=(h10+h11-h00-h01)*Q/2/n,gz=(h01+h11-h00-h10)*Q/2,steep=Math.hypot(gx,gz),lit=-gx*.7-gz*.7;
+    if(steep>.04){const mx=(A[0]+B[0]+C[0]+D[0])/4,my=(A[1]+B[1]+C[1]+D[1])/4,gq=[A,D,C,B].map(p=>{const dx=p[0]-mx,dy=p[1]-my,l=Math.hypot(dx,dy)||1;return[p[0]+dx/l*1.1*dpr,p[1]+dy/l*1.1*dpr];});
+      if(lit>.05)poly(gq,'rgba(255,255,255,'+Math.min(.55,lit*.9).toFixed(3)+')');else poly(gq,'rgba(112,152,196,'+Math.min(.7,.25+steep*.8).toFixed(3)+')');}};
+  for(let j=Q-1;j>=0;j--){let i=0;const runs=[];
+    while(i<Q){if(flat(i,j)){let e=i+1;while(e<Q&&flat(e,j)&&Math.abs(H[j][e]-H[j][i])<.002)e++;runs.push([i,e]);i=e;}else{runs.push([i,i+1]);i++;}}
+    if(asc)for(const r of runs)draw(r[0],r[1],j);else for(let k=runs.length-1;k>=0;k--)draw(runs[k][0],runs[k][1],j);}}
+function iceSheetAt(wx,wz){return 1-snowCover(wx,wz);}                    // (kept for the decor: "sheet" = bare ice)
 function iceCol(wx,wz){
-  const s=PG.seed+500,n2=vnoise(wx*.11+5,wz*.11-3,s+1),n3=vnoise(wx*.35,wz*.35,s+2),n4=vnoise(wx*1.4,wz*1.4,s+3),sheet=iceSheetAt(wx,wz);
-  let snow=mixc([212,228,243],[248,252,255],sstep(.3,.8,n3));
-  snow=mixc(snow,[168,198,228],sstep(.55,.9,vnoise(wx*.18-4,wz*.18+9,s+4))*.6);            // blue shadows between the drifts
-  let ice=mixc([112,170,212],[178,224,242],n3);ice=mixc(ice,[78,134,190],sstep(.6,.9,n2)*.55);
-  const r1=Math.abs(vnoise(wx*.5+11,wz*.5-6,s+5)-.5),r2=Math.abs(vnoise(wx*1.15,wz*1.15+3,s+6)-.5);
-  const crack=Math.max(1-sstep(0,.02,r1),(1-sstep(0,.013,r2))*.7)*sheet;
-  let c=mixc(snow,ice,sheet);c=mixc(c,[52,98,152],crack*.6);
-  const k=(n4-.5)*14;return[c[0]+k,c[1]+k,c[2]+k*.6];}
+  const s=PG.seed+500,n1=vnoise(wx*.04,wz*.04,s+7),n2=vnoise(wx*.11+5,wz*.11-3,s+8),n3=vnoise(wx*.35,wz*.35,s+2),n4=vnoise(wx*1.4,wz*1.4,s+3),cov=snowCover(wx,wz);
+  let ice=mixc([128,186,214],[182,224,238],sstep(.25,.8,n2));                 // the frozen blue layer
+  ice=mixc(ice,[96,156,196],sstep(.55,.9,n1)*.5);                           // deeper blue where the ice is thick
+  ice=mixc(ice,[196,230,250],sstep(.7,.95,n3)*.35);                          // pale streaks
+  const r1=Math.abs(vnoise(wx*.5+11,wz*.5-6,s+5)-.5);ice=mixc(ice,[52,98,152],(1-sstep(0,.02,r1))*.5);   // hairline cracks
+  let snow=mixc([226,238,250],[250,253,255],sstep(.3,.8,n3));                // snow on top
+  snow=mixc(snow,[176,204,232],sstep(.55,.9,vnoise(wx*.18-4,wz*.18+9,s+4))*.5);   // blue shadows between the drifts
+  let c=mixc(ice,snow,cov*.96);                                              // snow lies on top of the ice
+  const nn=snowN(wx,wz);c=mixc(c,[255,255,255],.45*sstep(.5,.512,nn)*(1-sstep(.515,.56,nn)));   // bright lip along the top edge of the snow
+  const k=(n4-.5)*12;return[c[0]+k,c[1]+k,c[2]+k*.6];}
 function desertHard(wx,wz){const s=PG.seed+600;return sstep(.57,.69,vnoise(wx*.07+8,wz*.07-2,s+4)*.7+vnoise(wx*.25,wz*.25,s+5)*.3);}
 function desertCol(wx,wz){
   const s=PG.seed+600,t=wx*.82+wz*.57+vnoise(wx*.06,wz*.06,s)*9+(vnoise(wx*.2,wz*.2,s+1)-.5)*3,
@@ -76,6 +132,8 @@ function groundCol(wx,wz){
   if(w0>.9995)return forestGround(wx,wz);
   let r=0,g=0,b=0;const W=[w0,w1,w2,w3,w4];
   for(let i=0;i<NB;i++){const w=W[i];if(w<.002)continue;const c=i===0?forestGround(wx,wz):BIO_COL[i](wx,wz);r+=c[0]*w;g+=c[1]*w;b+=c[2]*w;}
+  if(w1>.15&&w1<.97){const up=-snowDropAt(wx,wz),ul=-snowDropAt(wx-.45,wz+.35),sh=Math.max(0,Math.min(1,(ul-up-.05)/.12))*.22;   // a soft, pale contact shadow at the foot of the snow
+    if(sh>0){r+=(120-r)*sh;g+=(160-g)*sh;b+=(200-b)*sh;}}
   return[r,g,b];}
 
 // ---- the mask of forest-only paint: which chunks need the forest layers (grass tufts, blotches, bushes, flowers) at all ----
@@ -102,7 +160,13 @@ function buildWorldUI(){
   const jump=e=>{const R=cv.getBoundingClientRect(),x=X0+(e.clientX-R.left)/R.width*MAP_W,z=Z0+(e.clientY-R.top)/R.height*MAP_H;goTo(Math.min(X0+MAP_W-1.5,Math.max(X0+1.5,x)),Math.min(Z0+MAP_H-1.5,Math.max(Z0+1.5,z)));pan.x=pan.z=0;e.preventDefault();e.stopPropagation();};
   cv.addEventListener('pointerdown',e=>{jump(e);cv.setPointerCapture(e.pointerId);cv._d=1;});cv.addEventListener('pointermove',e=>{if(cv._d)jump(e);});cv.addEventListener('pointerup',()=>cv._d=0);
   addEventListener('keydown',e=>{const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='TEXTAREA')return;const k=e.key;if(k>='1'&&k<='5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){tpBiome(+k-1);}});}
-function tpBiome(i){const c=[[2,-6],[0,-70],[70,0],[-70,0],[0,70]][i];goTo(c[0]+.5,c[1]+.5);pan.x=pan.z=0;}   // jump to a spot well inside that biome
+let _tpSpots=null;
+function biomeSpots(){if(_tpSpots)return _tpSpots;const sum=[0,0,0,0,0].map(()=>[0,0,0]);
+  for(let z=Z0+8;z<Z0+MAP_H;z+=8)for(let x=X0+8;x<X0+MAP_W;x+=8){const b=biomeMix(x,z);if(_BW[b]>.97){sum[b][0]+=x;sum[b][1]+=z;sum[b][2]++;}}
+  _tpSpots=sum.map((a,i)=>{const cx=a[2]?a[0]/a[2]:BIO_CEN[i][0],cz=a[2]?a[1]/a[2]:BIO_CEN[i][1];let bx=cx,bz=cz,bs=-1;   // the most inside point near the middle of the biome
+    for(let dz=-40;dz<=40;dz+=4)for(let dx=-40;dx<=40;dx+=4){const x=cx+dx,z=cz+dz;if(x<X0+4||z<Z0+4||x>=X0+MAP_W-4||z>=Z0+MAP_H-4)continue;biomeMix(x,z);const sc=_BW[i]-Math.hypot(dx,dz)*.002;if(sc>bs){bs=sc;bx=x;bz=z;}}
+    return[bx,bz];});return _tpSpots;}
+function tpBiome(i){const c=i===0?[2,-6]:biomeSpots()[i];goTo(c[0]+.5,c[1]+.5);pan.x=pan.z=0;}   // jump to a spot well inside that biome
 function worldUIFrame(){
   if(!WORLD_UI.hud)return;
   const b=biomeMix(pl.x,pl.z);
@@ -147,13 +211,31 @@ function dIceCracks(x,R,nx,nz,ox,oy){
     const stroke=(P0,col,w)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();P0.forEach((p,k)=>k?x.lineTo(p[0]+ox,p[1]+oy):x.moveTo(p[0]+ox,p[1]+oy));x.stroke();};
     x.lineCap='round';x.lineJoin='round';stroke(pts,'rgba(44,88,140,.5)',2.2);stroke(pts,'rgba(224,246,255,.55)',.9);
     if(B<.7){const k0=2+((Bs*(n-4))|0),br=[pts[k0]];let a2=ang+(Bs<.5?1:-1)*.9,bu=pts[k0][0],bv=pts[k0][1];for(let k=0;k<4;k++){a2+=(J[k]-.5)*.9;bu+=Math.cos(a2)*L*.7;bv+=Math.sin(a2)*L*.6;br.push([bu,bv]);}stroke(br,'rgba(44,88,140,.42)',1.5);}}}
-function dIceSparkle(x,R,nx,nz,ox,oy){
+function dIceSparkle(x,R,nx,nz,ox,oy){                                      // v14: little white dots
   const cl=[];for(let k=0;k<9;k++)cl.push([R()*PCS,R()*PCS,30+R()*90]);
-  for(let i=0;i<150;i++){const k0=R(),k1=R(),k2=R(),k3=R(),k4=R();let u,v;if(k0<.4){u=k1*PCS;v=k2*PCS;}else{const c=cl[(k1*9)|0],a=k2*6.283,r=c[2]*Math.sqrt(k3);u=c[0]+Math.cos(a)*r;v=c[1]+Math.sin(a)*r;}
+  for(let i=0;i<260;i++){const k0=R(),k1=R(),k2=R(),k3=R(),k4=R();let u,v;if(k0<.45){u=k1*PCS;v=k2*PCS;}else{const c=cl[(k1*9)|0],a=k2*6.283,r=c[2]*Math.sqrt(k3);u=c[0]+Math.cos(a)*r;v=c[1]+Math.sin(a)*r;}
     if(!seen(u,v,6,ox,oy))continue;const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_ICE)<.4)continue;
-    const r=1+k4*2.4,px=u+ox,py=v+oy,cyan=k3<.3;x.strokeStyle=cyan?'rgba(150,230,255,.7)':'rgba(255,255,255,.75)';x.lineWidth=.9;x.beginPath();
-    if(k4>.55){x.moveTo(px-r*1.8,py);x.lineTo(px+r*1.8,py);x.moveTo(px,py-r*1.8);x.lineTo(px,py+r*1.8);x.stroke();}
-    else{x.fillStyle=x.strokeStyle;x.beginPath();x.arc(px,py,r*.55,0,6.283);x.fill();}}}
+    const r=.9+k4*1.9,px=u+ox,py=v+oy;x.fillStyle=k3<.25?'rgba(214,240,255,.9)':'rgba(255,255,255,.9)';x.beginPath();x.arc(px,py,r,0,6.283);x.fill();}}
+function snowSprite(b){                                                    // the forest blade's SHAPE only: a flat white silhouette with a soft vertical gradient. No outline, none of the forest's green.
+  if(b._snow)return b._snow;const c=document.createElement('canvas');c.width=b.w;c.height=b.h;const q=c.getContext('2d');q.drawImage(b.im,0,0);
+  q.globalCompositeOperation='source-in';const gr=q.createLinearGradient(0,b.h,0,0);gr.addColorStop(0,'rgb(150,184,226)');gr.addColorStop(.55,'rgb(214,232,248)');gr.addColorStop(1,'rgb(255,255,255)');q.fillStyle=gr;q.fillRect(0,0,b.w,b.h);
+  return b._snow=Object.assign({},b,{im:c});}
+function dSnowBlades(x,R,nx,nz,ox,oy){                                      // v14: the forest's grass-blade sprites, recoloured to snow-grass, only on snow
+  if(typeof BLD==='undefined'||BLD.n<(typeof BLADES!=='undefined'?BLADES.length:0)||!BLD.l.length)return;
+  const cx=X0+nx*PCH+PCH/2,cz=Z0+nz*PCH+PCH/2,o=P(cx,0,cz),u1=P(cx+1,0,cz),v1=P(cx,0,cz+1);
+  const m00=(u1[0]-o[0])/PTP,m10=(u1[1]-o[1])/PTP,m01=(v1[0]-o[0])/PTP,m11=(v1[1]-o[1])/PTP,det=m00*m11-m01*m10;if(Math.abs(det)<1e-9)return;
+  const M=[m11/det,-m10/det,-m01/det,m00/det],un=Math.abs(u1[0]-o[0])/PTP,items=[];
+  const grid=(cellT,isClump)=>{const N=Math.round(PCH/cellT),cp=PCS/N;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k0=R(),k1=R(),k2=R(),k3=R(),k4=R(),k5=R(),k6=R();
+      const u=(i+.12+.76*k1)*cp,v=(j+.12+.76*k2)*cp;if(!seen(u,v,50,ox,oy))continue;
+      const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_ICE)<.55)continue;
+      const cov=snowCover(wx,wz);if(cov<.35)continue;                                         // only where snow lies
+      const dn=isClump?.18+.3*cov:.34+.3*cov;if(k0>dn)continue;
+      if(isClump){const b=BLD.c[(k3*BLD.c.length)|0];items.push({b:snowSprite(b),tone:[255,255,255],fl:k4<.5,sc:BLD_CFG.clump*(.8+.5*k5),u,v});}
+      else{const dark=k3<.4&&BLD.d.length,b=dark?BLD.d[(k6*BLD.d.length)|0]:BLD.l[(k6*BLD.l.length)|0];
+        items.push({b:snowSprite(b),tone:dark?[196,214,240]:[255,255,255],fl:k4<.5,sc:BLD_CFG.mark*(.78+.5*k5),u,v});}}};
+  grid(BLD_CFG.markCell,false);grid(BLD_CFG.clumpCell,true);
+  items.sort((a,b)=>a.v-b.v);for(const it of items)bladeDraw(x,it.b,it.tone,it.fl,it.sc,it.u+ox,it.v+oy,M,un,1);}
 function dIceTufts(x,R,nx,nz,ox,oy){const F=uprF(nx,nz);if(!F)return;
   for(let i=0;i<22;i++){const u=R()*PCS,v=R()*PCS,w=22+R()*26,nb=5+((R()*5)|0),k=R(),sd=R()*9999;if(k>.6||!seen(u,v,60,ox,oy))continue;
     const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_ICE)<.6||vnoise(wx*.09+1,wz*.09-4,PG.seed+510)<.4)continue;
@@ -219,7 +301,7 @@ function dCaveGlow(x,R,nx,nz,ox,oy){
   for(let i=0;i<10;i++){const u=R()*PCS,v=R()*PCS,r=50+R()*110,t=R(),rot=R()*3.14;if(!seen(u,v,r*1.3,ox,oy))continue;const[wx,wz]=wxz(nx,nz,u,v);if(biomeW(wx,wz,B_CAVE)<.4)continue;
     softOval(x,u+ox,v+oy,r,r*.5,rot,t<.5?[10,8,22]:t<.8?[70,130,160]:[130,90,190],t<.5?.16:.07);}}
 
-const BIO_DECOR=[null,[dIceDrifts,dIceCracks,dIceSparkle,dIceTufts],[dDesertBlotches,dDuneRipples,dDesertCracks,dDesertPebbles,dDryTufts],
+const BIO_DECOR=[null,[dIceDrifts,dIceCracks,dIceSparkle,dSnowBlades],[dDesertBlotches,dDuneRipples,dDesertCracks,dDesertPebbles,dDryTufts],
   [dGlowBlotches,dSpores,dGlowTufts],[dCaveGlow,dCaveStones]];
 function paintBiomeDecor(x,cx,cz){
   for(let bi=1;bi<NB;bi++){if(biomeRange(cx,cz,bi)<.03)continue;

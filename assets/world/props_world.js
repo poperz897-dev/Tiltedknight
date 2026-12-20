@@ -6,7 +6,7 @@
 //  * biome variants of your art are made at load time by recolouring (frosted bushes, bleached desert wood, blue/purple mushroom groups, dark cave rocks ...)
 // Edit WP_TABLE to change what grows where. Weights are relative, k = tiles per picture pixel (same meaning as SHOWLIST in index.html), r = footprint radius in tiles.
 
-const WP={seed:1,density:{0:.55,1:.8,2:.7,3:.85,4:.7},locked:true};          // density = chance a candidate site gets a prop, per biome (forest is lower: it already has painted grass and shrubs)
+const WP={seed:1,density:{0:.7,1:1,2:1,3:1,4:.9},locked:true};          // density = chance a candidate site gets a prop, per biome (forest is lower: it already has painted grass and shrubs)
 // ---- recolour recipes: [blend mode, colour, alpha]; the silhouette of the original sprite is always kept ----
 const WP_TINT={
   frost:  [['saturation','#808080',.45],['color','#a9d2f4',.62],['screen','#ffffff',.26]],
@@ -98,12 +98,12 @@ function worldProps(){
   const add=p=>{out.push(p);const k=gk(Math.floor((p.x-X0)/GC),Math.floor((p.z-Z0)/GC));let L=grid.get(k);if(!L)grid.set(k,L=[]);L.push(p);};
   const near=(x,z,R,fn)=>{const i0=Math.floor((x-R-X0)/GC),i1=Math.floor((x+R-X0)/GC),j0=Math.floor((z-R-Z0)/GC),j1=Math.floor((z+R-Z0)/GC);
     for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const L=grid.get(gk(i,j));if(L)for(const p of L)fn(p);}};
-  const blocked=(x,z)=>Math.hypot(x-pl.x,z-pl.z)<2.5||Math.hypot(x-SHOW.x,z-SHOW.z)<SHOW.r+2.5||pathField(x,z)>.12||dirtAt(x,z)>.25;
+  const blocked=(x,z)=>Math.hypot(x-pl.x,z-pl.z)<2.5||Math.hypot(x-SHOW.x,z-SHOW.z)<SHOW.r+2.5||pathField(x,z)>.12||dirtAt(x,z)>.25||biomeW(x,z,B_ICE)>.12;   // v14: the snow biome has no props at all
   const place=(base,tint,x,z,k,r,fixedNB)=>{const id=vid(base,tint);if(!PT[id])return null;const fw=forestW(x,z);const p={t:id,x,z,k,r,fixed:true,nb:fw<.5};add(p);return p;};
   // 1. scenes ("camps"): a few per biome, spread out; made first so scattered props leave room for them
   const camps=[];
   for(let b=0;b<NB;b++){const scenes=WP_POI[b];if(!scenes)continue;let n=0;
-    for(let t=0;t<400&&n<(b===0?3:3);t++){const x=X0+8+rnd()*(MAP_W-16),z=Z0+8+rnd()*(MAP_H-16),s=Math.floor(rnd()*scenes.length);
+    for(let t=0;t<400&&n<7;t++){const x=X0+8+rnd()*(MAP_W-16),z=Z0+8+rnd()*(MAP_H-16),s=Math.floor(rnd()*scenes.length);
       if(biomeW(x,z,b)<.8||blocked(x,z)||camps.some(c=>Math.hypot(c.x-x,c.z-z)<36))continue;
       camps.push({x,z});n++;for(const[ty,dx,dz,k,tint]of scenes[s])place(ty,tint,x+dx,z+dz,k,.6);}}
   // 2. scatter. Sites are visited in random order, so the per-sprite caps fill evenly across the map instead of from the top-left corner.
@@ -120,7 +120,7 @@ function worldProps(){
     if(blocked(x,z))continue;
     const T=WP_TABLE[pick];let tw=0;const ws=[];
     const cnt={};near(x,z,16,p=>{if(Math.hypot(p.x-x,p.z-z)<16)cnt[p.t]=(cnt[p.t]||0)+1;});
-    for(const r of T){const cap=WP_CAP[r[0]]||WP_CAP._,u=used[r[0]]||0;
+    for(const r of T){const cap=(WP_CAP[r[0]]||WP_CAP._)*9,u=used[r[0]]||0;
       let w=u>=cap?0:r[3]*(1-.6*u/cap)/(1+2.2*(cnt[vid(r[0],r[1])]||0));                              // nothing past its cap; the more of this type nearby (or already placed), the less likely it is again
       if(isTree(r[0])&&(Math.hypot(x-pl.x,z-pl.z)<7||Math.hypot(x-SHOW.x,z-SHOW.z)<SHOW.r+6||[[1.7,0],[-1.7,0],[0,1.3],[0,-1.3]].some(d=>pathField(x+d[0],z+d[1])>.1)))w=0;   // trees keep off the spawn, the clearing and the paths
       ws.push(w);tw+=w;}

@@ -152,7 +152,7 @@ const PROP_URL={stump:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMoAAACWCAY
 </script>
 <script>
 // ---- constants copied from TiltedKnight (TerrainGenerator, PerspectiveCamera, DigController, PlayerController) ----
-const MAP_W=192, MAP_H=192, MAXD=3, X0=-96, Z0=-96;   // v12: 3 x 3 times the old 64 x 64 map; the forest hub is still centred on spawn (see assets/world/biomes.js)
+const MAP_W=640, MAP_H=640, MAXD=3, X0=-320, Z0=-320;   // v12: 3 x 3 times the old 64 x 64 map; the forest hub is still centred on spawn (see assets/world/biomes.js)
 let SEED=7;
 const LOOK_Z=3;
 let PIT_AMOUNT=0.5, NOISE_SCALE=0.07, FLAT_RADIUS=7;   // TerrainGenerator: pitAmount, noiseScale, flatRadius
@@ -737,7 +737,7 @@ function paintTri(img,sr,s0,s1,s2,d0,d1,d2,clip){     // same as triImg, but dra
   pts.forEach((p,i)=>{const dx=p[0]-mx,dy=p[1]-my,l=Math.hypot(dx,dy)||1,X=p[0]+dx/l*gr,Y=p[1]+dy/l*gr;if(i)g.lineTo(X,Y);else g.moveTo(X,Y);});
   g.closePath();g.clip();g.setTransform(a,b,c,d,e,f);g.drawImage(img,sr[0],sr[1],sr[2],sr[3],sr[0],sr[1],sr[2],sr[3]);g.restore();}
 function paintCell(x,z){
-  const A=P(x,-hv(x,z),z),B=P(x,-hv(x,z+1),z+1),C=P(x+1,-hv(x+1,z+1),z+1),D=P(x+1,-hv(x+1,z),z),q=[A,D,C,B];hits.push({q,cell:{x,z}});
+  const A=P(x,-hvT(x,z),z),B=P(x,-hvT(x,z+1),z+1),C=P(x+1,-hvT(x+1,z+1),z+1),D=P(x+1,-hvT(x+1,z),z),q=[A,D,C,B];hits.push({q,cell:{x,z}});
   const cx=((x-X0)/PCH)|0,cz=((z-Z0)/PCH)|0,key=cx+cz*PN;let ch=pgChunks.get(key);
   if(!ch||ch.gen!==pgGen){
     if(pgBudget>0){pgBudget--;ch=genChunk(cx,cz);evictChunks();pgChunks.set(key,ch);}
@@ -748,9 +748,10 @@ function paintCell(x,z){
     sA=[sx,sy],sD=[sx+tp,sy],sC=[sx+tp,sy+tp],sB=[sx,sy+tp],
     err=Math.hypot(C[0]-(D[0]+B[0]-A[0]),C[1]-(D[1]+B[1]-A[1]));
   g.imageSmoothingEnabled=true;
+  if(snowEdgeCell(x,z)){paintSnowEdge(x,z,img,tp,full,mo,sx,sy);return;}   // v14: edge of a snow layer
   if(err<1.2*dpr)paintTri(img,sr,sA,sD,sB,A,D,B,q);
   else{paintTri(img,sr,sA,sD,sC,A,D,C);paintTri(img,sr,sA,sC,sB,A,C,B);}}
-function repaint(){buildPal();pgGen++;}
+function repaint(){snowReset();buildPal();pgGen++;}
 buildPal();
 const DX=[1,-1,0,0],DZ=[0,0,1,-1];
 function drawCell(x,z){
@@ -1560,24 +1561,27 @@ requestAnimationFrame(frame);
 // the only shading is a faint hill-shade computed from this height field.
 const DR=4,DNX=MAP_W*DR+1,DNZ=MAP_H*DR+1;let DIP_ON=true,DIP_AMT=.25;const DIP_W=2.8,dipFine=new Float32Array(DNX*DNZ);
 function bareMask(wx,wz){return dirtAt(wx,wz);}   // V11: only the clearing lifts the mesh; paths are sunken by the painted overlay
-function buildDip(){
-  const N=DNX*DNZ,d=new Float32Array(N),INF=1e9;
-  for(let j=0;j<DNZ;j++)for(let i=0;i<DNX;i++){const wx=X0+i/DR,wz=Z0+j/DR;d[j*DNX+i]=(Math.abs(wx-SHOW.x)<30&&Math.abs(wz-SHOW.z)<30&&bareMask(wx,wz)>.5)?0:INF;}   // v12: only the clearing can lift the ground
+function buildDip(){   // v14: only the area around the clearing can be lifted, so only that window is computed (the map is huge now); everything else is the plain lowered ground (1)
+  dipFine.fill(1);
+  const WR=44,i0=Math.max(0,Math.floor((SHOW.x-WR-X0)*DR)),i1=Math.min(DNX-1,Math.ceil((SHOW.x+WR-X0)*DR)),j0=Math.max(0,Math.floor((SHOW.z-WR-Z0)*DR)),j1=Math.min(DNZ-1,Math.ceil((SHOW.z+WR-Z0)*DR)),
+    WW=i1-i0+1,WH=j1-j0+1,N=WW*WH,d=new Float32Array(N),INF=1e9;
+  for(let j=0;j<WH;j++)for(let i=0;i<WW;i++){const wx=X0+(i+i0)/DR,wz=Z0+(j+j0)/DR;d[j*WW+i]=(Math.abs(wx-SHOW.x)<30&&Math.abs(wz-SHOW.z)<30&&bareMask(wx,wz)>.5)?0:INF;}
   const S2=1.4142;
-  for(let j=0;j<DNZ;j++)for(let i=0;i<DNX;i++){let v=d[j*DNX+i];if(i>0)v=Math.min(v,d[j*DNX+i-1]+1);if(j>0){v=Math.min(v,d[(j-1)*DNX+i]+1);if(i>0)v=Math.min(v,d[(j-1)*DNX+i-1]+S2);if(i<DNX-1)v=Math.min(v,d[(j-1)*DNX+i+1]+S2);}d[j*DNX+i]=v;}
-  for(let j=DNZ-1;j>=0;j--)for(let i=DNX-1;i>=0;i--){let v=d[j*DNX+i];if(i<DNX-1)v=Math.min(v,d[j*DNX+i+1]+1);if(j<DNZ-1){v=Math.min(v,d[(j+1)*DNX+i]+1);if(i<DNX-1)v=Math.min(v,d[(j+1)*DNX+i+1]+S2);if(i>0)v=Math.min(v,d[(j+1)*DNX+i-1]+S2);}d[j*DNX+i]=v;}
-  let any=false;for(let k=0;k<N;k++)if(d[k]<INF){any=true;break;}
-  for(let k=0;k<N;k++)dipFine[k]=any?sstep(0,DIP_W,Math.min(d[k],1e4)/DR):0;
-  const t=new Float32Array(N),r=3;                                    // two box-blur passes (~1.5 tile) so the slope is smooth and follows the soft border
+  for(let j=0;j<WH;j++)for(let i=0;i<WW;i++){let v=d[j*WW+i];if(i>0)v=Math.min(v,d[j*WW+i-1]+1);if(j>0){v=Math.min(v,d[(j-1)*WW+i]+1);if(i>0)v=Math.min(v,d[(j-1)*WW+i-1]+S2);if(i<WW-1)v=Math.min(v,d[(j-1)*WW+i+1]+S2);}d[j*WW+i]=v;}
+  for(let j=WH-1;j>=0;j--)for(let i=WW-1;i>=0;i--){let v=d[j*WW+i];if(i<WW-1)v=Math.min(v,d[j*WW+i+1]+1);if(j<WH-1){v=Math.min(v,d[(j+1)*WW+i]+1);if(i<WW-1)v=Math.min(v,d[(j+1)*WW+i+1]+S2);if(i>0)v=Math.min(v,d[(j+1)*WW+i-1]+S2);}d[j*WW+i]=v;}
+  const f=new Float32Array(N);for(let k=0;k<N;k++)f[k]=sstep(0,DIP_W,Math.min(d[k],1e4)/DR);
+  const t=new Float32Array(N),r=3;
   for(let pass=0;pass<2;pass++){
-    for(let j=0;j<DNZ;j++)for(let i=0;i<DNX;i++){let a=0,c=0;for(let q=-r;q<=r;q++){const ii=i+q;if(ii<0||ii>=DNX)continue;a+=dipFine[j*DNX+ii];c++;}t[j*DNX+i]=a/c;}
-    for(let j=0;j<DNZ;j++)for(let i=0;i<DNX;i++){let a=0,c=0;for(let q=-r;q<=r;q++){const jj=j+q;if(jj<0||jj>=DNZ)continue;a+=t[jj*DNX+i];c++;}dipFine[j*DNX+i]=a/c;}}
+    for(let j=0;j<WH;j++)for(let i=0;i<WW;i++){let a=0,c=0;for(let q=-r;q<=r;q++){const ii=i+q;if(ii<0||ii>=WW)continue;a+=f[j*WW+ii];c++;}t[j*WW+i]=a/c;}
+    for(let j=0;j<WH;j++)for(let i=0;i<WW;i++){let a=0,c=0;for(let q=-r;q<=r;q++){const jj=j+q;if(jj<0||jj>=WH)continue;a+=t[jj*WW+i];c++;}f[j*WW+i]=a/c;}}
+  for(let j=0;j<WH;j++)for(let i=0;i<WW;i++)dipFine[(j+j0)*DNX+i+i0]=f[j*WW+i];
 }
 buildDip();
 function dipAt(wx,wz){if(!DIP_ON||DIP_AMT<=0)return 0;let u=(wx-X0)*DR,v=(wz-Z0)*DR;u=Math.min(DNX-1.001,Math.max(0,u));v=Math.min(DNZ-1.001,Math.max(0,v));
   const i=u|0,j=v|0,fu=u-i,fv=v-j,k=j*DNX+i;return DIP_AMT*((dipFine[k]*(1-fu)+dipFine[k+1]*fu)*(1-fv)+(dipFine[k+DNX]*(1-fu)+dipFine[k+DNX+1]*fu)*fv);}
 function hv(x,z){return DIP_ON&&COVER?dipFine[(z-Z0)*DR*DNX+(x-X0)*DR]*DIP_AMT:0;}
-function elevAt(x,z){return COVER?dipAt(x,z):0;}
+function elevAt(x,z){return COVER?dipAt(x,z)+snowElev(x,z):0;}
+const hvT=(x,z)=>hv(x,z)+(COVER?snowV(x,z):0);   // v14: ground height at a tile corner = clearing dip + the ice biome's lowered ice (snow stays up)
 function hillshade(c,wx,wz){if(!DIP_ON||DIP_AMT<=0)return c;const e=.25,gx=(dipAt(wx+e,wz)-dipAt(wx-e,wz))/(2*e),gz=(dipAt(wx,wz+e)-dipAt(wx,wz-e))/(2*e);
   const val=-(gx*-.75+gz*.66),f=Math.min(1.08,Math.max(.92,1-.9*val*(DIP_AMT>0?1:0)));return[c[0]*f,c[1]*f,c[2]*(f>1?f*.97:f)];}   // light from top-left; slope facing it is a touch lighter
 {const _f=flatten;flatten=function(w){_f(w);for(let i=(w.x-X0)*DR;i<=(w.x+w.w-X0)*DR;i++)for(let j=(w.z-Z0)*DR;j<=(w.z+w.d-Z0)*DR;j++)if(i>=0&&j>=0&&i<DNX&&j<DNZ)dipFine[j*DNX+i]=0;};}   // walls keep their ground flat, as before
