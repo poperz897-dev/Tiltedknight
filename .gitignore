@@ -1,2 +1,27 @@
 .DS_Store
 Thumbs.db
+
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.userprefs
+*.unityproj
+.vs/
+.idea/
+.vscode/
+*.apk
+*.aab
+sysinfo.txt
+crashlytics-build.properties
