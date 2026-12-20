@@ -215,6 +215,11 @@ namespace TiltedKnight.EditorTools
                 rig.jumps = data.jumps;
                 rig.spawn = new Vector2(data.spawn.x, data.spawn.z);
                 rig.grove = new Vector2(data.show.x, data.show.z);
+
+                // Player: the web game's player (logical point + black ring / white pole marker, P toggles it) driving GameWorld; the camera follows it
+                var playerGo = new GameObject("Player");
+                var player = playerGo.AddComponent<TiltedKnight.Gameplay.PlayerController>();
+                rig.follow = player;
                 rig.Apply();
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD

@@ -1,3 +1,4 @@
+using TiltedKnight.Gameplay;
 using TiltedKnight.MapPreview;
 using UnityEngine;
 
@@ -18,6 +19,9 @@ namespace TiltedKnight.MapPreview
         public JumpPoint[] jumps;
         public Vector2 spawn, grove;
         public float lookZ = 3f;
+        /// <summary>When set, the camera follows the player like the web game (focus = player + pan + LOOK_Z); WASD/arrows then move the player, drag pans, C / Home recentres.</summary>
+        public PlayerController follow;
+        Vector2 pan;
 
         Camera cam;
         bool dragging;
@@ -61,15 +65,30 @@ namespace TiltedKnight.MapPreview
             }
         }
 
-        void JumpTo(float x, float z) { focus = new Vector2(x, z + lookZ); }
+        void JumpTo(float x, float z)
+        {
+            if (follow != null) { pan = new Vector2(x, z) - follow.Position; ClampPan(); return; }
+            focus = new Vector2(x, z + lookZ);
+        }
+
+        // JS clampPan(): keep the camera target inside the map
+        void ClampPan()
+        {
+            Vector2 p = follow.Position;
+            pan.x = Mathf.Clamp(pan.x, GameWorld.X0 - p.x, GameWorld.X0 + GameWorld.MAP_W - p.x);
+            pan.y = Mathf.Clamp(pan.y, GameWorld.Z0 - p.y, GameWorld.Z0 + GameWorld.MAP_H - p.y);
+        }
 
         void Update()
         {
             if (cam == null) cam = GetComponent<Camera>();
 
-            float speed = 14f * (dist / 36f) * (Input.GetKey(KeyCode.LeftShift) ? 3f : 1f);
-            Vector2 mv = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            focus += mv * speed * Time.unscaledDeltaTime;
+            if (follow == null)
+            {
+                float speed = 14f * (dist / 36f) * (Input.GetKey(KeyCode.LeftShift) ? 3f : 1f);
+                Vector2 mv = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+                focus += mv * speed * Time.unscaledDeltaTime;
+            }
 
             float sc = Input.mouseScrollDelta.y;
             if (Mathf.Abs(sc) > 0.01f) dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, sc), 4f, 900f);
@@ -82,6 +101,7 @@ namespace TiltedKnight.MapPreview
                 if (GroundUnderMouse(out hit))
                 {
                     if (!dragging) { dragging = true; anchor = hit; }
+                    else if (follow != null) { pan += anchor - hit; ClampPan(); }
                     else focus += anchor - hit;
                 }
             }
@@ -95,6 +115,13 @@ namespace TiltedKnight.MapPreview
             if (jumps != null)
                 for (int i = 0; i < jumps.Length && i < 5; i++)
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i)) JumpTo(jumps[i].x, jumps[i].z);
+
+            if (follow != null)
+            {
+                if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home)) pan = Vector2.zero;   // JS: C / Home recentre
+                ClampPan();
+                focus = follow.Position + pan + new Vector2(0f, lookZ);
+            }
 
             Apply();
         }

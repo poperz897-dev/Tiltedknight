@@ -1,0 +1,87 @@
+using UnityEngine;
+
+namespace TiltedKnight.Gameplay
+{
+    /// <summary>
+    /// The player of the web game, in Unity. In WebPreview/index.html the player is a logical point (pl.x, pl.z) moved by move(dt)
+    /// and drawn by drawPlayer() as a black ring (radius .25, white outline) plus a white pole .9 tall. There is no sprite and no
+    /// animation in the original, so none is invented here. The marker is hidden by default and toggled with P (showPl).
+    /// Movement is GameWorld.Move (already ported + parity-tested): WASD or arrows, 4 tiles/s, axis-separated collision.
+    /// </summary>
+    public class PlayerController : MonoBehaviour
+    {
+        public bool showMarker = false;          // JS: let showPl=false
+        public GameWorld World { get; private set; }
+
+        const int RING = 20;                     // JS: 20-point ring
+        const float RING_R = 0.25f, POLE_H = 0.9f;
+        GameObject disc, outline, pole;
+
+        public Vector2 Position { get { return new Vector2((float)World.plX, (float)World.plZ); } }
+
+        void Awake()
+        {
+            World = new GameWorld();             // plX = plZ = 0.5 like the JS `pl`
+            BuildMarker();
+            ApplyVisibility();
+            Sync();
+        }
+
+        void Update()
+        {
+            // JS frame(): dt = min(.05, elapsed); move(dt)
+            double dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            bool r = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
+            bool l = Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow);
+            bool u = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+            bool d = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
+            World.Move(dt, r, l, u, d);
+
+            if (Input.GetKeyDown(KeyCode.P)) { showMarker = !showMarker; ApplyVisibility(); }   // JS: KeyP toggles showPl
+            Sync();
+        }
+
+        void Sync() { transform.position = new Vector3((float)World.plX, 0f, (float)World.plZ); }
+        void ApplyVisibility() { disc.SetActive(showMarker); outline.SetActive(showMarker); pole.SetActive(showMarker); }
+
+        void BuildMarker()
+        {
+            Shader sh = Shader.Find("Sprites/Default");
+            var matBlack = new Material(sh) { color = Color.black, renderQueue = 3000 };
+            var matWhite = new Material(sh) { color = Color.white, renderQueue = 3001 };
+            const float lift = 0.02f;            // keeps the ring off the ground quads (no z-fight)
+
+            // filled ring (black)
+            var verts = new Vector3[RING + 1]; var tris = new int[RING * 3];
+            verts[0] = new Vector3(0, lift, 0);
+            for (int i = 0; i < RING; i++)
+            {
+                float t = i / (float)RING * 6.2832f;
+                verts[i + 1] = new Vector3(Mathf.Cos(t) * RING_R, lift, Mathf.Sin(t) * RING_R);
+                tris[i * 3] = 0; tris[i * 3 + 1] = (i + 1) % RING + 1; tris[i * 3 + 2] = i + 1;   // clockwise seen from above = faces up
+            }
+            var mesh = new Mesh { name = "PlayerRing", vertices = verts, triangles = tris };
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            disc = new GameObject("PlayerRingFill"); disc.transform.SetParent(transform, false);
+            disc.AddComponent<MeshFilter>().sharedMesh = mesh;
+            disc.AddComponent<MeshRenderer>().sharedMaterial = matBlack;
+
+            // white outline
+            outline = new GameObject("PlayerRingOutline"); outline.transform.SetParent(transform, false);
+            var lr = outline.AddComponent<LineRenderer>();
+            lr.useWorldSpace = false; lr.loop = true; lr.positionCount = RING;
+            lr.widthMultiplier = 0.03f; lr.sharedMaterial = matWhite;
+            for (int i = 0; i < RING; i++)
+            {
+                float t = i / (float)RING * 6.2832f;
+                lr.SetPosition(i, new Vector3(Mathf.Cos(t) * RING_R, lift + 0.001f, Mathf.Sin(t) * RING_R));
+            }
+
+            // white pole, ground to .9 up
+            pole = new GameObject("PlayerPole"); pole.transform.SetParent(transform, false);
+            var pl = pole.AddComponent<LineRenderer>();
+            pl.useWorldSpace = false; pl.positionCount = 2; pl.widthMultiplier = 0.03f; pl.sharedMaterial = matWhite;
+            pl.SetPosition(0, new Vector3(0, lift, 0)); pl.SetPosition(1, new Vector3(0, POLE_H, 0));
+        }
+    }
+}

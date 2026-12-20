@@ -22,5 +22,8 @@ This repo is now a **Unity project** (open the repo root in Unity Hub) with the 
 - `World/IceGround.cs`: frozen-biome ground colour.
 These give the same numbers as the web preview (checked at the same world coordinates).
 
+## Player (this commit)
+`Gameplay/PlayerController.cs` is the web game's player: WASD/arrows via the ported `GameWorld.Move`, and the original's black ring + white pole marker (hidden by default, P toggles). The web game has no player sprite or animation, so none was added. `MapCameraRig.follow` makes the camera follow it (drag = pan, C/Home = recentre). Rebuild the scene with *Tilted Knight > Build MAP scene (rebuild)*. Not yet verified inside the Unity editor.
+
 ## Not ported yet
-Other biomes, forest ground and grass blades, props, player, digging, walls, UI. The web preview in `WebPreview/` (open `WebPreview/index.html`) remains the reference for all of them.
+Digging and wall UI, the HUD/menu, mob and turret rendering, the player ground-elevation offset (dip + snow). The web preview in `WebPreview/` (open `WebPreview/index.html`) remains the reference for all of them.
