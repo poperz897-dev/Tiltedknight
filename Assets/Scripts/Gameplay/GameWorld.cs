@@ -4,17 +4,18 @@ using TiltedKnight.Core;
 
 namespace TiltedKnight.Gameplay
 {
-    /// <summary>Wall box, same fields as the web preview's wall object (index.html addWall).</summary>
+    /// <summary>Wall box / pillar body, same fields as the web preview's wall object. Parts of a pillar wall are Wall objects with fractional boxes.</summary>
     public class Wall
     {
-        public int id; public bool ax, pil; public string name; public int x, z, w, d, h; public string col;
-        public Wall[] parts; // pillar bodies (bodies())
-        public string tintedCol; public float f = 1f; public int k = 1; // part-only fields
+        public int id; public bool ax, pil; public string name; public double x, z, w, d, h; public string col;
+        public Wall[] parts;
+        public double f = 1; public int k; public int str; // k / str 0 = undefined in the JS (k defaults to PH.sub, str to 1)
+        public Vox vox;
     }
 
     /// <summary>Port of the dig / depth / wall / player-collision logic in WebPreview/index.html (constants block, act(), canStand(), move()).
     /// No UnityEngine dependency so it can be parity-tested against the JS.</summary>
-    public class GameWorld
+    public partial class GameWorld
     {
         public const int MAP_W = 640, MAP_H = 640, MAXD = 3, X0 = -320, Z0 = -320;
         public const int LOOK_Z = 3;
@@ -81,7 +82,7 @@ namespace TiltedKnight.Gameplay
         public void Regenerate() { GenDepths(); foreach (var w in walls) Flatten(w); }
 
         // ---- walls ----
-        public void Flatten(Wall w) { for (int x = w.x; x < w.x + w.w; x++) for (int z = w.z; z < w.z + w.d; z++) if (InMap(x, z)) depths[Idx(x, z)] = 0; }
+        public void Flatten(Wall w) { for (int x = (int)w.x; x < w.x + w.w; x++) for (int z = (int)w.z; z < w.z + w.d; z++) if (InMap(x, z)) depths[Idx(x, z)] = 0; }
         static int ClampI(double v, int a, int b) { int r = (int)Math.Floor(v + 0.5); /* JS Math.round */ return Math.Max(a, Math.Min(b, r)); }
 
         public Wall AddWall(double x, double z, int w, int d, int h, string name, bool ax, bool pillar = false, string col = "#c99b5e")
@@ -98,7 +99,7 @@ namespace TiltedKnight.Gameplay
             return false;
         }
 
-        static string Tint(string hex, double f)
+        public static string Tint(string hex, double f)
         {
             int n = Convert.ToInt32(hex.Substring(1), 16);
             Func<int, string> c = v => Math.Min(255, (int)Math.Floor(v * f + 0.5)).ToString("x2");
@@ -110,27 +111,29 @@ namespace TiltedKnight.Gameplay
         {
             if (!w.pil) return new[] { w };
             if (w.parts != null) return w.parts;
-            bool ax = w.ax; int L = ax ? w.w : w.d, T = ax ? w.d : w.w;
-            // fractional geometry is stored in PartBox (see below)
-            var list = new List<Wall>();
-            list.Add(MakePart(w, 0, 1, true)); if (L > 2) list.Add(MakePart(w, 1, L - 2, false)); if (L > 1) list.Add(MakePart(w, L - 1, 1, true));
+            bool ax = w.ax; int L = (int)(ax ? w.w : w.d);
+            var list = new List<Wall> { MakePart(w, 0, 1, true) };
+            if (L > 2) list.Add(MakePart(w, 1, L - 2, false));
+            if (L > 1) list.Add(MakePart(w, L - 1, 1, true));
             w.parts = list.ToArray(); return w.parts;
         }
-
-        public class PartBox : Wall { public double bx, bz, bw, bd; }
         Wall MakePart(Wall w, int a, int len, bool pillar)
         {
-            bool ax = w.ax; int T = ax ? w.d : w.w; double inset = pillar ? 0 : .125, th = T - inset * 2; float f = pillar ? .68f : 1.15f;
-            return new PartBox { id = w.id, f = f, col = Tint(w.col, f), h = w.h, k = 4,
-                bx = ax ? w.x + a : w.x + inset, bz = ax ? w.z + inset : w.z + a, bw = ax ? len : th, bd = ax ? th : len };
+            bool ax = w.ax; double T = ax ? w.d : w.w; double inset = pillar ? 0 : .125, th = T - inset * 2; double f = pillar ? .68 : 1.15;
+            return new Wall { id = w.id, f = f, col = Tint(w.col, f), h = w.h, str = pillar ? 4 : 1, k = 4,
+                x = ax ? w.x + a : w.x + inset, z = ax ? w.z + inset : w.z + a, w = ax ? len : th, d = ax ? th : len };
         }
-        static void Box(Wall b, out double x, out double z, out double w, out double d)
-        {
-            if (b is PartBox p) { x = p.bx; z = p.bz; w = p.bw; d = p.bd; } else { x = b.x; z = b.z; w = b.w; d = b.d; }
-        }
+        public List<Wall> All() { var r = new List<Wall>(); foreach (var w in walls) r.AddRange(Bodies(w)); return r; }
 
-        /// <summary>solidCol(): an intact wall is solid everywhere (voxel crumble state is not ported yet).</summary>
-        public virtual bool SolidCol(Wall w, double px, double pz) => true;
+        /// <summary>solidCol(): an intact wall is solid everywhere; a crumbled one only where a pixel column still stands.</summary>
+        public bool SolidCol(Wall w, double px, double pz)
+        {
+            if (w.vox == null) return true;
+            var v = w.vox; int ix = (int)Math.Floor((px - w.x) * v.k), iz = (int)Math.Floor((pz - w.z) * v.k);
+            if (ix < 0 || iz < 0 || ix >= v.nx || iz >= v.nz) return false;
+            for (int iy = 0; iy < v.ny; iy++) if (v.alive[ix + v.nx * (iy + v.ny * iz)] != 0) return true;
+            return false;
+        }
 
         public bool CanStand(double x, double z)
         {
@@ -140,8 +143,7 @@ namespace TiltedKnight.Gameplay
                 if (Blocked((int)Math.Floor(px), (int)Math.Floor(pz))) return false;
                 foreach (var w in walls) foreach (var b in Bodies(w))
                 {
-                    Box(b, out double bx, out double bz, out double bw, out double bd);
-                    if (px > bx && px < bx + bw && pz > bz && pz < bz + bd && SolidCol(b, px, pz)) return false;
+                    if (px > b.x && px < b.x + b.w && pz > b.z && pz < b.z + b.d && SolidCol(b, px, pz)) return false;
                 }
             }
             return true;

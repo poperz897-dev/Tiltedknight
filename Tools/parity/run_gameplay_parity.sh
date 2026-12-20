@@ -2,7 +2,7 @@
 # usage: Tools/parity/run_gameplay_parity.sh  (needs node, mono-mcs). Runs the real JS dig/wall/move code and the C# port, diffs the traces.
 set -e; cd "$(dirname "$0")"; R=../../Assets/Scripts
 node gameplay_parity_js.js
-mcs -out:gameplay_parity.exe GameplayParity.cs $R/Core/Noise.cs $R/Gameplay/GameWorld.cs
+mcs -out:gameplay_parity.exe GameplayParity.cs $R/Core/Noise.cs $R/Gameplay/GameWorld.cs $R/Gameplay/Crumble.cs
 mono gameplay_parity.exe gameplay_cs.txt
 python3 - <<'PY'
 js=open('gameplay_js.txt').read().split('\n'); cs=open('gameplay_cs.txt').read().split('\n')
