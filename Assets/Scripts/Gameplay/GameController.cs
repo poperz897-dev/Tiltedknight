@@ -8,17 +8,21 @@ namespace TiltedKnight.Gameplay
     /// <summary>
     /// The tools, input, HUD and menu of WebPreview/index.html (Mine + Walls tools, wall type / direction / size / colour, add wall at
     /// player, room presets, wall list and inspector, Painted-ground switch), driving the ported GameWorld and drawing the walls with
-    /// WallRenderer. Only what exists in the web game is here. Hit (crumble) and Turret tools, mob drawing and the other menu sections
-    /// are not wired yet.
+    /// WallRenderer, plus the Hit (crumble) and Turret tools with the per-frame world tick (collapse, mobs, turrets, bullets, debris) and
+    /// the renderers for crumbled walls / debris / bullets (CrumbleRenderer), turrets (TurretRenderer) and slimes (MobRenderer).
+    /// Not wired yet: the camera / floor / biome menu sections, props drag, copy-layout-as-JSON.
     /// Keys: Tab menu, H HUD, R new-wall direction, Delete/Backspace delete selected wall, P player marker, C/Home recentre camera.
     /// Mouse: left click acts on release (a drag over 6 px pans instead), right click acts at once.
     /// </summary>
     public class GameController : MonoBehaviour
     {
-        enum Tool { Mine, Walls }
-        struct Pick { public bool cell; public int cx, cz; public int wall; }
+        enum Tool { Mine, Walls, Hit, Turret }
+        // what the mouse is over: the ground cell, or the nearest thing in front of it (wall id, a pixel of a crumbled wall, a whole intact wall box, a debris cube, a turret)
+        struct Pick { public bool cell; public int cx, cz; public int wall; public Wall body; public int vi; public bool vox, box; public Debris deb; public Turret tur; }
 
         PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W;
+        public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
+        bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
         Tool tool = Tool.Mine; bool hud = true, menuOpen = true;
@@ -40,6 +44,14 @@ namespace TiltedKnight.Gameplay
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player.World;
             var go = new GameObject("Walls"); walls = go.AddComponent<WallRenderer>(); walls.world = W;
+            var cg = new GameObject("Crumbled walls + debris"); cg.AddComponent<CrumbleRenderer>().world = W;
+            var tg = new GameObject("Turrets"); var tr = tg.AddComponent<TurretRenderer>(); tr.world = W; tr.cam = cam;
+            if (mobSheet == null) mobSheet = Resources.Load<Texture2D>("sprite_sheet");
+#if UNITY_EDITOR
+            if (mobSheet == null) mobSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
+#endif
+            var mg = new GameObject("Mobs"); var mr = mg.AddComponent<MobRenderer>(); mr.world = W; mr.cam = cam; mr.sheet = mobSheet;
+            if (mobSheet == null) Debug.LogWarning("TiltedKnight: sprite_sheet.png not found, slimes will not be drawn. Assign GameController.mobSheet.");
             var keys = new List<string>(); var names = new List<string>();
             foreach (var kv in GameWorld.PRESETS) { keys.Add(kv.Key); names.Add(kv.Value.name); }
             presetKeys = keys.ToArray(); presetNames = names.ToArray();
@@ -57,25 +69,34 @@ namespace TiltedKnight.Gameplay
             Changed(); return o;
         }
         void DelWall(int id) { W.DelWall(id); if (sel == id) sel = 0; Changed(); }
-        void Recolor(Wall w, string hex) { w.col = hex; if (w.parts != null) foreach (var q in w.parts) q.col = GameWorld.Tint(w.col, q.f); Changed(); }
+        void Recolor(Wall w, string hex) { w.col = hex; W.Recolor(w); Changed(); }   // GameWorld.Recolor retints the parts and every crumbled pixel (JS recolor())
         void Reshape(Wall w) { w.vox = null; w.parts = null; W.Flatten(w); Changed(); }   // JS: w.vox=null,w.parts=null; flatten(w)
 
         // ---------- picking ----------
+        double[] CamPos() { var p = cam.transform.position; return new[] { (double)p.x, (double)p.y, (double)p.z }; }
+
+        // JS pickHit() takes the topmost polygon it drew; here: the nearest thing along the mouse ray.
         Pick PickAt(Vector2 m)
         {
             var p = new Pick();
             Ray ray = cam.ScreenPointToRay(m);
-            float best = float.MaxValue;
-            foreach (var h in Physics.RaycastAll(ray, 5000f))
+            double ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z, dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z, best = double.MaxValue, t, t1;
+            if (dy < -1e-9)
             {
-                var r = h.collider.GetComponent<WallRef>();
-                if (r != null && h.distance < best) { best = h.distance; p.wall = r.id; }
+                best = -oy / dy; double gx = ox + dx * best, gz = oz + dz * best;
+                p.cell = true; p.cx = Mathf.FloorToInt((float)gx); p.cz = Mathf.FloorToInt((float)gz);
             }
-            if (p.wall == 0)
+            foreach (var b in W.All())
             {
-                var plane = new Plane(Vector3.up, Vector3.zero); float t;
-                if (plane.Raycast(ray, out t)) { Vector3 g = ray.GetPoint(t); p.cell = true; p.cx = Mathf.FloorToInt(g.x); p.cz = Mathf.FloorToInt(g.z); }
+                int vi;
+                if (b.vox != null)
+                {
+                    if (VoxPick.RayVox(b, ox, oy, oz, dx, dy, dz, out vi, out t) && t < best) { p = new Pick { wall = b.id, body = b, vox = true, vi = vi }; best = t; }
+                }
+                else if (VoxPick.RayBox(ox, oy, oz, dx, dy, dz, b.x, 0, b.z, b.x + b.w, b.h, b.z + b.d, out t, out t1) && t < best) { p = new Pick { wall = b.id, body = b, box = true }; best = t; }
             }
+            foreach (var d in W.debris) if (VoxPick.RayDebris(d, ox, oy, oz, dx, dy, dz, out t) && t < best) { p = new Pick { deb = d }; best = t; }
+            foreach (var u in W.turrets) if (VoxPick.RayBox(ox, oy, oz, dx, dy, dz, u.x - .46, 0, u.z - .46, u.x + .46, .98 + GameWorld.TL + .27, u.z + .46, out t, out t1) && t < best) { p = new Pick { tur = u }; best = t; }
             return p;
         }
 
@@ -88,6 +109,13 @@ namespace TiltedKnight.Gameplay
         // ---------- act() ----------
         void Act(int btn, Pick h)
         {
+            if (tool == Tool.Hit) { HitAct(btn, h); return; }
+            if (tool == Tool.Turret)
+            {
+                Turret tu = h.tur; if (tu == null && h.cell) tu = W.turrets.Find(o => (int)System.Math.Floor(o.x) == h.cx && (int)System.Math.Floor(o.z) == h.cz);
+                if (btn == 2 && tu != null) W.turrets.Remove(tu); else if (btn == 0 && h.cell && tu == null) W.AddTurret(h.cx, h.cz);
+                return;
+            }
             if (tool == Tool.Walls)
             {
                 if (btn == 2) { if (h.wall != 0) DelWall(h.wall); return; }
@@ -100,11 +128,21 @@ namespace TiltedKnight.Gameplay
             }
             if (h.cell && W.Dig(btn, h.cx, h.cz)) { /* depths / inventory changed; pit drawing for the stone floor is not ported */ }
         }
+        // JS hitAct(): left = strike, right = heavy blow (x2.2). The first hit on an intact wall only turns it into pixels; the strike lands next frame.
+        void HitAct(int btn, Pick h)
+        {
+            if (btn != 0 && btn != 2) return; bool right = btn == 2;
+            if (h.vox) W.HitPixel(h.body, h.vi, right, CamPos());
+            else if (h.deb != null) W.HitDebris(h.deb, right, CamPos());
+            else if (h.box && h.body.vox == null) { W.HitBox(h.body); Changed(); pendOn = true; pendPos = Input.mousePosition; pendBtn = btn; }
+        }
         void SyncSel() { var w = Sel(); selColBuf = w != null ? w.col : ""; }
 
         // ---------- per frame ----------
         void Update()
         {
+            W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
+            if (pendOn) { pendOn = false; var ph = PickAt(pendPos); if (ph.vox || ph.deb != null) HitAct(pendBtn, ph); }   // processPend()
             Vector2 m = Input.mousePosition;
             bool over = OverUI(m);
             if (rig != null) rig.mouseBlocked = over;
@@ -198,13 +236,21 @@ namespace TiltedKnight.Gameplay
             for (int i = 1; i < GameWorld.ORE.Length; i++) parts.Add(GameWorld.ORE[i] + " " + W.inv[GameWorld.ORE[i]]);
             string l1 = string.Join("   ", parts);
             string l2 = tool == Tool.Mine ? (W.COVER ? "MINE  off while the ground is painted (Menu > Display > Floor)" : "MINE  left click mine, right click fill")
-                                          : "WALLS  left click place or select, right click delete";
+                      : tool == Tool.Walls ? "WALLS  left click place or select, right click delete"
+                      : tool == Tool.Turret ? "TURRET  left click place, right click remove"
+                      : "HIT  left click strike, right click heavy blow";
             Vector2 s1 = mono.CalcSize(new GUIContent(l1)), s2 = mono.CalcSize(new GUIContent(l2));
             float w = Mathf.Max(s1.x, s2.x) + 16, hh = 13 * 2 + 22;
             hudRect = new Rect(8, 8, w, hh);
             Fill(hudRect, Color.black);
             Fill(new Rect(8, 8, w, 1), Color.white); Fill(new Rect(8, 8 + hh - 1, w, 1), Color.white); Fill(new Rect(8, 8, 1, hh), Color.white); Fill(new Rect(8 + w - 1, 8, 1, hh), Color.white);
             GUI.Label(new Rect(16, 12, w, 20), l1, mono); GUI.Label(new Rect(16, 12 + 13 + 8, w, 20), l2, mono);
+        }
+
+        float Sld(string label, float v, float lo, float hi, string fmt)
+        {
+            GUILayout.BeginHorizontal(); GUILayout.Label(label + "  " + v.ToString(fmt), GUILayout.Width(170));
+            v = GUILayout.HorizontalSlider(v, lo, hi); GUILayout.EndHorizontal(); return v;
         }
 
         int Step(string label, int v, int lo, int hi)
@@ -224,8 +270,30 @@ namespace TiltedKnight.Gameplay
             scroll = GUILayout.BeginScrollView(scroll);
 
             GUILayout.Label("Tool");
-            int t = GUILayout.Toolbar((int)tool, new[] { "Mine", "Walls" }); tool = (Tool)t;
-            GUILayout.Label("Mine: left click digs, right click fills. Walls: click the floor to place, click a wall to select, right click to delete.");
+            int t = GUILayout.Toolbar((int)tool, new[] { "Mine", "Walls", "Hit", "Turret" }); tool = (Tool)t;
+            GUILayout.Label("Mine: left click digs, right click fills. Walls: click the floor to place, click a wall to select, right click to delete. Hit: left strikes, right is a heavy blow. Turret: left places, right removes.");
+
+            GUILayout.Space(6); GUILayout.Label("Crumble");
+            W.PH_sub = Mathf.Round(Sld("Pixels per tile", (float)W.PH_sub, 1, 6, "0"));
+            W.PH_tough = Mathf.Round(Sld("Toughness", (float)W.PH_tough, .3f, 3f, "0.0") * 10f) / 10.0;
+            W.PH_power = Mathf.Round(Sld("Blow power", (float)W.PH_power, .5f, 4f, "0.0") * 10f) / 10.0;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Repair wall")) { var rw = Sel(); if (rw != null) { rw.vox = null; rw.parts = null; W.debris.RemoveAll(d => d.own == rw.id); W.Wake(); Changed(); } }
+            if (GUILayout.Button("Repair all walls")) { foreach (var rw in W.walls) { rw.vox = null; rw.parts = null; } W.ClearDebris(); Changed(); }
+            if (GUILayout.Button("Clear debris (" + W.debris.Count + ")")) W.ClearDebris();
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(6); GUILayout.Label("Turrets");
+            W.TU_on = GUILayout.Toggle(W.TU_on, " Firing");
+            W.TU_rate = Mathf.Round(Sld("Shots per second", (float)W.TU_rate, 2, 30, "0"));
+            W.TU_power = Mathf.Round(Sld("Bullet damage", (float)W.TU_power, .5f, 4f, "0.0") * 10f) / 10.0;
+            if (GUILayout.Button("Clear turrets (" + W.turrets.Count + ")")) { W.turrets.Clear(); W.bullets.Clear(); }
+
+            GUILayout.Space(6); GUILayout.Label("Mobs  " + W.LiveMobs().Count + "/" + System.Math.Min(GameWorld.MOB_CAP, W.MB_max));
+            W.MB_on = GUILayout.Toggle(W.MB_on, " Generator on");
+            int mx = (int)Mathf.Round(Sld("Max mobs", W.MB_max, 1, 10, "0")); if (mx != W.MB_max) { W.MB_max = System.Math.Min(GameWorld.MOB_CAP, mx); W.TrimMobs(); }
+            W.MB_every = Mathf.Round(Sld("Spawn interval (s)", (float)W.MB_every, 1, 10, "0"));
+            W.MB_hp = Mathf.Round(Sld("Mob health", (float)W.MB_hp, 4, 100, "0") / 2f) * 2.0;
 
             GUILayout.Space(6); GUILayout.Label("Display");
             bool painted = GUILayout.Toggle(W.COVER, " Painted ground (digging paused)");
