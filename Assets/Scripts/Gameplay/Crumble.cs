@@ -6,7 +6,7 @@ namespace TiltedKnight.Gameplay
     /// <summary>Pixel (voxel) body of a hit wall. Mirrors the JS vox object. bx/by/bz are Float32 in the JS, so they are float[] here.</summary>
     public class Vox
     {
-        public int k, nx, ny, nz; public bool dirty;
+        public int k, nx, ny, nz, rev; public bool dirty;   // rev: bumped whenever a pixel dies or recolours, so the renderer knows when to rebuild its mesh
         public byte[] hot, alive; public float[] bx, by, bz, j; public int[] cs; // cs: 3 packed colours (front, side, top) per pixel
     }
 
@@ -49,7 +49,7 @@ namespace TiltedKnight.Gameplay
         }
         void RecolorOne(Wall w)
         {
-            if (w.vox == null) return; var v = w.vox;
+            if (w.vox == null) return; var v = w.vox; v.rev++;
             for (int i = 0; i < v.j.Length; i++) { ShadeSet(w.col, v.j[i], out v.cs[i * 3], out v.cs[i * 3 + 1], out v.cs[i * 3 + 2]); }
         }
 
@@ -70,7 +70,7 @@ namespace TiltedKnight.Gameplay
         void FreeCube(Wall w, int i)
         {
             var v = w.vox; int nx = v.nx, k = v.k, ix = i % nx, iy = (i / nx) % v.ny, iz = i / (nx * v.ny);
-            v.alive[i] = 0; double x = w.x + (ix + .5) / k, y = (iy + .5) / k, z = w.z + (iz + .5) / k, vx = 0, vy = 0, vz = 0;
+            v.alive[i] = 0; v.rev++; double x = w.x + (ix + .5) / k, y = (iy + .5) / k, z = w.z + (iz + .5) / k, vx = 0, vy = 0, vz = 0;
             if (impOn)
             {
                 double dx = x - impX, dy = y - impY, dz = z - impZ, d = Hyp(dx, dy, dz);
