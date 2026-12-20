@@ -283,6 +283,31 @@ namespace TiltedKnight.World
             return c;
         }
 
+        /// <summary>
+        /// Exact V13 vegetation masks used by the browser's dBlades layer.
+        /// Returns soil and path coverage (0..1) plus the forest biome weight.
+        /// Requires Init() with the same PLB/REFB bakes used by Color().
+        /// </summary>
+        public static void VegetationSample(double wx, double wz, out double soil, out double path, out double forestWeight)
+        {
+            if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
+            soil = RefSoilAt(wx, wz);
+            forestWeight = ForestWeight(wx, wz);
+            var p = PlateAt(wx - ShowX, wz - ShowZ);
+            double valid = p[3];
+            if (valid <= 0) path = PathProc(wx, wz);
+            else
+            {
+                double sd = p[0] - p[1];
+                double pl = Math.Max(p[5], SStep(2, 12, sd) * (1 - SStep(.15, .45, p[4])) * SStep(90, 115, p[0]));
+                double e = (V(wx * .9 + 5, wz * .9 - 3, Seed + 89) - .5) * .55
+                    + (V(wx * 2.6, wz * 2.6, Seed + 90) - .5) * .42
+                    + (V(wx * 7.2, wz * 7.2, Seed + 91) - .5) * .2;
+                double q = PathBite(wx, wz, SStep(.22, .78, pl + e + .1));
+                path = valid >= 1 ? q : q * valid + PathProc(wx, wz) * (1 - valid);
+            }
+        }
+
         /// <summary>Forest ground colour (RGB 0..255, unclamped) at a world position. Port of forestGround()/groundColRef().</summary>
         public static double[] Color(double wx, double wz)
         {
