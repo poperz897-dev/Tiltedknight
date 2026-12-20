@@ -229,6 +229,32 @@ namespace TiltedKnight.EditorTools
                 live.refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
                 if (live.plateBake == null || live.refBake == null) Debug.LogWarning("[TiltedKnight] Assets/Data/ForestClearingBake.json or ForestRefBake.json not found: the L-key live ground layer will not work.");
 
+                // V13 dBlades: use the original extracted browser sprites, not generated substitutes.
+                var blades = camGo.AddComponent<GrassBladeRenderer>();
+                blades.plateBake = live.plateBake;
+                blades.refBake = live.refBake;
+                var lightMarks = new List<Sprite>();
+                var darkMarks = new List<Sprite>();
+                var clumps = new List<Sprite>();
+                foreach (var guid in AssetDatabase.FindAssets("blade_", new[] { "Assets/Art/Extracted/Blades" }))
+                {
+                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                    var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+                    if (sprite == null) continue;
+                    string file = Path.GetFileNameWithoutExtension(assetPath);
+                    if (file.Contains("_mark_l")) lightMarks.Add(sprite);
+                    else if (file.Contains("_mark_d")) darkMarks.Add(sprite);
+                    else if (file.Contains("_clump_c")) clumps.Add(sprite);
+                }
+                lightMarks.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                darkMarks.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                clumps.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+                blades.lightMarks = lightMarks.ToArray();
+                blades.darkMarks = darkMarks.ToArray();
+                blades.clumps = clumps.ToArray();
+                if (blades.lightMarks.Length == 0 || blades.darkMarks.Length == 0 || blades.clumps.Length == 0)
+                    Debug.LogWarning("[TiltedKnight] V13 grass blade sprite bank incomplete; check Assets/Art/Extracted/Blades import settings.");
+
                 Directory.CreateDirectory(Path.Combine(ProjectRoot, "Assets/Scenes"));
                 EditorSceneManager.SaveScene(scene, ScenePath);
                 var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
