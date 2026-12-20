@@ -10,7 +10,7 @@ namespace TiltedKnight.Gameplay
     /// Draws the walls of a GameWorld the way drawBox() does in WebPreview/index.html: each wall body is a box whose front/back faces
     /// are the wall colour x0.8, whose side faces are x0.6 and whose top is x1.0 (shade(), Math.round). A pillar wall is three bodies
     /// (post, span, post) from GameWorld.Bodies(), already tinted by the C# port. The JS paints back-to-front by hand; here the depth
-    /// buffer does it. Call Rebuild() after any change to world.walls.
+    /// buffer does it. Call Rebuild() after any change to world.walls (and after a wall is first hit, so its box is replaced by pixels).
     /// </summary>
     public class WallRenderer : MonoBehaviour
     {
@@ -44,7 +44,7 @@ namespace TiltedKnight.Gameplay
             if (world == null) return;
             foreach (var w in world.walls)
                 foreach (var b in world.Bodies(w))
-                    Build(w.id, b);
+                    if (b.vox == null) Build(w.id, b);   // a crumbled body is drawn pixel by pixel by CrumbleRenderer
         }
 
         // two windings: two-sided, the depth test hides what the JS would not draw
