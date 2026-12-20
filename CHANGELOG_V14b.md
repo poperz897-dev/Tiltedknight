@@ -5,3 +5,8 @@
 * Removed: the snow bank along the forest/ice border (it read as a river), the bright "lip" (the white mist), the curly crack lines (they read as streams). Bare ice is paler and frosted, not saturated blue, so it no longer looks like water.
 * Dabs only exist deep inside the ice biome; sparkle dots stay off the forest edge.
 * Kept: V13 grass blades, snow-grass blades, ice crystals/drifts, big map, biome blends.
+
+## V14c - snow slab painted into the ground (matches the reference art)
+* The snow is no longer built from mesh pieces (those caused the stair-step edges and seam dashes). The ground mesh stays flat; the raised-slab look is baked into the ground texture per pixel: crisp wobbly outline, lit white lip, puffy top, blue-grey front face with a darker foot line, soft contact shadow on the ice.
+* Outlines are lobed and irregular (two-octave wobble), patches are fewer so the ice shows between them.
+* Snow height slider still sets the thickness of the side face and how high actors stand on the snow.

@@ -42,8 +42,8 @@ let SNOW_UP=.26;const SQ=6;   // SNOW_UP = how tall the painted snow is, in tile
 const DAB_CELL=16,_dabs=new Map();
 function dabHash(i,j,s){let n=(Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(s,1274126177))|0;n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967296;}
 function dabsIn(ci,cj){const k=ci+','+cj;let L=_dabs.get(k);if(L)return L;L=[];
-  for(let n=0;n<2;n++){const s=PG.seed+n*131,r0=dabHash(ci,cj,s+1);if(r0>(n?.5:.8))continue;
-    const x=X0+(ci+dabHash(ci,cj,s+2))*DAB_CELL-0,z=Z0+(cj+dabHash(ci,cj,s+3))*DAB_CELL,r=3.2+dabHash(ci,cj,s+4)*5.3,st=1+dabHash(ci,cj,s+5)*.45,an=dabHash(ci,cj,s+6)*6.283;
+  for(let n=0;n<3;n++){const s=PG.seed+n*131,r0=dabHash(ci,cj,s+1);if(r0>(n===0?.55:n===1?.3:.12))continue;
+    const x=X0+(ci+dabHash(ci,cj,s+2))*DAB_CELL-0,z=Z0+(cj+dabHash(ci,cj,s+3))*DAB_CELL,r=2.6+dabHash(ci,cj,s+4)*4.6,st=1+dabHash(ci,cj,s+5)*.45,an=dabHash(ci,cj,s+6)*6.283;
     let ok=true;for(let q=0;q<5&&ok;q++){const a2=q*1.2566,rr=q?r*st*1.25:0;if(biomeW(x+Math.cos(a2)*rr,z+Math.sin(a2)*rr,B_ICE)<.97)ok=false;}   // the whole dab must sit inside the ice biome
     if(ok)L.push({x,z,r,st,ca:Math.cos(an),sa:Math.sin(an),w:dabHash(ci,cj,s+7)*40});}
   _dabs.set(k,L);return L;}
@@ -51,22 +51,30 @@ function snowH(wx,wz){   // 0..1 height of the painted snow here (1 = full heigh
   const ci=Math.floor((wx-X0)/DAB_CELL),cj=Math.floor((wz-Z0)/DAB_CELL);let keep=1;
   for(let j=cj-1;j<=cj+1;j++)for(let i=ci-1;i<=ci+1;i++){const L=dabsIn(i,j);
     for(let q=0;q<L.length;q++){const d=L[q],dx=wx-d.x,dz=wz-d.z,u=(dx*d.ca+dz*d.sa)/d.st,v=-dx*d.sa+dz*d.ca;
-      let dist=Math.sqrt(u*u+v*v);if(dist>=d.r*1.12)continue;
-      dist*=1+(vnoise(wx*.22+d.w,wz*.22-d.w,PG.seed+540)-.5)*.16;      // a little wobble so the rim is hand-painted, not a perfect circle
+      let dist=Math.sqrt(u*u+v*v);if(dist>=d.r*1.4)continue;
+      dist*=1+(vnoise(wx*.13+d.w,wz*.13-d.w,PG.seed+540)-.5)*.55+(vnoise(wx*.5-d.w,wz*.5+d.w,PG.seed+541)-.5)*.16;      // lobed, wobbly outline like hand-painted snow patches
       const tt=1-dist/d.r;if(tt<=0)continue;const h=sstep(0,.5,tt)*(.88+.12*tt);keep*=1-h;}}
   return 1-keep;}
 function snowCover(wx,wz){return sstep(0,.1,snowH(wx,wz));}                  // 1 = snow, 0 = bare frozen blue ice
 function snowCoverIw(wx,wz,iw){return snowCover(wx,wz);}
 function snowDropAt(wx,wz){return-SNOW_UP*snowH(wx,wz);}
-function snowShade(wx,wz){const e=.3,gx=(snowH(wx+e,wz)-snowH(wx-e,wz))/(2*e),gz=(snowH(wx,wz+e)-snowH(wx,wz-e))/(2*e);return Math.max(-1,Math.min(1,(gx+gz)*SNOW_UP*6));}   // + = slope faces the light (top-left), - = faces away
+function snowSlab(wx,wz){   // the painted look of the snow slab, baked into the ground colour: returns [kind,amount] where kind 0 none, 1 top, 2 side face, 3 foot line, 4 contact shadow
+  const L=SNOW_UP*1.7,h0=snowH(wx,wz),hb=snowH(wx,wz-L),hs=snowH(wx+.3,wz-L-.5);
+  if(h0<=.02&&hb<=.02&&hs<=.02)return null;
+  const top=sstep(.07,.1,h0),base=sstep(.07,.1,hb);
+  if(top>.5){const lip=1-sstep(.07,.1,snowH(wx-.13,wz-.13)),soft=1-sstep(.07,.1,snowH(wx+.22,wz+.22));return[1,top,lip,soft,h0];}
+  if(base>.02&&top<.98){const foot=1-sstep(.07,.1,snowH(wx,wz-L-.12));return[2,base*(1-top),foot,top,h0];}
+  const sh=sstep(.05,.3,hs)*(1-base);return sh>.01?[4,sh]:null;}
 let _snV=null,_snE=null;const _snHs=new Map();
 function snowReset(){_snV=null;_snE=null;_snHs.clear();_dabs.clear();}
-function snowV(x,z){if(!_snV)_snV=new Float32Array((MAP_W+1)*(MAP_H+1)).fill(NaN);const k=(z-Z0)*(MAP_W+1)+(x-X0);let v=_snV[k];if(v!==v){v=snowDropAt(x,z);_snV[k]=v;}return v;}
+function snowV(x,z){return 0;}
+function snowV_old(x,z){if(!_snV)_snV=new Float32Array((MAP_W+1)*(MAP_H+1)).fill(NaN);const k=(z-Z0)*(MAP_W+1)+(x-X0);let v=_snV[k];if(v!==v){v=snowDropAt(x,z);_snV[k]=v;}return v;}
 function snowHs(cx,cz){const k=cx+cz*PN;let a=_snHs.get(k);if(a!==undefined)return a;
   if(biomeRange(cx,cz,B_ICE)<.12){_snHs.set(k,null);return null;}
   const SV=PCH*SQ+1;a=new Float32Array(SV*SV);const x0=X0+cx*PCH,z0=Z0+cz*PCH;
   for(let j=0;j<SV;j++)for(let i=0;i<SV;i++)a[j*SV+i]=snowDropAt(x0+i/SQ,z0+j/SQ);_snHs.set(k,a);return a;}
-function snowEdgeCell(x,z){                                                // 0 = flat, 1 = gentle mound (4 x 4 quarter tiles), 2 = the edge of the snow (8 x 8)
+function snowEdgeCell(x,z){return 0;}
+function snowEdgeCell_old(x,z){                                                // 0 = flat, 1 = gentle mound (4 x 4 quarter tiles), 2 = the edge of the snow (8 x 8)
   if(!_snE)_snE=new Uint8Array(MAP_W*MAP_H);const k=(x-X0)+(z-Z0)*MAP_W;if(_snE[k])return _snE[k]-1;
   const cx=((x-X0)/PCH)|0,cz=((z-Z0)/PCH)|0,a=snowHs(cx,cz);let kind=0;
   if(a){const SV=PCH*SQ+1,i0=((x-X0)%PCH)*SQ,j0=((z-Z0)%PCH)*SQ;let mn=9,mx=-9;
@@ -99,14 +107,17 @@ function paintSnowEdge(x,z,img,tp,full,mo,sx,sy){
 function iceSheetAt(wx,wz){return 1-snowCover(wx,wz);}                    // (kept for the decor: "sheet" = bare ice)
 function iceCol(wx,wz){
   const s=PG.seed+500,n1=vnoise(wx*.04,wz*.04,s+7),n2=vnoise(wx*.11+5,wz*.11-3,s+8),n3=vnoise(wx*.35,wz*.35,s+2),n4=vnoise(wx*1.4,wz*1.4,s+3),cov=snowCover(wx,wz);
-  let ice=mixc([176,212,230],[208,234,246],sstep(.25,.8,n2));                 // the frozen blue layer
-  ice=mixc(ice,[150,192,218],sstep(.55,.9,n1)*.45);                           // deeper blue where the ice is thick
+  let ice=mixc([150,204,226],[192,230,244],sstep(.25,.8,n2));                 // the frozen blue layer
+  ice=mixc(ice,[118,176,208],sstep(.55,.9,n1)*.45);                           // deeper blue where the ice is thick
   ice=mixc(ice,[196,230,250],sstep(.7,.95,n3)*.35);                          // pale streaks
   const r1=Math.abs(vnoise(wx*.5+11,wz*.5-6,s+5)-.5);ice=mixc(ice,[120,164,204],(1-sstep(0,.012,r1))*.18);   // hairline cracks
   let snow=mixc([226,238,250],[250,253,255],sstep(.3,.8,n3));                // snow on top
   snow=mixc(snow,[176,204,232],sstep(.55,.9,vnoise(wx*.18-4,wz*.18+9,s+4))*.5);   // blue shadows between the drifts
   let c=mixc(ice,snow,cov*.96);                                              // snow lies on top of the ice
-  const sh=snowShade(wx,wz);if(sh>.02)c=mixc(c,[255,255,255],Math.min(.7,sh*.9));else if(sh<-.02)c=mixc(c,[112,150,196],Math.min(.6,-sh*.8));   // lit rim on the light side of each dab, darker blue-grey on the far side (baked into the ground, so it is smooth and round)
+  const S=snowSlab(wx,wz);if(S){
+    if(S[0]===1){const lit=mixc([236,244,252],[252,254,255],S[4]);let q=mixc(c,lit,S[1]*.9);q=mixc(q,[170,196,226],S[3]*.22*S[1]);q=mixc(q,[255,255,255],S[2]*.8*S[1]);c=q;}   // top: puffy, white lip on the light side, a touch of blue on the far side
+    else if(S[0]===2){let q=mixc(c,[142,180,216],S[1]*.92);q=mixc(q,[92,132,182],S[2]*.55*S[1]);c=q;}   // front face of the slab, darker at its foot
+    else c=mixc(c,[104,148,196],S[1]*.3);}   // soft contact shadow on the ice
   const k=(n4-.5)*12;return[c[0]+k,c[1]+k,c[2]+k*.6];}
 function desertHard(wx,wz){const s=PG.seed+600;return sstep(.57,.69,vnoise(wx*.07+8,wz*.07-2,s+4)*.7+vnoise(wx*.25,wz*.25,s+5)*.3);}
 function desertCol(wx,wz){
@@ -140,8 +151,6 @@ function groundCol(wx,wz){
   if(w0>.9995)return forestGround(wx,wz);
   let r=0,g=0,b=0;const W=[w0,w1,w2,w3,w4];
   for(let i=0;i<NB;i++){const w=W[i];if(w<.002)continue;const c=i===0?forestGround(wx,wz):BIO_COL[i](wx,wz);r+=c[0]*w;g+=c[1]*w;b+=c[2]*w;}
-  if(w1>.15&&w1<.97){const up=-snowDropAt(wx,wz),ul=-snowDropAt(wx-.45,wz+.35),sh=Math.max(0,Math.min(1,(ul-up-.05)/.12))*.22;   // a soft, pale contact shadow at the foot of the snow
-    if(sh>0){r+=(120-r)*sh;g+=(160-g)*sh;b+=(200-b)*sh;}}
   return[r,g,b];}
 
 // ---- the mask of forest-only paint: which chunks need the forest layers (grass tufts, blotches, bushes, flowers) at all ----
