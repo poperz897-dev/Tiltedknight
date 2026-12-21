@@ -35,7 +35,7 @@ namespace TiltedKnight.Gameplay
 
         Pick hover; bool hasHover;
         Vector2 downPos; Pick downHit; bool downValid;
-        Rect menuRect, hudRect; Vector2 scroll; string colBuf = "#c99b5e", selColBuf = "";
+        Rect menuRect, hudRect; Vector2 scroll; string colBuf = "#c99b5e", selColBuf = "", importJson = "", layoutMessage = "";
         static readonly Regex Hex = new Regex("^#[0-9a-fA-F]{6}$");
 
         [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
@@ -388,7 +388,12 @@ namespace TiltedKnight.Gameplay
                 if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
                 GUILayout.EndHorizontal();
             }
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
+            if (GUILayout.Button("Import JSON")) ImportLayout();
+            GUILayout.EndHorizontal();
+            importJson = GUILayout.TextArea(importJson, GUILayout.MinHeight(58));
+            if (!string.IsNullOrEmpty(layoutMessage)) GUILayout.Label(layoutMessage);
 
             GUILayout.Space(6); GUILayout.Label("View angles");
             if (rig != null && cam != null)
@@ -500,7 +505,56 @@ namespace TiltedKnight.Gameplay
                 }).ToArray()
             };
             GUIUtility.systemCopyBuffer = JsonUtility.ToJson(export, true);
+            layoutMessage = "Layout JSON copied to clipboard.";
             Debug.Log("[TiltedKnight] Layout JSON copied to clipboard.");
+        }
+
+        // Import the same layout shape emitted by the browser and this Unity port.
+        // Validate the complete payload before replacing the current layout.
+        void ImportLayout()
+        {
+            LayoutExport data;
+            try
+            {
+                data = JsonUtility.FromJson<LayoutExport>(importJson);
+                if (data == null || data.walls == null)
+                    throw new System.FormatException("JSON must contain a walls array.");
+                if (data.camera != null && !data.camera.linked)
+                    throw new System.FormatException("This Unity version can only import linked floor/wall camera angles.");
+                foreach (var item in data.walls)
+                {
+                    if (item == null || item.w <= 0 || item.d <= 0 || item.h <= 0 ||
+                        item.w > 24 || item.d > 24 || item.h > 12 ||
+                        item.x < GameWorld.X0 || item.z < GameWorld.Z0 ||
+                        item.x + item.w > GameWorld.X0 + GameWorld.MAP_W ||
+                        item.z + item.d > GameWorld.Z0 + GameWorld.MAP_H ||
+                        !Hex.IsMatch(item.color))
+                        throw new System.FormatException("A wall has invalid dimensions, position or colour.");
+                }
+            }
+            catch (System.Exception e)
+            {
+                layoutMessage = "Import failed: " + e.Message;
+                return;
+            }
+
+            W.walls.Clear();
+            sel = 0;
+            foreach (var item in data.walls)
+            {
+                var wall = W.AddWall(item.x, item.z, (int)item.w, (int)item.d, (int)item.h,
+                    string.IsNullOrEmpty(item.name) ? null : item.name, true, item.pillars, item.color.ToLowerInvariant());
+                if (wall != null) sel = wall.id;
+            }
+            if (data.camera != null)
+            {
+                if (rig != null) { rig.SetFloorPitch(Mathf.Clamp(data.camera.floorAngle, 20f, 90f)); rig.dist = Mathf.Clamp(data.camera.distance, 16f, 150f); rig.Apply(); }
+                if (cam != null) cam.fieldOfView = Mathf.Clamp(data.camera.fov, 4f, 50f);
+            }
+            Changed();
+            SyncSel();
+            layoutMessage = "Imported " + data.walls.Length + " walls.";
+            Debug.Log("[TiltedKnight] Imported " + data.walls.Length + " walls from layout JSON.");
         }
 
         static Color ParseCol(string hex) { int n = System.Convert.ToInt32(hex.Substring(1), 16); return new Color32((byte)(n >> 16), (byte)((n >> 8) & 255), (byte)(n & 255), 255); }
