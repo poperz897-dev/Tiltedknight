@@ -64,6 +64,12 @@ namespace TiltedKnight.EditorTools
                 }
 
                 bool changed = false;
+                // Existing generated scenes keep their material assets. Upgrade the
+                // contact-shadow material too, otherwise old scenes would still draw
+                // shadows through Unity's unrelated default camera projection.
+                var projectedShadowMaterial = GetMat(
+                    Root + "/Materials/ShadowBlob.mat", ShadowTexture(),
+                    "TiltedKnight/ProjectTransparentTexture");
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     var duplicateBlades = root.GetComponentInChildren<GrassBladeRenderer>(true);
@@ -95,8 +101,20 @@ namespace TiltedKnight.EditorTools
                             }
                         }
                     }
+                    Transform shadows = root.name == "ContactShadows"
+                        ? root.transform : root.transform.Find("ContactShadows");
+                    if (shadows != null && projectedShadowMaterial != null)
+                    {
+                        foreach (var shadowRenderer in shadows.GetComponentsInChildren<Renderer>(true))
+                        {
+                            if (shadowRenderer == null || shadowRenderer.sharedMaterial == projectedShadowMaterial) continue;
+                            shadowRenderer.sharedMaterial = projectedShadowMaterial;
+                            changed = true;
+                        }
+                    }
                 }
 
+                AssetDatabase.SaveAssets();
                 if (changed)
                 {
                     EditorSceneManager.MarkSceneDirty(scene);
