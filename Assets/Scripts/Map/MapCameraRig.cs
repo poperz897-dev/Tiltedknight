@@ -724,7 +724,7 @@ namespace TiltedKnight.MapPreview
 
         void SyncPropElevations()
         {
-            bool cover = follow == null || follow.World == null || follow.World.COVER;
+            bool cover = PaintedGroundActive;
             float snow = (float)BiomeWorld.SnowUp;
             float dip = (float)ForestGround.DipAmt;
             bool dipOn = ForestGround.DipOn;
