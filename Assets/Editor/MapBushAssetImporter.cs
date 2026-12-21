@@ -62,6 +62,10 @@ namespace TiltedKnight.EditorTools
                     { importer.spriteImportMode = SpriteImportMode.Single; changed = true; }
                     if (importer.spritePixelsPerUnit != 100f)
                     { importer.spritePixelsPerUnit = 100f; changed = true; }
+                    if (importer.spriteAlignment != (int)SpriteAlignment.Custom)
+                    { importer.spriteAlignment = (int)SpriteAlignment.Custom; changed = true; }
+                    if (importer.spritePivot != new Vector2(.5f, .2f))
+                    { importer.spritePivot = new Vector2(.5f, .2f); changed = true; }
                     if (importer.spriteMeshType != SpriteMeshType.FullRect)
                     { importer.spriteMeshType = SpriteMeshType.FullRect; changed = true; }
                     if (importer.alphaIsTransparency != true)
