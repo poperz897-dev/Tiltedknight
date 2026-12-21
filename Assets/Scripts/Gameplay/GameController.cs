@@ -53,6 +53,8 @@ namespace TiltedKnight.Gameplay
         }
         readonly List<AddedPropSet> addedPropSets = new List<AddedPropSet>();
         string propMessage = "";
+        string pgBaseBuffer, pgClearingBuffer, pgDirtBuffer;
+        bool pgPaintBuffersReady;
         const int AddedImageInstances = 5;
 
         [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
@@ -477,26 +479,37 @@ namespace TiltedKnight.Gameplay
             }
             GUILayout.Space(6); GUILayout.Label("Painted ground");
             var pgGround = TiltedKnight.World.ForestGround;
+            if (!pgPaintBuffersReady)
+            {
+                pgBaseBuffer = pgGround.BaseColorHex;
+                pgClearingBuffer = pgGround.ClearingColorHex;
+                pgDirtBuffer = pgGround.DirtColorHex;
+                pgPaintBuffersReady = true;
+            }
             int previousLook = pgGround.LookPreset;
             int pgLook = GUILayout.Toolbar(previousLook, new[] { "Forest reference", "Forest", "Desert", "Night" });
+            if (pgLook != previousLook)
+            {
+                if (pgLook == 0 || pgLook == 1)
+                { pgBaseBuffer = "#3d7a5c"; pgClearingBuffer = "#67a866"; pgDirtBuffer = "#8a7350"; }
+                else if (pgLook == 2)
+                { pgBaseBuffer = "#e0914e"; pgClearingBuffer = "#f2b469"; pgDirtBuffer = "#b4603c"; }
+                else
+                { pgBaseBuffer = "#24505a"; pgClearingBuffer = "#3a7a72"; pgDirtBuffer = "#4d5470"; }
+            }
             GUILayout.BeginHorizontal();
             GUILayout.Label("Base colour", GUILayout.Width(90));
-            string pgBase = GUILayout.TextField(pgGround.BaseColorHex);
+            pgBaseBuffer = GUILayout.TextField(pgBaseBuffer ?? "");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Clearing colour", GUILayout.Width(90));
-            string pgClearing = GUILayout.TextField(pgGround.ClearingColorHex);
+            pgClearingBuffer = GUILayout.TextField(pgClearingBuffer ?? "");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Dirt colour", GUILayout.Width(90));
-            string pgDirt = GUILayout.TextField(pgGround.DirtColorHex);
+            pgDirtBuffer = GUILayout.TextField(pgDirtBuffer ?? "");
             GUILayout.EndHorizontal();
-            if (pgLook != previousLook)
-            {
-                if (pgLook == 0 || pgLook == 1) { pgBase = "#3d7a5c"; pgClearing = "#67a866"; pgDirt = "#8a7350"; }
-                else if (pgLook == 2) { pgBase = "#e0914e"; pgClearing = "#f2b469"; pgDirt = "#b4603c"; }
-                else { pgBase = "#24505a"; pgClearing = "#3a7a72"; pgDirt = "#4d5470"; }
-            }
+
             float pgGreen = Sld("Clearing amount", (float)pgGround.GreenAmount, 0f, 1f, "0.00");
             int pgSeed = Step("Paint seed", TiltedKnight.World.BiomeWorld.Seed, -99999, 99999);
             bool resetPaint = false;
@@ -505,15 +518,18 @@ namespace TiltedKnight.Gameplay
             if (GUILayout.Button("Reset look"))
             {
                 pgGround.ResetPaintSettings();
+                pgBaseBuffer = pgGround.BaseColorHex;
+                pgClearingBuffer = pgGround.ClearingColorHex;
+                pgDirtBuffer = pgGround.DirtColorHex;
                 resetPaint = true;
                 if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.EndHorizontal();
-            if (!resetPaint && (pgLook != pgGround.LookPreset || pgBase != pgGround.BaseColorHex
-                || pgClearing != pgGround.ClearingColorHex || pgDirt != pgGround.DirtColorHex
+            if (!resetPaint && (pgLook != pgGround.LookPreset || pgBaseBuffer != pgGround.BaseColorHex
+                || pgClearingBuffer != pgGround.ClearingColorHex || pgDirtBuffer != pgGround.DirtColorHex
                 || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed))
             {
-                pgGround.ApplyPaintSettings(pgLook, pgBase, pgClearing, pgDirt, pgGreen, pgSeed);
+                pgGround.ApplyPaintSettings(pgLook, pgBaseBuffer, pgClearingBuffer, pgDirtBuffer, pgGreen, pgSeed);
                 // Browser repaint() is immediate. Show/repaint the live camera patch as soon
                 // as one of its procedural colour inputs changes.
                 if (liveGround != null) liveGround.RequestRepaint();
