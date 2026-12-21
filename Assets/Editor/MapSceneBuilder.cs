@@ -19,6 +19,75 @@ namespace TiltedKnight.EditorTools
         const string ScenePath = "Assets/Scenes/TK_Map.unity";
         static string ProjectRoot { get { return Path.GetDirectoryName(Application.dataPath); } }
 
+        // WebPreview's SHOWLIST entries are appended by showProps() without fixed=true.
+        // Match their authored anchors in WorldProps.json so the Unity scene preserves
+        // their draggable showcase behavior while the biome-wide worldProps stay locked.
+        struct BrowserShowcaseProp
+        {
+            public readonly string id;
+            public readonly float dx, dz;
+            public BrowserShowcaseProp(string id, float dx, float dz)
+            { this.id = id; this.dx = dx; this.dz = dz; }
+        }
+
+        static readonly BrowserShowcaseProp[] BrowserShowcaseProps =
+        {
+            new BrowserShowcaseProp("creature_pitcher_plant",0,0),
+            new BrowserShowcaseProp("creature_berry_brute",.2f,-3f),
+            new BrowserShowcaseProp("stump",-4.6f,-1.4f),
+            new BrowserShowcaseProp("stump",4.8f,-2f),
+            new BrowserShowcaseProp("log",-3.8f,3.5f),
+            new BrowserShowcaseProp("hollow",4.1f,3.4f),
+            new BrowserShowcaseProp("special_bush_a_r1c3",-5.4f,.9f),
+            new BrowserShowcaseProp("special_bush_a_r4c4",5.6f,.4f),
+            new BrowserShowcaseProp("special_bush_a_r3c1",-3.4f,-4f),
+            new BrowserShowcaseProp("special_bush_a_r1c4",3.6f,-4f),
+            new BrowserShowcaseProp("special_bush_a_r2c4",-1.6f,4.6f),
+            new BrowserShowcaseProp("special_bush_a_r3c3",1.8f,4.8f),
+            new BrowserShowcaseProp("special_bush_a_r4c2",-5.6f,-3f),
+            new BrowserShowcaseProp("special_bush_a_r3c4",5.7f,-3.6f),
+            new BrowserShowcaseProp("special_bush_a_r1c4",-1.9f,2.9f),
+            new BrowserShowcaseProp("special_bush_a_r3c1",2.1f,2.7f),
+            new BrowserShowcaseProp("special_bush_a_r2c4",-1.6f,-1.5f),
+            new BrowserShowcaseProp("special_bush_a_r3c3",1.7f,-1.4f),
+            new BrowserShowcaseProp("item_coin",-.9f,-4.1f),
+            new BrowserShowcaseProp("item_coin",0,-4.4f),
+            new BrowserShowcaseProp("item_coin",.9f,-4.1f),
+            new BrowserShowcaseProp("item_potion_health",-4.6f,-2.6f),
+            new BrowserShowcaseProp("item_flame_gem",4.6f,-.9f),
+            new BrowserShowcaseProp("item_vine_crate",-6f,3f),
+            new BrowserShowcaseProp("mushroom_group_left",-8.75f,-8.99f),
+            new BrowserShowcaseProp("mushroom_group_right",12.57f,1.68f),
+            new BrowserShowcaseProp("berry_bush_small_mirror",8.45f,-8.37f),
+            new BrowserShowcaseProp("stepstone_1",-2.55f,-.15f),
+            new BrowserShowcaseProp("stepstone_3",-3.15f,-.75f),
+            new BrowserShowcaseProp("stepstone_5",-1.95f,.25f),
+            new BrowserShowcaseProp("stepstone_5m",-2.05f,-.55f),
+            new BrowserShowcaseProp("stepstone_2",2.55f,-1.85f),
+            new BrowserShowcaseProp("stepstone_1",1.85f,-1.25f),
+            new BrowserShowcaseProp("stepstone_3m",2.45f,-1.05f),
+            new BrowserShowcaseProp("stepstone_5",3.15f,-1.05f),
+            new BrowserShowcaseProp("stepstone_5m",3.25f,-1.55f),
+            new BrowserShowcaseProp("stepstone_4",3.9f,-2.4f),
+            new BrowserShowcaseProp("stepstone_4",3.9f,-2.4f),
+            new BrowserShowcaseProp("berry_bush_double_mirror",13.04f,5.14f),
+            new BrowserShowcaseProp("berry_bush_small",-11.64f,.37f)
+        };
+
+        static bool IsBrowserShowcaseProp(XZ show, PropInst prop)
+        {
+            if (show == null || prop == null) return false;
+            for (int i = 0; i < BrowserShowcaseProps.Length; i++)
+            {
+                BrowserShowcaseProp candidate = BrowserShowcaseProps[i];
+                if (candidate.id == prop.t
+                    && Mathf.Abs(prop.x - (show.x + candidate.dx)) <= .001f
+                    && Mathf.Abs(prop.z - (show.z + candidate.dz)) <= .001f)
+                    return true;
+            }
+            return false;
+        }
+
         static MapSceneBuilder()
         {
             if (Application.isBatchMode) return;
@@ -219,6 +288,22 @@ namespace TiltedKnight.EditorTools
                             string assetId = spriteRenderer.gameObject.name;
                             int variant = assetId.LastIndexOf("__",StringComparison.Ordinal);
                             if (variant > 0) assetId = assetId.Substring(0,variant);
+
+                            // Repair this metadata on old generated scenes too. Once
+                            // present, preserve the saved flag (a user may have moved
+                            // a showcase prop since the source scene was first built).
+                            if (spriteRenderer.GetComponent<BrowserPropDragPolicy>() == null)
+                            {
+                                var dragPolicy = spriteRenderer.gameObject.AddComponent<BrowserPropDragPolicy>();
+                                var anchor = new PropInst
+                                {
+                                    t = assetId,
+                                    x = spriteRenderer.transform.position.x,
+                                    z = spriteRenderer.transform.position.z
+                                };
+                                dragPolicy.fixedWorldProp = !IsBrowserShowcaseProp(sourceMapData != null ? sourceMapData.show : null, anchor);
+                                changed = true;
+                            }
 
                             TiltedKnight.MapPreview.PropType sourceType;
                             float anchor = sourceTypes.TryGetValue(assetId,out sourceType) && sourceType != null
@@ -1105,6 +1190,8 @@ namespace TiltedKnight.EditorTools
                     go.transform.localScale = new Vector3(s, s, 1f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = sp;
+                    var dragPolicy = go.AddComponent<BrowserPropDragPolicy>();
+                    dragPolicy.fixedWorldProp = !IsBrowserShowcaseProp(data.show, p);
                     sr.sortingOrder = Mathf.RoundToInt(-p.z * 50f);       // nearer to the camera (smaller z) draws on top, like the game's depth sort
                     // Keep the source sprite's authored colours. WebPreview shades props per pixel
                     // from the ground beneath them; applying p.tint as one SpriteRenderer colour
