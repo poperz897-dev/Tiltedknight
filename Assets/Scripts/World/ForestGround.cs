@@ -739,6 +739,8 @@ namespace TiltedKnight.World
         /// <summary>Allocation-free counterpart of the original array-based forest colour function.</summary>
         public static GroundRgb SampleColor(double wx,double wz)
         {
+            // Pre-init calls are covered by Tools/parity/GroundParity.cs because the
+            // Unity editor can sample the map before scene bake assets are restored.
             // Map preview can begin painting before its serialized bake TextAssets have
             // been restored (notably during Unity scene/domain reload). Keep the map
             // renderable with the procedural forest palette until Init supplies the
