@@ -137,7 +137,11 @@ namespace TiltedKnight.MapPreview
             float p = pitch * Mathf.Deg2Rad;
             transform.position = new Vector3(focus.x, Mathf.Sin(p) * dist, focus.y - Mathf.Cos(p) * dist);
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
-            cam.nearClipPlane = Mathf.Clamp(dist * 0.1f, 0.5f, 40f);
+            // Keep the near plane close to the camera. The old dist * 0.1 setting
+            // clipped foreground terrain and tall props at the default 36-unit distance.
+            // A small fixed near plane preserves those silhouettes without destabilising
+            // the custom floor/wall projection matrices.
+            cam.nearClipPlane = 0.1f;
             if (hiRoot != null && Application.isPlaying) hiRoot.gameObject.SetActive(dist < 400f && hiOn);
             UpdateProjectionMatrices();
         }
