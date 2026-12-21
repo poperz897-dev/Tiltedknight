@@ -29,6 +29,7 @@ namespace TiltedKnight.MapPreview
         public float propsScale { get; private set; } = 1f;
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Transform, Vector3> shadowBaseScales = new Dictionary<Transform, Vector3>();
+        readonly Dictionary<Transform, Vector3> shadowBasePositions = new Dictionary<Transform, Vector3>();
         bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
@@ -68,10 +69,15 @@ namespace TiltedKnight.MapPreview
             initialProps.Clear();
             propBaseScales.Clear();
             shadowBaseScales.Clear();
+            shadowBasePositions.Clear();
             propScalesCached = false;
             if (shadowRoot != null)
                 foreach (Transform shadow in shadowRoot)
-                    if (shadow != null) shadowBaseScales[shadow] = shadow.localScale;
+                    if (shadow != null)
+                    {
+                        shadowBaseScales[shadow] = shadow.localScale;
+                        shadowBasePositions[shadow] = shadow.position;
+                    }
             if (propsRoot == null) return;
             foreach (Transform child in propsRoot)
             {
@@ -258,13 +264,26 @@ namespace TiltedKnight.MapPreview
                 foreach (Transform shadow in shadowRoot)
                 {
                     if (shadow == null) continue;
-                    Vector3 baseScale;
+                    Vector3 baseScale, basePosition;
                     if (!shadowBaseScales.TryGetValue(shadow, out baseScale))
                     {
                         baseScale = shadow.localScale;
                         shadowBaseScales[shadow] = baseScale;
                     }
-                    shadow.localScale = baseScale * propsScale;
+                    if (!shadowBasePositions.TryGetValue(shadow, out basePosition))
+                    {
+                        basePosition = shadow.position;
+                        shadowBasePositions[shadow] = basePosition;
+                    }
+                    Vector3 scaled = baseScale * propsScale;
+                    float centerX = basePosition.x + baseScale.x * .5f;
+                    float centerZ = basePosition.z + baseScale.z * .5f;
+                    shadow.localScale = scaled;
+                    Vector3 p = basePosition;
+                    p.x = centerX - scaled.x * .5f;
+                    p.z = centerZ - scaled.z * .5f;
+                    p.y = GroundElevation.YAt(centerX, centerZ, follow == null || follow.World == null || follow.World.COVER) + .02f;
+                    shadow.position = p;
                 }
             }
         }
@@ -284,13 +303,26 @@ namespace TiltedKnight.MapPreview
         public void RegisterShadowScale(Transform child)
         {
             if (child == null) return;
-            shadowBaseScales[child] = child.localScale;
-            child.localScale = child.localScale * propsScale;
+            Vector3 baseScale = child.localScale;
+            Vector3 basePosition = child.position;
+            shadowBaseScales[child] = baseScale;
+            shadowBasePositions[child] = basePosition;
+            Vector3 scaled = baseScale * propsScale;
+            float centerX = basePosition.x + baseScale.x * .5f;
+            float centerZ = basePosition.z + baseScale.z * .5f;
+            child.localScale = scaled;
+            child.position = new Vector3(centerX - scaled.x*.5f,
+                GroundElevation.YAt(centerX, centerZ, follow == null || follow.World == null || follow.World.COVER)+.02f,
+                centerZ - scaled.z*.5f);
         }
 
         public void UnregisterShadowScale(Transform child)
         {
-            if (child != null) shadowBaseScales.Remove(child);
+            if (child != null)
+            {
+                shadowBaseScales.Remove(child);
+                shadowBasePositions.Remove(child);
+            }
         }
 
         public void JumpToWorld(float x, float z) { JumpTo(x, z); }
