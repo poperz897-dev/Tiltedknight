@@ -31,6 +31,7 @@ namespace TiltedKnight.MapPreview
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Transform, Vector3> shadowBaseScales = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Transform, Vector3> shadowBasePositions = new Dictionary<Transform, Vector3>();
+        readonly MaterialPropertyBlock groundAnchorBlock = new MaterialPropertyBlock();
         bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
@@ -103,6 +104,14 @@ namespace TiltedKnight.MapPreview
         /// The browser's current PG/WP seed pair is fixed, so its scatter resolves to this same layout.
         /// User-added image props are not part of this snapshot and are left in place.
         /// </summary>
+        void SetGroundAnchor(Renderer renderer,float groundY)
+        {
+            if(renderer==null)return;
+            renderer.GetPropertyBlock(groundAnchorBlock);
+            groundAnchorBlock.SetFloat("_TKGroundY",groundY);
+            renderer.SetPropertyBlock(groundAnchorBlock);
+        }
+
         public int ResetPropsToBakedLayout()
         {
             int restored = 0;
@@ -112,7 +121,7 @@ namespace TiltedKnight.MapPreview
                 if (state.transform == null) continue;
                 state.transform.position = new Vector3(state.position.x,
                     GroundElevation.YAt(state.position.x, state.position.z, cover), state.position.z);
-                state.transform.rotation = state.rotation;
+                state.transform.rotation = Quaternion.Euler(wallPitch,0f,0f);
                 Vector3 baseScale;
                 if (!propBaseScales.TryGetValue(state.transform, out baseScale))
                 {
@@ -121,7 +130,11 @@ namespace TiltedKnight.MapPreview
                 }
                 state.transform.localScale = baseScale * propsScale;
                 var sr = state.transform.GetComponent<SpriteRenderer>();
-                if (sr != null) sr.sortingOrder = Mathf.RoundToInt(-state.position.z * 50f);
+                if (sr != null)
+                {
+                    sr.sortingOrder = Mathf.RoundToInt(-state.position.z * 50f);
+                    SetGroundAnchor(sr,state.transform.position.y);
+                }
                 restored++;
             }
             return restored;
@@ -194,16 +207,15 @@ namespace TiltedKnight.MapPreview
         public bool TryBeginPropDrag(Vector2 screenPosition, bool overUi)
         {
             if (overUi || propsLocked || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
-            Ray ray = cam.ScreenPointToRay(screenPosition);
-            float best = float.MaxValue;
+            float best = float.PositiveInfinity;
             Transform chosen = null;
             foreach (Transform child in propsRoot)
             {
                 var sr = child.GetComponent<SpriteRenderer>();
-                if (sr == null || !sr.enabled) continue;
-                float distance;
-                if (sr.bounds.IntersectRay(ray, out distance) && distance < best)
-                { best = distance; chosen = child; }
+                if (sr == null || !sr.enabled || sr.sprite == null) continue;
+                float depth;
+                if (ProjectedPropHit(child,sr,screenPosition,out depth) && depth < best)
+                { best = depth; chosen = child; }
             }
             if (chosen == null) return false;
             Vector2 ground;
@@ -212,6 +224,33 @@ namespace TiltedKnight.MapPreview
             propOffset = new Vector2(chosen.position.x - ground.x, chosen.position.z - ground.y);
             propDragging = true;
             return true;
+        }
+
+        bool ProjectedPropHit(Transform child,SpriteRenderer renderer,Vector2 point,out float depth)
+        {
+            depth=float.PositiveInfinity;
+            Bounds bounds=renderer.sprite.bounds;
+            float z=bounds.center.z;
+            Vector3 p0=ProjectWorldToScreen(child.TransformPoint(new Vector3(bounds.min.x,bounds.min.y,z)),child.position.y);
+            Vector3 p1=ProjectWorldToScreen(child.TransformPoint(new Vector3(bounds.min.x,bounds.max.y,z)),child.position.y);
+            Vector3 p2=ProjectWorldToScreen(child.TransformPoint(new Vector3(bounds.max.x,bounds.max.y,z)),child.position.y);
+            Vector3 p3=ProjectWorldToScreen(child.TransformPoint(new Vector3(bounds.max.x,bounds.min.y,z)),child.position.y);
+
+            float c0=Cross(p1.x-p0.x,p1.y-p0.y,point.x-p0.x,point.y-p0.y);
+            float c1=Cross(p2.x-p1.x,p2.y-p1.y,point.x-p1.x,point.y-p1.y);
+            float c2=Cross(p3.x-p2.x,p3.y-p2.y,point.x-p2.x,point.y-p2.y);
+            float c3=Cross(p0.x-p3.x,p0.y-p3.y,point.x-p3.x,point.y-p3.y);
+            bool positive=c0>=0f&&c1>=0f&&c2>=0f&&c3>=0f;
+            bool negative=c0<=0f&&c1<=0f&&c2<=0f&&c3<=0f;
+            if(!positive&&!negative)return false;
+
+            depth=(p0.z+p1.z+p2.z+p3.z)*.25f;
+            return depth>0f;
+        }
+
+        static float Cross(float ax,float ay,float bx,float by)
+        {
+            return ax*by-ay*bx;
         }
 
         bool MoveDraggedProp()
@@ -226,7 +265,11 @@ namespace TiltedKnight.MapPreview
                 bool cover = follow == null || follow.World == null || follow.World.COVER;
                 draggedProp.position = new Vector3(px, GroundElevation.YAt(px, pz, cover), pz);
                 var sprite = draggedProp.GetComponent<SpriteRenderer>();
-                if (sprite != null) sprite.sortingOrder = Mathf.RoundToInt(-pz * 50f);
+                if (sprite != null)
+                {
+                    sprite.sortingOrder = Mathf.RoundToInt(-pz * 50f);
+                    SetGroundAnchor(sprite,draggedProp.position.y);
+                }
             }
             return true;
         }
@@ -259,7 +302,7 @@ namespace TiltedKnight.MapPreview
         void ApplyPropPitch()
         {
             if (propsRoot == null) return;
-            Quaternion q = Quaternion.Euler(pitch, 0f, 0f);
+            Quaternion q = Quaternion.Euler(wallPitch, 0f, 0f);
             foreach (Transform child in propsRoot) child.rotation = q;
         }
 
@@ -294,6 +337,7 @@ namespace TiltedKnight.MapPreview
             wallPitch = Mathf.Clamp(value, 20f, 90f);
             if (wallPitch < 80f) tiltedWallPitch = wallPitch;
             topDown = pitch >= 89.5f && wallPitch >= 89.5f;
+            ApplyPropPitch();
             Apply();
         }
 
@@ -306,6 +350,7 @@ namespace TiltedKnight.MapPreview
                 if (wallPitch < 80f) tiltedWallPitch = wallPitch;
             }
             topDown = pitch >= 89.5f && wallPitch >= 89.5f;
+            ApplyPropPitch();
             Apply();
         }
 
@@ -462,6 +507,7 @@ namespace TiltedKnight.MapPreview
                     Vector3 p = child.position;
                     p.y = GroundElevation.YAt(p.x, p.z, cover);
                     child.position = p;
+                    SetGroundAnchor(child.GetComponent<SpriteRenderer>(),p.y);
                 }
             }
             if (shadowRoot != null)
