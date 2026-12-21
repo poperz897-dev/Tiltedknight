@@ -16,7 +16,6 @@ Do not press Play in an empty `Untitled` scene. `SnowDemo` is an optional isolat
 | Input | Action |
 |---|---|
 | WASD / arrow keys | Move the player |
-| Shift | Move faster |
 | Drag empty floor | Pan the camera |
 | Mouse wheel | Zoom |
 | T | Toggle tilted / top-down camera |
