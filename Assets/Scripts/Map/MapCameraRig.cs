@@ -291,7 +291,7 @@ namespace TiltedKnight.MapPreview
 
         public void SetWallPitch(float value)
         {
-            wallPitch = Mathf.Clamp(value, 20f, 90f);
+            wallPitch = Mathf.Clamp(value, 10f, 90f);
             if (wallPitch < 80f) tiltedWallPitch = wallPitch;
             topDown = pitch >= 89.5f && wallPitch >= 89.5f;
             Apply();
