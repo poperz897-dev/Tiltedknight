@@ -15,6 +15,7 @@ def read(path: str) -> str:
 
 shader = read("Assets/Shaders/WorldPropTint.shader")
 scatter = read("Assets/Scripts/Map/WorldPropScatter.cs")
+forest = read("Assets/Scripts/World/ForestGround.cs")
 rig = read("Assets/Scripts/Map/MapCameraRig.cs")
 builder = read("Assets/Editor/MapSceneBuilder.cs")
 controller = read("Assets/Scripts/Gameplay/GameController.cs")
@@ -58,6 +59,9 @@ checks = {
     "terrain height changes update prop foot positions without changing projection":
         "p.y = GroundElevation.YAt(p.x, p.z, cover)" in rig
         and "child.position = p" in rig,
+    "non-forest props skip meadow shading exactly like browser p.nb":
+        "if (ForestWeight(wx, wz) < .5) return 0;" in forest
+        and "if(!PG.ref||p.nb)return im;" in read("WebPreview/index.html"),
     "user-imported props are floor-camera billboards":
         "Quaternion.Euler(rig.pitch, 0f, 0f)" in controller
         and "rig.ConfigurePropRenderer(sr)" not in controller,
