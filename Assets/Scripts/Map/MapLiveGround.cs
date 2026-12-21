@@ -183,7 +183,7 @@ namespace TiltedKnight.MapPreview
                     filter.sharedMesh = copy;
                     dipMeshes.Add(filter);
                 }
-                else if (filter.sharedMesh.name == "UnitQuad")
+                else if (filter.sharedMesh.name == "UnitGroundQuad" || filter.sharedMesh.name == "UnitQuad")
                 {
                     // Non-detailed tiles are kept as quads at tierY - DipAt(tile centre).
                     // Cache tierY so they can follow DipOn/DipAmt and PG seed changes too.
