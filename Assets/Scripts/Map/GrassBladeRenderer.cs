@@ -197,6 +197,9 @@ namespace TiltedKnight.MapPreview
         List<GameObject> BuildChunk(Vector2Int chunk)
         {
             var output = new List<GameObject>();
+            // Browser dBlades() is enabled only for the Forest Reference look.
+            // Regenerate() clears these objects whenever the PG look changes.
+            if (ForestGround.LookPreset != 0) return output;
             // The browser uses one deterministic stream for the complete dBlades layer:
             // mark cells consume their draws first, then clump cells continue that same stream.
             var random = new RandomStream(MixSeed(chunk.x, chunk.y, 4));
