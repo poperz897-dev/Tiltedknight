@@ -155,9 +155,26 @@ namespace TiltedKnight.MapPreview
             }
         }
 
+        /// <summary>Rebuild streamed blade chunks after the browser's PG seed or ground masks change.</summary>
+        public void Regenerate()
+        {
+            if (!initialized) return;
+            foreach (var chunk in live.Values)
+                foreach (var go in chunk)
+                    if (go != null) Destroy(go);
+            live.Clear();
+            centerChunk = new Vector2Int(int.MinValue, int.MinValue);
+            Refresh(true);
+        }
+
         static uint MixSeed(int x, int z, int layer)
         {
-            unchecked { return (uint)((x + 17) * 73856093 ^ (z + 31) * 19349663 ^ (layer + 5) * 83492791 ^ (11 + 3) * 2654435761); }
+            unchecked
+            {
+                int spatial = (x + 17) * 73856093 ^ (z + 31) * 19349663 ^ (layer + 5) * 83492791;
+                uint seed = (uint)(BiomeWorld.Seed + 3) * 2654435761u;
+                return (uint)spatial ^ seed;
+            }
         }
 
         sealed class RandomStream

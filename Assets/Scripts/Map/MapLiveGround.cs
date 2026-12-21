@@ -32,6 +32,9 @@ namespace TiltedKnight.MapPreview
         float lastDipAmount;
         readonly List<MeshFilter> dipMeshes = new List<MeshFilter>();
         GrassBladeRenderer bladeRenderer;
+        int lastSettingsRevision = -1;
+        int lastSeed = int.MinValue;
+        float lastPaintX = float.NaN, lastPaintZ = float.NaN;
         const int MiniSize = 150;
         static readonly Color32[] MiniColours = {
             new Color32(70,150,84,255), new Color32(204,228,246,255),
@@ -53,6 +56,8 @@ namespace TiltedKnight.MapPreview
                 CacheDipMeshes();
                 lastDipOn = ForestGround.DipOn;
                 lastDipAmount = (float)ForestGround.DipAmt;
+                lastSettingsRevision = ForestGround.SettingsRevision;
+                lastSeed = BiomeWorld.Seed;
             }
             BuildMinimap();
         }
@@ -91,6 +96,22 @@ namespace TiltedKnight.MapPreview
                 markerPixels[y*16+x]=d<=7.5f?(d<=5.2f?new Color32(255,255,255,255):new Color32(0,0,0,255)):new Color32(0,0,0,0);
             }
             playerMarker.SetPixels32(markerPixels); playerMarker.Apply(false,true);
+        }
+
+        void RebuildMinimap()
+        {
+            if (minimap != null) Destroy(minimap);
+            if (whitePixel != null) Destroy(whitePixel);
+            if (playerMarker != null) Destroy(playerMarker);
+            BuildMinimap();
+        }
+
+        public void RequestRepaint()
+        {
+            if (rig == null || job != null || !EnsureInit()) return;
+            if (layer == null) layer = MakeLayer();
+            layer.SetActive(true);
+            job = StartCoroutine(Paint(rig.focus.x, rig.focus.y - rig.lookZ));
         }
 
         public bool PointerOverMinimap(Vector2 screenBottomLeft)
@@ -198,23 +219,35 @@ namespace TiltedKnight.MapPreview
             Vector2 location = rig.follow != null ? rig.follow.Position : new Vector2(rig.focus.x, rig.focus.y - rig.lookZ);
             biome = BiomeWorld.Names[BiomeWorld.BiomeAt(location.x, location.y)];
 
-            // Rebuild the actual dip mesh and reposition blade sprites when the
-            // browser's DipOn / DipAmt controls change.
-            if (ForestGround.IsReady && (lastDipOn != ForestGround.DipOn
-                || !Mathf.Approximately(lastDipAmount, (float)ForestGround.DipAmt)))
+            bool dipChanged = lastDipOn != ForestGround.DipOn
+                || !Mathf.Approximately(lastDipAmount, (float)ForestGround.DipAmt);
+            bool settingsChanged = ForestGround.IsReady && lastSettingsRevision != ForestGround.SettingsRevision;
+            bool seedChanged = lastSeed != BiomeWorld.Seed;
+            if (ForestGround.IsReady && (dipChanged || settingsChanged))
             {
                 RefreshDipMeshes();
                 lastDipOn = ForestGround.DipOn;
                 lastDipAmount = (float)ForestGround.DipAmt;
             }
-
-            // The browser repaints its snow texture when SNOW_UP changes. Keep the
-            // active live-colour comparison window in step with that control.
-            if (layer != null && layer.activeSelf && job == null
-                && !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp))
+            if (settingsChanged && bladeRenderer != null) bladeRenderer.Regenerate();
+            if (seedChanged)
             {
-                if (EnsureInit())
-                    job = StartCoroutine(Paint(rig.focus.x, rig.focus.y - rig.lookZ));
+                RebuildMinimap();
+                lastSeed = BiomeWorld.Seed;
+            }
+            if (settingsChanged) lastSettingsRevision = ForestGround.SettingsRevision;
+
+            float cx = rig.focus.x, cz = rig.focus.y - rig.lookZ;
+            bool patchMoved = !float.IsNaN(lastPaintX)
+                && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
+                    || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
+            // Browser ground chunks stream around the current view. Keep the live patch
+            // centred on the camera/player rather than at its original L-key position.
+            if (layer != null && layer.activeSelf && job == null
+                && (settingsChanged || seedChanged || patchMoved
+                    || !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp)))
+            {
+                if (EnsureInit()) job = StartCoroutine(Paint(cx, cz));
                 return;
             }
 
@@ -254,10 +287,35 @@ namespace TiltedKnight.MapPreview
             layer.GetComponent<MeshRenderer>().sharedMaterial.mainTexture = tex;
             layer.transform.position = new Vector3(x0, 0.08f, z0);
             layer.transform.localScale = new Vector3(windowTiles, 1f, windowTiles);
+            UpdateLiveMeshHeight(x0, z0);
+            lastPaintX = cx;
+            lastPaintZ = cz;
             layer.SetActive(true);
             renderedSnowUp = (float)BiomeWorld.SnowUp;
             status = "live ground shown (" + windowTiles + "x" + windowTiles + " tiles, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s). L = hide";
             job = null;
+        }
+
+        void UpdateLiveMeshHeight(float x0, float z0)
+        {
+            if (layer == null) return;
+            var filter = layer.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) return;
+            var mesh = filter.sharedMesh;
+            var vertices = mesh.vertices;
+            const int subdivisions = 4;
+            int side = windowTiles * subdivisions + 1;
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                int k = z * side + x;
+                double wx = x0 + x / (double)subdivisions;
+                double wz = z0 + z / (double)subdivisions;
+                vertices[k].y = -(float)ForestGround.DipAt(wx, wz);
+            }
+            mesh.vertices = vertices;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
         }
 
         void OnDestroy()
@@ -272,11 +330,32 @@ namespace TiltedKnight.MapPreview
         GameObject MakeLayer()
         {
             var go = new GameObject("LiveGround (Stage 1+2)");
-            var mesh = new Mesh { name = "LiveGroundQuad" };
-            mesh.vertices = new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(1, 0, 1), new Vector3(0, 0, 1) };
-            mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };   // texture row j = world z0 + j
-            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            const int subdivisions = 4;
+            int side = windowTiles * subdivisions + 1;
+            var vertices = new Vector3[side * side];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[(side - 1) * (side - 1) * 6];
+            for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                int k = z * side + x;
+                float u = x / (float)(side - 1), v = z / (float)(side - 1);
+                vertices[k] = new Vector3(u, 0f, v);
+                uv[k] = new Vector2(u, 1f - v);
+            }
+            int ti = 0;
+            for (int z = 0; z < side - 1; z++)
+            for (int x = 0; x < side - 1; x++)
+            {
+                int a = z * side + x, b = a + 1, d = a + side, c = d + 1;
+                triangles[ti++] = a; triangles[ti++] = d; triangles[ti++] = c;
+                triangles[ti++] = a; triangles[ti++] = c; triangles[ti++] = b;
+            }
+            var mesh = new Mesh { name = "LiveGroundDipGrid", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.vertices = vertices;
+            mesh.uv = uv;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var sh = Shader.Find("Unlit/Texture");
