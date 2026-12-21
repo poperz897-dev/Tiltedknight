@@ -737,7 +737,8 @@ namespace TiltedKnight.Gameplay
             try { bytes = File.ReadAllBytes(path); }
             catch (System.Exception e) { propMessage = "Could not read " + Path.GetFileName(path) + ": " + e.Message; return false; }
 
-            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            // Runtime-loaded PNG/JPG pixels are sRGB, not linear-light data.
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
             if (!texture.LoadImage(bytes, false))
             {
                 Destroy(texture);
