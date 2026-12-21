@@ -71,7 +71,64 @@ namespace TiltedKnight.Gameplay
         {
             var p = new Vector3[24]; for (int i = 0; i < 24; i++) { double a = i / 24.0 * 6.2832; p[i] = P(t.x + Math.Cos(a) * r, y, t.z + Math.Sin(a) * r); } return p;
         }
-        bool Facing(Turret t, double nx, double nz) { return nx * (cp.x - t.x) + nz * (cp.z - t.z) > 0; }
+        bool FacingAt(double x, double z, double nx, double nz)
+        { return nx * (cp.x - x) + nz * (cp.z - z) > 0; }
+        bool Facing(Turret t, double nx, double nz) { return FacingAt(t.x,t.z,nx,nz); }
+
+        Vector2 ScreenPoint(Vector3 p)
+        {
+            Vector3 screen = rig != null
+                ? rig.ProjectWorldToScreen(p,baseElevation)
+                : cam.WorldToScreenPoint(p);
+            return new Vector2(screen.x,screen.y);
+        }
+
+        // Canvas strokes in the browser have a pixel width independent of world zoom.
+        // Build a narrow world-space strip whose projected width matches that stroke.
+        void ScreenLine(Vector3 a,Vector3 b,Color32 colour,float widthPixels=1f)
+        {
+            Vector3 delta=b-a;
+            if(delta.sqrMagnitude<1e-10f)return;
+            Vector3 midpoint=(a+b)*.5f;
+            Vector3 view=(cp-midpoint).normalized;
+            Vector3 side=Vector3.Cross(delta.normalized,view);
+            if(side.sqrMagnitude<1e-10f)side=Vector3.Cross(delta.normalized,cr);
+            if(side.sqrMagnitude<1e-10f)return;
+            side.Normalize();
+            const float probe=.1f;
+            float pixelsPerWorld=Vector2.Distance(ScreenPoint(midpoint),ScreenPoint(midpoint+side*probe))/probe;
+            if(pixelsPerWorld<.0001f)return;
+            float halfWidth=Mathf.Clamp(widthPixels/pixelsPerWorld*.5f,.00005f,.05f);
+            Vector3 offset=side*halfWidth;
+            Vector3 lift=view*.002f;
+            Poly(new[]{a-offset+lift,b-offset+lift,b+offset+lift,a+offset+lift},colour);
+        }
+
+        void ScreenOutline(IList<Vector3> points,Color32 colour,float widthPixels=1f)
+        {
+            if(points==null||points.Count<2)return;
+            for(int i=0;i<points.Count;i++)
+                ScreenLine(points[i],points[(i+1)%points.Count],colour,widthPixels);
+        }
+
+        void Glow(Vector3 centre,float radius,float alpha)
+        {
+            const int segments=24;
+            int first=av.Count;
+            av.Add(centre);ac.Add(Rgba(255,190,70,alpha));auv.Add(new Vector2(baseElevation,0f));
+            for(int i=0;i<=segments;i++)
+            {
+                double angle=i/(double)segments*6.2832;
+                Vector3 p=centre+cr*(Mathf.Cos((float)angle)*radius)+cu*(Mathf.Sin((float)angle)*radius);
+                av.Add(p);ac.Add(Rgba(255,190,70,0));auv.Add(new Vector2(baseElevation,0f));
+            }
+            for(int i=0;i<segments;i++)
+            {
+                int a=first+1+i,b=a+1;
+                at_.Add(first);at_.Add(a);at_.Add(b);
+                at_.Add(first);at_.Add(b);at_.Add(a);
+            }
+        }
 
         void Drum(Turret t, double r0, double r1, double y0, double y1, string col, double amp = .35)
         {
@@ -79,6 +136,7 @@ namespace TiltedKnight.Gameplay
             for (int i = 0; i < 24; i++)
             {
                 double a = (i + .5) / 24 * 6.2832, nx = Math.Cos(a), nz = Math.Sin(a);
+                if(!Facing(t,nx,nz))continue;
                 var f = Sh(col, (.97 - amp) + amp * Math.Max(0, -.5 * nx - .86 * nz)); int j = (i + 1) % 24;
                 Poly(new[] { lo[i], lo[j], hi[j], hi[i] }, f);
             }
@@ -87,10 +145,24 @@ namespace TiltedKnight.Gameplay
 
         void SlabBox(Turret t, double hx, double y0, double y1, string col)
         {
-            double x0 = t.x - hx, x1 = t.x + hx, z0 = t.z - hx, z1 = t.z + hx;
-            Action<double, double, double, double, double> side = (ax, az, bx, bz, f) => Poly(new[] { P(ax, y0, az), P(bx, y0, bz), P(bx, y1, bz), P(ax, y1, az) }, Sh(col, f));
-            side(x0, z0, x1, z0, .8); side(x0, z1, x1, z1, .8); side(x0, z0, x0, z1, .6); side(x1, z0, x1, z1, .6);
-            Poly(new[] { P(x0, y1, z0), P(x1, y1, z0), P(x1, y1, z1), P(x0, y1, z1) }, Sh(col, 1.05));
+            double x0=t.x-hx,x1=t.x+hx,z0=t.z-hx,z1=t.z+hx;
+            Color32 mortar=Rgba(24,16,14,.6);
+            Action<double,double,double,double,double> side=(ax,az,bx,bz,f)=>
+            {
+                var q=new[]{P(ax,y0,az),P(bx,y0,bz),P(bx,y1,bz),P(ax,y1,az)};
+                Poly(q,Sh(col,f));
+                ScreenOutline(q,mortar,1f);
+                ScreenLine(P((ax+bx)*.5,y0,(az+bz)*.5),P((ax+bx)*.5,y1,(az+bz)*.5),mortar,1f);
+            };
+            // Only paint the faces visible from the wall camera; drawing all four
+            // sides made the hidden stone courses show through the plinth.
+            if(cp.z<z0)side(x0,z0,x1,z0,.8);
+            if(cp.z>z1)side(x0,z1,x1,z1,.8);
+            if(cp.x<x0)side(x0,z0,x0,z1,.6);
+            if(cp.x>x1)side(x1,z0,x1,z1,.6);
+            var top=new[]{P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)};
+            Poly(top,Sh(col,1.05));
+            ScreenOutline(top,mortar,1f);
         }
 
         void MossTier(Turret t, double hx, double y, bool big)
@@ -128,8 +200,17 @@ namespace TiltedKnight.Gameplay
                 double[][] e = { new[] { .38, off - w }, new[] { len, off - w }, new[] { len, off + w }, new[] { .38, off + w } };
                 var lo = new Vector3[4]; var hi = new Vector3[4];
                 for (int i = 0; i < 4; i++) { lo[i] = at(e[i][0], e[i][1], yB); hi[i] = at(e[i][0], e[i][1], yT); }
-                for (int i = 0; i < 4; i++) { int j = (i + 1) % 4; Poly(new[] { lo[i], lo[j], hi[j], hi[i] }, Sh((i % 2) != 0 ? "#26272f" : "#30323b", 1)); }
+                double[][] faceNormals={new[]{s,-c},new[]{c,s},new[]{-s,c},new[]{-c,-s}};
+                for (int i = 0; i < 4; i++)
+                {
+                    int j=(i+1)%4;
+                    double midD=(e[i][0]+e[j][0])*.5,midOff=(e[i][1]+e[j][1])*.5;
+                    double faceX=t.x+c*midD-s*midOff,faceZ=t.z+s*midD+c*midOff;
+                    if(!FacingAt(faceX,faceZ,faceNormals[i][0],faceNormals[i][1]))continue;
+                    Poly(new[] { lo[i], lo[j], hi[j], hi[i] }, Sh((i % 2) != 0 ? "#26272f" : "#30323b", 1));
+                }
                 Poly(hi, Sh(ironL, 1));
+                ScreenOutline(hi,Rgba(29,30,36,1),1f);
                 foreach (double d in new[] { .5, .8 }) { double o = w + .012; Poly(new[] { at(d, off - o, yT + .004), at(d + .06, off - o, yT + .004), at(d + .06, off + o, yT + .004), at(d, off + o, yT + .004) }, Sh(brass, 1)); }
                 Poly(new[] { at(.3 + .1, off - w - .02, yT + .004), at(.46, off - w - .02, yT + .004), at(.46, off + w + .02, yT + .004), at(.4, off + w + .02, yT + .004) }, Sh(bronzeD, 1));
                 var mz = hot > .1 ? new Color32((byte)Math.Round(150 + 105 * hot), (byte)Math.Round(80 + 60 * hot), 28, 255) : Sh("#8d6a3a", 1);
@@ -162,16 +243,22 @@ namespace TiltedKnight.Gameplay
             double ph = Math.Atan2(cp.z - t.z, cp.x - t.x), R = .085;
             Func<double, Vector3> eq = a => P(t.x + Math.Cos(ph + a) * R, y + .1, t.z + Math.Sin(ph + a) * R);
             Vector3 A = P(t.x, y + .27, t.z), B = P(t.x, y, t.z), Lq = eq(1.5708), Rr = eq(-1.5708), F = eq(0);
+            double pulse=.5+.5*Math.Sin(Time.unscaledTime*1000.0/420.0)+t.kick*.8;
+            Glow(F,(float)(.3+.06*pulse),.28f+.16f*(float)pulse);
             Poly(new[] { A, Lq, B, Rr }, Sh("#c4741a", 1)); Poly(new[] { A, Lq, F }, Sh("#ffd877", 1)); Poly(new[] { A, F, Rr }, Sh("#ffb02e", 1));
-            Poly(new[] { Lq, F, B }, Sh("#e08e1c", 1)); Poly(new[] { F, Rr, B }, Sh("#c4741a", 1));
+            Poly(new[] { Lq, F, B }, Sh("#e08e1c", 1));
+            var frontFace=new[]{F,Rr,B};
+            Poly(frontFace,Sh("#c4741a",1));ScreenOutline(frontFace,Rgba(122,65,12,1),1f);
         }
 
         void Hatch(Turret t, double y)
         {
             double c = Math.Cos(t.a), s = Math.Sin(t.a);
             Func<double, double, Vector3> at = (d, off) => P(t.x + c * d - s * off, y + .004, t.z + s * d + c * off);
-            Poly(new[] { at(.06, -.13), at(.34, -.075), at(.34, .075), at(.06, .13) }, Sh(bronze, 1));                        // forward wedge
-            Poly(new[] { at(-.33, -.13), at(-.1, -.13), at(-.1, .13), at(-.33, .13) }, Sh(bronzeD, 1));                      // rear vent plate
+            var wedge=new[] { at(.06,-.13),at(.34,-.075),at(.34,.075),at(.06,.13) };
+            var vent=new[] { at(-.33,-.13),at(-.1,-.13),at(-.1,.13),at(-.33,.13) };
+            Poly(wedge,Sh(bronze,1));ScreenOutline(wedge,Rgba(40,24,10,.75),1f);       // forward wedge
+            Poly(vent,Sh(bronzeD,1));ScreenOutline(vent,Rgba(40,24,10,.75),1f);       // rear vent plate
             foreach (double d in new[] { -.27, -.21, -.15 }) Line(at(d, -.1) + Vector3.up * .001f, at(d, .1) + Vector3.up * .001f, .018f, Rgba(20, 12, 6, .8));
             Line(at(0, -.36) + Vector3.up * .001f, at(0, .36) + Vector3.up * .001f, .012f, Rgba(40, 24, 10, .45));            // panel seam
             for (int i = 0; i < 8; i++) { double a = t.a + i * .7854 + .3927; Board(P(t.x + Math.Cos(a) * .3, y + .006, t.z + Math.Sin(a) * .3), .03f, Sh(brass, 1)); }   // bolt ring
@@ -191,9 +278,11 @@ namespace TiltedKnight.Gameplay
             Drum(t, .33, .33, .38 + L, .46 + L, iron); Studs(t, .335, .43 + L, 10, 0, brass);
             Drum(t, .44, .42, .46 + L, .72 + L, bronze, .25);
             Drum(t, .455, .455, .54 + L, .59 + L, "#4a4c57", .25); Studs(t, .46, .565 + L, 10, t.a, brass);
-            Barrel(t);
+            bool barrelBehind=Math.Sin(t.a)>0;
+            if(barrelBehind)Barrel(t);
             Drum(t, .45, .43, .72 + L, .78 + L, bronzeD, .2); Drum(t, .43, .36, .78 + L, .88 + L, bronzeL, .18);
             Hatch(t, .88 + L); Crystal(t, .89 + L);
+            if(!barrelBehind)Barrel(t);
             Eye(t);
         }
 
