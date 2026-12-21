@@ -74,6 +74,7 @@ def main() -> None:
         "Required Assets/Data/ForestRefBake.json is missing.",
         "Required Assets/Art/Extracted/Sheets/tile_atlas.png is missing",
         "Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing",
+        "Required Assets/Shaders/ProjectColor.shader is missing",
         "Missing browser cutout source image",
         "Ground image disappeared after preflight",
         "Validated prop source disappeared",
