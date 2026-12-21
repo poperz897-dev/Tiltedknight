@@ -36,7 +36,11 @@ float4 TK_ToClip(float3 projected)
     // the browser-clamped depth. This avoids near-plane clipping without
     // flattening the depth buffer.
     float clipZ = -_TKDepthProjection.x * depth + _TKDepthProjection.y;
-    return float4(projected.xy * depth, clipZ, depth);
+    // Unity may invert render-target Y for the active graphics backend. Matrix-based
+    // projection applies this platform correction automatically; our direct browser
+    // projection must apply it explicitly or the entire map is vertically mirrored.
+    float clipY = projected.y * _ProjectionParams.x * depth;
+    return float4(projected.x * depth, clipY, clipZ, depth);
 }
 
 float4 TK_ProjectClip(float3 worldPosition, float groundY)
