@@ -33,7 +33,7 @@ namespace TiltedKnight.EditorTools
                 // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v10_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v11_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -142,6 +142,18 @@ namespace TiltedKnight.EditorTools
                     if (sceneScatter == null) sceneScatter = root.GetComponentInChildren<WorldPropScatter>(true);
                     if (sceneLiveGround == null) sceneLiveGround = root.GetComponentInChildren<MapLiveGround>(true);
                     if (sceneController == null) sceneController = root.GetComponentInChildren<TiltedKnight.Gameplay.GameController>(true);
+                }
+
+                // Explicitly serialize these textures into every existing generated scene.
+                // Player builds cannot use the AssetDatabase fallback used below in the Editor.
+                Texture2D runtimeMobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
+                Texture2D runtimeTileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+                if (sceneController != null)
+                {
+                    if (sceneController.mobSheet != runtimeMobSheet)
+                    { sceneController.mobSheet = runtimeMobSheet; changed = true; }
+                    if (sceneController.tileAtlas != runtimeTileAtlas)
+                    { sceneController.tileAtlas = runtimeTileAtlas; changed = true; }
                 }
 
                 MapData sourceMapData = null;
