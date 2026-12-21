@@ -111,7 +111,12 @@ namespace TiltedKnight.Gameplay
         void Reshape(Wall w) { w.vox = null; w.parts = null; W.Flatten(w); Changed(); }   // JS: w.vox=null,w.parts=null; flatten(w)
 
         // ---------- picking ----------
-        double[] CamPos() { var p = cam.transform.position; return new[] { (double)p.x, (double)p.y, (double)p.z }; }
+        // Browser crumble impulses use CWl.cp (the wall camera eye), not the floor camera.
+        double[] CamPos()
+        {
+            Vector3 p = rig != null ? rig.WallCameraPosition : cam.transform.position;
+            return new[] { (double)p.x, (double)p.y, (double)p.z };
+        }
 
         // Resolve the ground hit against the same local dip field used by the rendered clearing.
         // A flat y=0 ray hit makes clicks drift away from the visible tile on sloped terrain.
@@ -296,7 +301,13 @@ namespace TiltedKnight.Gameplay
                 else if (VoxPick.RayBox(ox, oy, oz, dx, dy, dz, b.x, 0, b.z, b.x + b.w, b.h, b.z + b.d, out t, out t1) && t < best) { p = new Pick { wall = b.id, body = b, box = true }; best = t; }
             }
             foreach (var d in W.debris) if (VoxPick.RayDebris(d, ox, oy, oz, dx, dy, dz, out t) && t < best) { p = new Pick { deb = d }; best = t; }
-            foreach (var u in W.turrets) if (VoxPick.RayBox(ox, oy, oz, dx, dy, dz, u.x - .46, 0, u.z - .46, u.x + .46, .98 + GameWorld.TL + .27, u.z + .46, out t, out t1) && t < best) { p = new Pick { tur = u }; best = t; }
+            foreach (var u in W.turrets)
+            {
+                double baseY = TiltedKnight.World.GroundElevation.YAt(u.x + .5, u.z + .5, W.COVER);
+                if (VoxPick.RayBox(ox, oy, oz, dx, dy, dz, u.x - .46, baseY, u.z - .46,
+                    u.x + .46, baseY + .98 + GameWorld.TL + .27, u.z + .46, out t, out t1) && t < best)
+                { p = new Pick { tur = u }; best = t; }
+            }
             return p;
         }
 
