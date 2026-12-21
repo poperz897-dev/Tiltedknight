@@ -46,7 +46,7 @@ namespace TiltedKnight.MapPreview
         Vector2 lastDragScreen;
         float tiltedPitch = 44f, tiltedWallPitch = 44f;
         bool topDown;
-        bool showHelp = true;
+        bool showHelp = false;
         MapLiveGround liveGround;
         float lastSnowUp = float.NaN, lastDipAmount = float.NaN;
         bool lastDipOn, lastCover;
@@ -637,16 +637,19 @@ namespace TiltedKnight.MapPreview
 
         void OnGUI()
         {
-            if (!showHelp) { GUI.Label(new Rect(10, 8, 300, 20), "F1: help"); return; }
+            // The GameController already draws the HUD at the top-left. Keep this
+            // optional camera help hidden by default so two IMGUI panels never overlap.
+            if (!showHelp) return;
             Vector2 g;
             string where = GroundUnderMouse(out g) ? "  cursor tile x " + g.x.ToString("0.0") + "  z " + g.y.ToString("0.0") : "";
-            GUI.Box(new Rect(8, 8, 520, 92), "");
-            GUI.Label(new Rect(14, 10, 510, 20), "Tilted Knight map   zoom " + dist.ToString("0") + where);
-            GUI.Label(new Rect(14, 30, 510, 20), "WASD / drag = move   wheel = zoom   T = top-down   Shift = fast");
+            const float helpY = 62f;
+            GUI.Box(new Rect(8, helpY, 520, 92), "");
+            GUI.Label(new Rect(14, helpY + 2, 510, 20), "Tilted Knight map   zoom " + dist.ToString("0") + where);
+            GUI.Label(new Rect(14, helpY + 22, 510, 20), "WASD / drag = move   wheel = zoom   T = top-down   Shift = fast");
             string jl = "";
             if (jumps != null) for (int i = 0; i < jumps.Length && i < 5; i++) jl += (i + 1) + " " + jumps[i].name + "   ";
-            GUI.Label(new Rect(14, 50, 510, 20), jl);
-            GUI.Label(new Rect(14, 70, 510, 20), "0 spawn   G berry grove   H props on/off   J hub detail on/off   F1 hide");
+            GUI.Label(new Rect(14, helpY + 42, 510, 20), jl);
+            GUI.Label(new Rect(14, helpY + 62, 510, 20), "0 spawn   G berry grove   H props on/off   J hub detail on/off   F1 hide");
         }
     }
 }
