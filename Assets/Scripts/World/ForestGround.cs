@@ -195,15 +195,51 @@ namespace TiltedKnight.World
 
         public static void Init(PlateBake plb, RefBake refb)
         {
-            plRgb = Convert.FromBase64String(plb.rgb); plValid = Convert.FromBase64String(plb.valid);
-            plSoil = Convert.FromBase64String(plb.soil); plPath = Convert.FromBase64String(plb.path);
-            plW = plb.w; plH = plb.h; plX0 = plb.x0; plZ0 = plb.z0; plCs = plb.cs;
-            rSoil = Convert.FromBase64String(refb.soil); rSand = Convert.FromBase64String(refb.sand); rValid = Convert.FromBase64String(refb.valid);
-            rGr = Convert.FromBase64String(refb.gr); rSo = Convert.FromBase64String(refb.so); rSa = Convert.FromBase64String(refb.sa);
-            rW = refb.w; rH = refb.h; rX0 = refb.x0; rZ0 = refb.z0; rCs = refb.cs;
+            // Invalidate the previous state before decoding anything. If a scene reload
+            // supplies a missing/corrupt bake, callers must never mistake old arrays for
+            // a successfully initialized current world.
             ready = false;
+            dipFine = null;
+            propShadeRangeSeed = int.MinValue;
+
+            if (plb == null) throw new ArgumentNullException("plb", "ForestClearingBake.json was not assigned or could not be parsed.");
+            if (refb == null) throw new ArgumentNullException("refb", "ForestRefBake.json was not assigned or could not be parsed.");
+            if (plb.w < 2 || plb.h < 2 || plb.cs <= 0f)
+                throw new InvalidOperationException("ForestClearingBake.json has invalid dimensions or cell size.");
+            if (refb.w < 2 || refb.h < 2 || refb.cs <= 0f || (refb.w & 1) != 0 || (refb.h & 1) != 0)
+                throw new InvalidOperationException("ForestRefBake.json has invalid dimensions or cell size.");
+
+            byte[] nextPlRgb = Convert.FromBase64String(plb.rgb);
+            byte[] nextPlValid = Convert.FromBase64String(plb.valid);
+            byte[] nextPlSoil = Convert.FromBase64String(plb.soil);
+            byte[] nextPlPath = Convert.FromBase64String(plb.path);
+            byte[] nextRSoil = Convert.FromBase64String(refb.soil);
+            byte[] nextRSand = Convert.FromBase64String(refb.sand);
+            byte[] nextRValid = Convert.FromBase64String(refb.valid);
+            byte[] nextRGr = Convert.FromBase64String(refb.gr);
+            byte[] nextRSo = Convert.FromBase64String(refb.so);
+            byte[] nextRSa = Convert.FromBase64String(refb.sa);
+
+            int platePixels = checked(plb.w * plb.h);
+            int referencePixels = checked(refb.w * refb.h);
+            int referenceColourPixels = checked((refb.w / 2) * (refb.h / 2) * 3);
+            if (nextPlRgb.Length != platePixels * 3 || nextPlValid.Length != platePixels
+                || nextPlSoil.Length != platePixels || nextPlPath.Length != platePixels)
+                throw new InvalidOperationException("ForestClearingBake.json contains fields with unexpected byte lengths.");
+            if (nextRSoil.Length != referencePixels || nextRSand.Length != referencePixels
+                || nextRValid.Length != referencePixels || nextRGr.Length != referenceColourPixels
+                || nextRSo.Length != referenceColourPixels || nextRSa.Length != referenceColourPixels)
+                throw new InvalidOperationException("ForestRefBake.json contains fields with unexpected byte lengths.");
+
+            plRgb = nextPlRgb; plValid = nextPlValid; plSoil = nextPlSoil; plPath = nextPlPath;
+            plW = plb.w; plH = plb.h; plX0 = plb.x0; plZ0 = plb.z0; plCs = plb.cs;
+            rSoil = nextRSoil; rSand = nextRSand; rValid = nextRValid;
+            rGr = nextRGr; rSo = nextRSo; rSa = nextRSa;
+            rW = refb.w; rH = refb.h; rX0 = refb.x0; rZ0 = refb.z0; rCs = refb.cs;
+
             BuildDip();
             ready = true;
+            propShadeRangeSeed = int.MinValue;
         }
 
         // bilinear sample of an interleaved byte field (_bl in the JS)
