@@ -7,10 +7,7 @@ namespace TiltedKnight.World
     {
         public double r, g, b;
         public GroundRgb(double red, double green, double blue) { r=red; g=green; b=blue; }
-        public double this[int index]
-        {
-            get { return index==0?r:index==1?g:b; }
-        }
+        public double this[int index] { get { return index==0?r:index==1?g:b; } }
         public double[] ToArray() { return new[]{r,g,b}; }
     }
 
@@ -27,22 +24,24 @@ namespace TiltedKnight.World
             if (normalisedWeights == null || normalisedWeights.Length != BiomeWorld.NB) normalisedWeights = new double[BiomeWorld.NB];
             BiomeWorld.BiomeMix(wx, wz, biomeWeights);
             for (int i=0;i<BiomeWorld.NB;i++) normalisedWeights[i]=(float)biomeWeights[i];
-            if (normalisedWeights[0] > .9995)
-            {
-                double[] forest=ForestGround.Color(wx,wz);
-                return new GroundRgb(forest[0],forest[1],forest[2]);
-            }
+            if (normalisedWeights[0] > .9995) return ForestGround.SampleColor(wx,wz);
+
             double r=0,g=0,b=0;
             for(int i=0;i<BiomeWorld.NB;i++)
             {
                 double w=normalisedWeights[i];
                 if(w<.002)continue;
-                double[] c=i==0?ForestGround.Color(wx,wz)
-                    :i==1?BiomeWorld.IceCol(wx,wz)
-                    :i==2?BiomeWorld.DesertCol(wx,wz)
-                    :i==3?BiomeWorld.MushCol(wx,wz)
-                    :BiomeWorld.CaveCol(wx,wz);
-                r+=c[0]*w;g+=c[1]*w;b+=c[2]*w;
+                GroundRgb c;
+                if(i==0) c=ForestGround.SampleColor(wx,wz);
+                else
+                {
+                    double[] a=i==1?BiomeWorld.IceCol(wx,wz)
+                        :i==2?BiomeWorld.DesertCol(wx,wz)
+                        :i==3?BiomeWorld.MushCol(wx,wz)
+                        :BiomeWorld.CaveCol(wx,wz);
+                    c=new GroundRgb(a[0],a[1],a[2]);
+                }
+                r+=c.r*w;g+=c.g*w;b+=c.b*w;
             }
             return new GroundRgb(r,g,b);
         }
