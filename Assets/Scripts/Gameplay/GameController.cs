@@ -29,7 +29,8 @@ namespace TiltedKnight.Gameplay
         public GameWorld WorldState { get { return W; } }
         MapLiveGround liveGround;
         WorldPropScatter worldScatter;
-        public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
+        public Texture2D mobSheet;   // Explicit scene reference: Assets/Art/Extracted/Sheets/sprite_sheet.png
+        public Texture2D tileAtlas;  // Explicit scene reference: Assets/Art/Extracted/Sheets/tile_atlas.png
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
@@ -86,6 +87,13 @@ namespace TiltedKnight.Gameplay
             stoneFloor = floorGo.AddComponent<StoneFloorRenderer>();
             stoneFloor.world = W;
             stoneFloor.rig = rig;
+            // Keep the atlas as a serialized scene reference for standalone builds.
+            // The editor-only AssetDatabase fallback is unavailable in a player.
+            if (tileAtlas == null) tileAtlas = Resources.Load<Texture2D>("tile_atlas");
+#if UNITY_EDITOR
+            if (tileAtlas == null) tileAtlas = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+#endif
+            stoneFloor.atlas = tileAtlas;
             var go = new GameObject("Walls"); walls = go.AddComponent<WallRenderer>(); walls.world = W;
             var cg = new GameObject("Crumbled walls + debris"); cg.AddComponent<CrumbleRenderer>().world = W;
             var tg = new GameObject("Turrets"); var tr = tg.AddComponent<TurretRenderer>(); tr.world = W; tr.cam = cam;
