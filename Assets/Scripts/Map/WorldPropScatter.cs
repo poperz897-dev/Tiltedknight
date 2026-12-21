@@ -251,6 +251,8 @@ namespace TiltedKnight.MapPreview
         bool initialized;
         int lastGroundSeed = int.MinValue;
         int lastGroundSettingsRevision = int.MinValue;
+        double lastGroundSnowUp = double.NaN, lastGroundDipAmount = double.NaN;
+        bool lastGroundDipOn;
         const int GroundShadeWidth = 16, GroundShadeHeight = 12;
         static readonly int GroundShadeTexId = Shader.PropertyToID("_GroundShadeTex");
         static readonly int HasGroundShadeId = Shader.PropertyToID("_HasGroundShade");
@@ -275,6 +277,9 @@ namespace TiltedKnight.MapPreview
             initialized=rig!=null&&player!=null&&propsRoot!=null&&typeById.Count>0;
             lastGroundSeed = BiomeWorld.Seed;
             lastGroundSettingsRevision = ForestGround.IsReady ? ForestGround.SettingsRevision : int.MinValue;
+            lastGroundSnowUp = BiomeWorld.SnowUp;
+            lastGroundDipOn = ForestGround.DipOn;
+            lastGroundDipAmount = ForestGround.DipAmt;
             if (initialized && ForestGround.IsReady) RefreshGroundShading();
         }
 
@@ -283,7 +288,10 @@ namespace TiltedKnight.MapPreview
             if (!initialized || !ForestGround.IsReady) return;
             bool seedChanged = lastGroundSeed != BiomeWorld.Seed;
             bool settingsChanged = lastGroundSettingsRevision != ForestGround.SettingsRevision;
-            if (!seedChanged && !settingsChanged) return;
+            bool snowChanged = Math.Abs(lastGroundSnowUp - BiomeWorld.SnowUp) > 1e-9;
+            bool dipChanged = lastGroundDipOn != ForestGround.DipOn
+                || Math.Abs(lastGroundDipAmount - ForestGround.DipAmt) > 1e-9;
+            if (!seedChanged && !settingsChanged && !snowChanged && !dipChanged) return;
 
             if (seedChanged)
             {
@@ -295,6 +303,9 @@ namespace TiltedKnight.MapPreview
             }
 
             lastGroundSettingsRevision = ForestGround.SettingsRevision;
+            lastGroundSnowUp = BiomeWorld.SnowUp;
+            lastGroundDipOn = ForestGround.DipOn;
+            lastGroundDipAmount = ForestGround.DipAmt;
             RefreshGroundShading();
         }
 
