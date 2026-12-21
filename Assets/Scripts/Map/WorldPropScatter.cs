@@ -252,7 +252,8 @@ namespace TiltedKnight.MapPreview
         int lastGroundSeed = int.MinValue;
         int lastGroundSettingsRevision = int.MinValue;
         double lastGroundSnowUp = double.NaN, lastGroundDipAmount = double.NaN;
-        bool lastGroundDipOn;
+        float lastPropsScale = float.NaN, lastPropPitch = float.NaN, lastPropWallPitch = float.NaN;
+        bool lastGroundDipOn, lastPropLinkFloorWall, lastPropDragging;
         const int GroundShadeWidth = 16, GroundShadeHeight = 12;
         static readonly int GroundShadeTexId = Shader.PropertyToID("_GroundShadeTex");
         static readonly int HasGroundShadeId = Shader.PropertyToID("_HasGroundShade");
@@ -280,6 +281,14 @@ namespace TiltedKnight.MapPreview
             lastGroundSnowUp = BiomeWorld.SnowUp;
             lastGroundDipOn = ForestGround.DipOn;
             lastGroundDipAmount = ForestGround.DipAmt;
+            if (rig != null)
+            {
+                lastPropsScale = rig.propsScale;
+                lastPropPitch = rig.pitch;
+                lastPropWallPitch = rig.wallPitch;
+                lastPropLinkFloorWall = rig.linkFloorWall;
+                lastPropDragging = rig.propDragging;
+            }
             if (initialized && ForestGround.IsReady) RefreshGroundShading();
         }
 
@@ -291,7 +300,15 @@ namespace TiltedKnight.MapPreview
             bool snowChanged = Math.Abs(lastGroundSnowUp - BiomeWorld.SnowUp) > 1e-9;
             bool dipChanged = lastGroundDipOn != ForestGround.DipOn
                 || Math.Abs(lastGroundDipAmount - ForestGround.DipAmt) > 1e-9;
-            if (!seedChanged && !settingsChanged && !snowChanged && !dipChanged) return;
+            bool cameraGridChanged = rig != null && (
+                !Mathf.Approximately(lastPropsScale, rig.propsScale)
+                || !Mathf.Approximately(lastPropPitch, rig.pitch)
+                || !Mathf.Approximately(lastPropWallPitch, rig.wallPitch)
+                || lastPropLinkFloorWall != rig.linkFloorWall);
+            bool propDragEnded = rig != null && lastPropDragging && !rig.propDragging;
+            if (rig != null) lastPropDragging = rig.propDragging;
+            if (!seedChanged && !settingsChanged && !snowChanged && !dipChanged
+                && !cameraGridChanged && !propDragEnded) return;
 
             if (seedChanged)
             {
@@ -306,6 +323,13 @@ namespace TiltedKnight.MapPreview
             lastGroundSnowUp = BiomeWorld.SnowUp;
             lastGroundDipOn = ForestGround.DipOn;
             lastGroundDipAmount = ForestGround.DipAmt;
+            if (rig != null)
+            {
+                lastPropsScale = rig.propsScale;
+                lastPropPitch = rig.pitch;
+                lastPropWallPitch = rig.wallPitch;
+                lastPropLinkFloorWall = rig.linkFloorWall;
+            }
             RefreshGroundShading();
         }
 
