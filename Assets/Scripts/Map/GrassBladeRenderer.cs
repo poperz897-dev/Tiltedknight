@@ -211,7 +211,7 @@ namespace TiltedKnight.MapPreview
                 }
                 else
                 {
-                    double density = .46 + .2 * Smooth(.3, .75, Noise(wx * .23 + 5, wz * .23 - 9, 712)) + .2 * rim;
+                    double density = .46 + .2 * Smooth(.3, .75, Noise(wx * .23 + 5, wz * .23 - 9, 701)) + .2 * rim;
                     if (k0 > density || lightMarks == null || lightMarks.Length == 0) continue;
                     float t = (float)Smooth(115, 160, lum);
                     bool dark = k3 < .36f * t && darkMarks != null && darkMarks.Length > 0;
