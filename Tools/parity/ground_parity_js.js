@@ -19,6 +19,9 @@ for(let i=0;i<500;i++)pts.push([-60+rnd()*120,-60+rnd()*120]);          // fores
    shadePts.push([x,z]);
  }
  await p.waitForFunction(()=>typeof shadeAt==='function'&&typeof groundColRef==='function');
+ // shadeAt() assumes shadeRange() has already initialised its percentile limits,
+ // as it is in normal rendering when shadedSprite() requests a shade map.
+ await p.evaluate(()=>shadeRange());
  const shadeExpected=await p.evaluate(points=>points.map(([x,z])=>{
    const c=groundColRef(x,z),d=shadeAt(x,z)*sstep(4,26,c[1]-c[0]);
    return ['S',x,z,d].join(',');
