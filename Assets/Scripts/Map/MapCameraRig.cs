@@ -149,8 +149,8 @@ namespace TiltedKnight.MapPreview
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
             // Keep the near plane close to the camera. The old dist * 0.1 setting
             // clipped foreground terrain and tall props at the default 36-unit distance.
-            // A small fixed near plane preserves those silhouettes without destabilising
-            // the custom floor/wall projection matrices.
+            // The browser-compatible shader clamps depth independently; keep the
+            // real camera near plane small for Unity's renderer-level bookkeeping.
             cam.nearClipPlane = 0.1f;
             cam.useOcclusionCulling = false;
             if (hiRoot != null && Application.isPlaying) hiRoot.gameObject.SetActive(dist < 400f && hiOn);
@@ -164,12 +164,6 @@ namespace TiltedKnight.MapPreview
                 float a = wallPitch * Mathf.Deg2Rad;
                 return new Vector3(focus.x, Mathf.Sin(a) * dist, focus.y - Mathf.Cos(a) * dist);
             }
-        }
-
-        static Matrix4x4 ViewAt(Vector3 position, Quaternion rotation)
-        {
-            return Matrix4x4.Scale(new Vector3(1f, 1f, -1f))
-                * Matrix4x4.TRS(position, rotation, Vector3.one).inverse;
         }
 
         void UpdateProjectionMatrices()
