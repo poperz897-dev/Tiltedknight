@@ -152,3 +152,20 @@ jobs:
         run: mcs -define:UNITY_STANDALONE_WIN -target:library -out:${{ runner.temp }}/WindowsImagePicker.dll Assets/Scripts/Gameplay/WindowsImagePicker.cs
       - name: Verify browser-equivalent floor-camera sprite billboards and imports
         run: python3 Tools/parity/verify_prop_projection.py
+
+  stonefloor_tracking:
+    name: Stone-floor first-frame overflow regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install Mono
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+      - name: Run overflow and camera-window edge cases
+        run: bash Tools/parity/run_stonefloor_tracking_parity.sh
+      - name: Ensure the game renderer uses the tested helper
+        run: |
+          grep -F 'StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
