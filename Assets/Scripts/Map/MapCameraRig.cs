@@ -315,7 +315,7 @@ namespace TiltedKnight.MapPreview
 
         public bool TryBeginPropDrag(Vector2 screenPosition, bool overUi)
         {
-            if (overUi || propsLocked || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
+            if (overUi || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
             if (cam == null) cam = GetComponent<Camera>();
             Ray ray = cam.ScreenPointToRay(screenPosition);
             Transform chosen = null;
@@ -332,8 +332,16 @@ namespace TiltedKnight.MapPreview
             foreach (SpriteRenderer sr in candidates)
             {
                 float distance;
-                if (TryHitPropAlpha(sr, ray, out distance))
-                { chosen = sr.transform; break; }
+                if (!TryHitPropAlpha(sr, ray, out distance)) continue;
+
+                // WebPreview's lock only skips props carrying fixed=true. The
+                // berry-grove showcase objects and images imported by the user
+                // have no fixed flag and remain draggable even while locked.
+                BrowserPropDragPolicy policy = sr.GetComponent<BrowserPropDragPolicy>();
+                if (propsLocked && policy != null && policy.fixedWorldProp) continue;
+
+                chosen = sr.transform;
+                break;
             }
             if (chosen == null) return false;
             Vector2 ground;
