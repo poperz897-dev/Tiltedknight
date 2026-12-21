@@ -144,11 +144,83 @@ namespace TiltedKnight.MapPreview
             {"special_bush_a_r4c4",10},{"special_bush_b_r2c1",10},{"special_bush_a_r2c4",10},{"special_bush_a_r3c1",10}
         };
 
+
+        struct TintOp
+        {
+            public int mode;
+            public Color color;
+            public float alpha;
+            public TintOp(int mode,string hex,float alpha)
+            { this.mode=mode; this.color=ParseHexColor(hex); this.alpha=alpha; }
+        }
+
+        static Color ParseHexColor(string hex)
+        {
+            int n=Convert.ToInt32(hex.Substring(1),16);
+            return new Color(((n>>16)&255)/255f,((n>>8)&255)/255f,(n&255)/255f,1f);
+        }
+
+        static readonly Dictionary<string,TintOp[]> TintRecipes = new Dictionary<string,TintOp[]>
+        {
+            {"frost",new[]{new TintOp(1,"#808080",.45f),new TintOp(0,"#a9d2f4",.62f),new TintOp(2,"#ffffff",.26f)}},
+            {"frostRock",new[]{new TintOp(0,"#c8e2fa",.75f),new TintOp(2,"#ffffff",.22f)}},
+            {"scorch",new[]{new TintOp(0,"#c9a14c",.82f),new TintOp(2,"#ffe3a0",.1f)}},
+            {"bleach",new[]{new TintOp(1,"#808080",.7f),new TintOp(2,"#fff1d2",.36f)}},
+            {"sandrock",new[]{new TintOp(0,"#d98c52",.72f),new TintOp(2,"#ffd9a0",.08f)}},
+            {"blueCap",new[]{new TintOp(4,"#4a78ff",1f),new TintOp(2,"#9ab4ff",.08f)}},
+            {"purpCap",new[]{new TintOp(4,"#a456ec",1f),new TintOp(2,"#d2a0ff",.08f)}},
+            {"violet",new[]{new TintOp(0,"#7c5ee0",.72f),new TintOp(2,"#a890ff",.12f)}},
+            {"violetWood",new[]{new TintOp(0,"#6a4cc0",.55f),new TintOp(3,"#c8b8ff",1f)}},
+            {"violetRock",new[]{new TintOp(0,"#8466d8",.66f),new TintOp(2,"#b8a4ff",.1f)}},
+            {"cave",new[]{new TintOp(0,"#4b5a8c",.62f),new TintOp(3,"#9aa0c8",1f)}},
+            {"caveCap",new[]{new TintOp(4,"#2fb8c8",1f),new TintOp(3,"#8890b8",1f)}}
+        };
+
+        bool ResolveAsset(string id,string baseId,out PropType type,out Sprite sprite)
+        {
+            if(typeById.TryGetValue(id,out type) && spriteById.TryGetValue(id,out sprite) && sprite!=null)
+                return true;
+            if(typeById.TryGetValue(baseId,out type) && spriteById.TryGetValue(baseId,out sprite) && sprite!=null)
+                return true;
+            type=null;sprite=null;return false;
+        }
+
+        void ApplyTint(SpriteRenderer renderer,string variantId,string baseId)
+        {
+            if(renderer==null || string.IsNullOrEmpty(variantId) || variantId==baseId || tintMaterial==null)return;
+            string marker="__";
+            int split=variantId.LastIndexOf(marker,StringComparison.Ordinal);
+            if(split<0 || split+marker.Length>=variantId.Length)return;
+            string recipeName=variantId.Substring(split+marker.Length);
+            TintOp[] recipe;
+            if(!TintRecipes.TryGetValue(recipeName,out recipe))return;
+            renderer.sharedMaterial=tintMaterial;
+            tintBlock.Clear();
+            tintBlock.SetFloat("_TintCount",recipe.Length);
+            for(int i=0;i<3;i++)
+            {
+                if(i<recipe.Length)
+                {
+                    tintBlock.SetFloat("_TintMode"+i,recipe[i].mode);
+                    tintBlock.SetColor("_TintColor"+i,recipe[i].color);
+                    tintBlock.SetFloat("_TintAlpha"+i,recipe[i].alpha);
+                }
+                else
+                {
+                    tintBlock.SetFloat("_TintMode"+i,0);
+                    tintBlock.SetColor("_TintColor"+i,Color.white);
+                    tintBlock.SetFloat("_TintAlpha"+i,0);
+                }
+            }
+            renderer.SetPropertyBlock(tintBlock);
+        }
+
         public MapCameraRig rig;
         public PlayerController player;
         public Transform propsRoot, shadowRoot;
         public Material shadowMaterial;
         public Mesh shadowMesh;
+        public Material tintMaterial;
         public PropType[] propTypes;
         public Sprite[] propSprites;
         public int seed=1;
@@ -163,6 +235,7 @@ namespace TiltedKnight.MapPreview
         readonly List<Transform> spawnedShadows=new List<Transform>();
         readonly Dictionary<Transform,Transform> shadowByProp=new Dictionary<Transform,Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
+        readonly MaterialPropertyBlock tintBlock = new MaterialPropertyBlock();
         bool initialized;
         int lastGroundSeed = int.MinValue;
 
@@ -353,7 +426,8 @@ namespace TiltedKnight.MapPreview
 
         void Place(string id,string baseId,double x,double z,double k,double radius)
         {
-            if(!typeById.ContainsKey(id)||!spriteById.ContainsKey(id))return;
+            PropType resolvedType; Sprite resolvedSprite;
+            if(!ResolveAsset(id,baseId,out resolvedType,out resolvedSprite))return;
             Add(new Placement{id=id,baseId=baseId,x=x,z=z,k=k,radius=radius});
             int count;used.TryGetValue(baseId,out count);used[baseId]=count+1;
         }
@@ -361,12 +435,13 @@ namespace TiltedKnight.MapPreview
         bool InstantiatePlacement(Placement p)
         {
             Sprite sprite;PropType type;
-            if(!spriteById.TryGetValue(p.id,out sprite)||sprite==null||!typeById.TryGetValue(p.id,out type))return false;
+            if(!ResolveAsset(p.id,p.baseId,out type,out sprite))return false;
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
             go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,true),(float)p.z);
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
+            ApplyTint(sr,p.id,p.baseId);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
             rig.RegisterPropScale(go.transform);spawned.Add(go.transform);
 

@@ -94,6 +94,121 @@ namespace TiltedKnight.EditorTools
             return AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
         }
 
+
+        sealed class CutoutMeta
+        {
+            public string id;
+            public float ay,fx,fz;
+            public CutoutMeta(string id,float ay,float fx,float fz){this.id=id;this.ay=ay;this.fx=fx;this.fz=fz;}
+        }
+
+        static readonly CutoutMeta[] BrowserCutouts =
+        {
+            new CutoutMeta("tree_a",.965f,.1f,.06f),new CutoutMeta("tree_b",.965f,.1f,.06f),
+            new CutoutMeta("cactus_tall_branching",.93f,.26f,.14f),new CutoutMeta("cactus_round_flowering",.9f,.34f,.2f),
+            new CutoutMeta("cactus_prickly_pear",.9f,.34f,.2f),new CutoutMeta("bones_horned_skull",.8f,.4f,.26f),
+            new CutoutMeta("bones_horned_skull_variant",.8f,.4f,.26f),new CutoutMeta("bones_ribcage",.78f,.42f,.24f),
+            new CutoutMeta("bones_ribcage_skull",.8f,.42f,.26f),new CutoutMeta("bones_ribcage_skull_variant",.8f,.42f,.26f),
+            new CutoutMeta("bones_ribcage_variant",.78f,.42f,.24f),new CutoutMeta("snow_bush",.9f,.38f,.22f),
+            new CutoutMeta("snow_ice_rocks",.86f,.4f,.24f),new CutoutMeta("snow_ice_spires",.9f,.34f,.2f),
+            new CutoutMeta("mushroom_blue",.9f,.3f,.18f),new CutoutMeta("mushrooms_pink_cluster",.9f,.3f,.18f),
+            new CutoutMeta("mushrooms_purple_orange_cluster",.9f,.3f,.18f),new CutoutMeta("crystals_amber_blue",.88f,.34f,.2f),
+            new CutoutMeta("crystals_purple",.88f,.32f,.18f),new CutoutMeta("crystals_turquoise_purple",.88f,.34f,.2f)
+        };
+
+        static Sprite LoadArtCutout(string id,float ay)
+        {
+            string path="Assets/Art/world/cutouts/"+id+".png";
+            var sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            if(sprite==null)return null;
+            var ti=AssetImporter.GetAtPath(path) as TextureImporter;
+            if(ti!=null)
+            {
+                var settings=new TextureImporterSettings();
+                ti.ReadTextureSettings(settings);
+                bool changed=ti.textureType!=TextureImporterType.Sprite
+                    || ti.spriteImportMode!=SpriteImportMode.Single
+                    || Mathf.Abs(ti.spritePixelsPerUnit-100f)>.001f
+                    || settings.spriteAlignment!=(int)SpriteAlignment.Custom
+                    || (ti.spritePivot-new Vector2(.5f,1f-ay)).sqrMagnitude>.000001f;
+                if(changed)
+                {
+                    ti.textureType=TextureImporterType.Sprite;
+                    ti.spriteImportMode=SpriteImportMode.Single;
+                    ti.spritePixelsPerUnit=100f;
+                    ti.alphaIsTransparency=true;
+                    ti.mipmapEnabled=false;
+                    ti.filterMode=FilterMode.Bilinear;
+                    ti.textureCompression=TextureImporterCompression.Uncompressed;
+                    settings.spriteAlignment=(int)SpriteAlignment.Custom;
+                    settings.spriteMeshType=SpriteMeshType.FullRect;
+                    ti.SetTextureSettings(settings);
+                    ti.spritePivot=new Vector2(.5f,1f-ay);
+                    ti.SaveAndReimport();
+                    sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                }
+            }
+            return sprite;
+        }
+
+        static Sprite LoadPropSprite(string id,float ay)
+        {
+            Sprite sprite=AssetDatabase.LoadAssetAtPath<Sprite>(Root+"/Props/"+id+".png");
+            if(sprite!=null)return sprite;
+            return LoadArtCutout(id,ay);
+        }
+
+        static void BuildPropCatalogue(MapData data,out TiltedKnight.MapPreview.PropType[] types,out Sprite[] sprites)
+        {
+            var typeList=new List<TiltedKnight.MapPreview.PropType>(data.types??new TiltedKnight.MapPreview.PropType[0]);
+            var spriteList=new List<Sprite>(typeList.Count);
+            var byId=new Dictionary<string,int>();
+            for(int i=0;i<typeList.Count;i++)
+            {
+                var t=typeList[i];
+                if(t==null)continue;
+                byId[t.id]=i;
+                spriteList.Add(LoadPropSprite(t.id,t.ay));
+            }
+
+            // The browser's WP_TABLE references all cutout pack entries, not just
+            // the subset used by the baked fixed-seed WorldProps.json. Register them
+            // all so new scatter seeds can actually reach the other desert/snow items.
+            foreach(var m in BrowserCutouts)
+            {
+                if(byId.ContainsKey(m.id))continue;
+                Sprite sprite=LoadArtCutout(m.id,m.ay);
+                if(sprite==null)continue;
+                var t=new TiltedKnight.MapPreview.PropType
+                {
+                    id=m.id,w=Mathf.RoundToInt(sprite.rect.width),h=Mathf.RoundToInt(sprite.rect.height),
+                    ay=m.ay,fx=m.fx,fz=m.fz
+                };
+                byId[m.id]=typeList.Count;
+                typeList.Add(t);
+                spriteList.Add(sprite);
+            }
+
+            types=typeList.ToArray();
+            sprites=spriteList.ToArray();
+        }
+
+        static Material GetPropTintMaterial()
+        {
+            const string path=Root+"/Materials/WorldPropTint.mat";
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(mat!=null)return mat;
+            var shader=Shader.Find("TiltedKnight/WorldPropTint");
+            if(shader==null)
+            {
+                Debug.LogError("[TiltedKnight] WorldPropTint shader missing; browser biome-tint variants will use their untinted source sprites.");
+                return null;
+            }
+            mat=new Material(shader){name="Browser biome prop tint"};
+            AssetDatabase.CreateAsset(mat,path);
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
+        }
+
         static Material GetMat(string path, Texture tex, string shaderName)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -255,10 +370,11 @@ namespace TiltedKnight.EditorTools
                     }
                 }
 
-                // Load the complete browser prop catalogue, including the pre-baked biome-tinted sprite variants.
-                var propCatalog = new Sprite[data.types.Length];
-                for (int i = 0; i < data.types.Length; i++)
-                    propCatalog[i] = AssetDatabase.LoadAssetAtPath<Sprite>(Root + "/Props/" + data.types[i].id + ".png");
+                // Load baked props plus the complete browser cutout pack, including sprites absent from the fixed-seed map bake.
+                TiltedKnight.MapPreview.PropType[] propTypeCatalog;
+                Sprite[] propCatalog;
+                BuildPropCatalogue(data,out propTypeCatalog,out propCatalog);
+                var propTintMaterial=GetPropTintMaterial();
 
                 // ---- camera ----
                 var camGo = new GameObject("Main Camera");
@@ -292,7 +408,8 @@ namespace TiltedKnight.EditorTools
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
-                worldScatter.Initialize(rig, player, propsRoot, data.types, propCatalog, shadowRoot, shadowMat, quad);
+                worldScatter.Initialize(rig, player, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
+                worldScatter.tintMaterial=propTintMaterial;
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
