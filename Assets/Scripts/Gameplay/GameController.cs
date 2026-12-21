@@ -728,13 +728,7 @@ namespace TiltedKnight.Gameplay
                 }
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
-#if UNITY_EDITOR
                 if (GUILayout.Button("Add image…")) AddUserPropImage();
-#else
-                GUI.enabled = false;
-                GUILayout.Button("Add image… (Editor only)");
-                GUI.enabled = true;
-#endif
                 if (GUILayout.Button("Remove added (" + addedPropSets.Count + ")")) RemoveAddedProps();
                 GUILayout.EndHorizontal();
                 if (!string.IsNullOrEmpty(propMessage)) GUILayout.Label(propMessage);
@@ -828,15 +822,48 @@ namespace TiltedKnight.Gameplay
 
         void AddUserPropImage()
         {
-#if UNITY_EDITOR
             if (rig == null || rig.propsRoot == null)
             {
                 propMessage = "World props are not available in this scene.";
                 return;
             }
+
+            string[] paths = null;
+#if UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "Add image prop", "", new[] { "Image files", "png,jpg,jpeg,bmp,tga" });
-            if (!string.IsNullOrEmpty(path)) AddUserPropImageFromPath(path);
+            if (!string.IsNullOrEmpty(path)) paths = new[] { path };
+#elif UNITY_STANDALONE_WIN
+            paths = WindowsImagePicker.Open("Add image prop");
+#else
+            string folder = Path.Combine(Application.persistentDataPath,"TiltedKnight","UserProps");
+            try
+            {
+                Directory.CreateDirectory(folder);
+                paths = Directory.GetFiles(folder);
+            }
+            catch (System.Exception e)
+            {
+                propMessage = "Could not read the image import folder: " + e.Message;
+                return;
+            }
+            if (paths.Length == 0)
+                propMessage = "Copy PNG/JPG/BMP/TGA images into: " + folder;
+#endif
+            if (paths == null || paths.Length == 0) return;
+
+            int imported = 0;
+            foreach (string item in paths)
+            {
+                string ext = Path.GetExtension(item).ToLowerInvariant();
+                if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".bmp" && ext != ".tga") continue;
+                if (AddUserPropImageFromPath(item)) imported++;
+            }
+            if (imported > 0) propMessage = "Imported " + imported + " image set(s).";
+#if !UNITY_EDITOR && !UNITY_STANDALONE_WIN
+            else if (string.IsNullOrEmpty(propMessage)) propMessage = "No supported images found in the UserProps folder.";
+#else
+            else if (string.IsNullOrEmpty(propMessage)) propMessage = "No supported image was selected.";
 #endif
         }
 
@@ -878,7 +905,6 @@ namespace TiltedKnight.Gameplay
 
         bool AddUserPropImageFromPath(string path)
         {
-#if UNITY_EDITOR
             if (rig == null || rig.propsRoot == null || string.IsNullOrEmpty(path)) return false;
             byte[] bytes;
             try { bytes = File.ReadAllBytes(path); }
@@ -963,9 +989,6 @@ namespace TiltedKnight.Gameplay
             propMessage = "Added " + set.name + ": " + placed + " placed image(s).";
             Debug.Log("[TiltedKnight] " + propMessage);
             return true;
-#else
-            return false;
-#endif
         }
 
         bool IsCrowdedPropSpot(Vector2 ground)
