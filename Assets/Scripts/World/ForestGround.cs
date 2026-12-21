@@ -171,7 +171,9 @@ namespace TiltedKnight.World
 
         static double DirtAt(double wx, double wz)
         {
-            if (LookPreset == 0) return RefSoilAt(wx,wz);
+            // Reference masks are unavailable until Init() has loaded both bake assets.
+            // Use the same procedural soil field as the alternate looks during startup.
+            if (LookPreset == 0 && ready) return RefSoilAt(wx,wz);
             int seed = Seed;
             double n = .7*V(wx*.17+61,wz*.17-23,seed+11)
                 + .3*V(wx*.6,wz*.6,seed+12)
@@ -431,7 +433,15 @@ namespace TiltedKnight.World
         /// </summary>
         public static void VegetationSample(double wx, double wz, out double soil, out double path, out double forestWeight)
         {
-            if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
+            // Vegetation can be queried by renderers before the bake TextAssets are restored.
+            // Keep those queries procedural until the authored masks are available.
+            if (!ready)
+            {
+                soil = DirtAt(wx, wz);
+                path = PathProc(wx, wz);
+                forestWeight = ForestWeight(wx, wz);
+                return;
+            }
             soil = DirtAt(wx, wz);
             forestWeight = ForestWeight(wx, wz);
             var p = PlateAt(wx - ShowX, wz - ShowZ);
@@ -530,7 +540,9 @@ namespace TiltedKnight.World
 
         public static GroundRgb SampleMeadowColor(double wx, double wz)
         {
-            if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
+            // The authored meadow reference is optional during scene/domain startup.
+            // Use the procedural colour field until the bake data has been restored.
+            if (!ready) return RawLegacyColorFast(wx, wz);
             double warpedX, warpedZ;
             RefWarpFast(wx, wz, out warpedX, out warpedZ);
             FastRefLook look = RefLookFast(warpedX - ShowX, warpedZ - ShowZ);
@@ -593,7 +605,8 @@ namespace TiltedKnight.World
 
         static double DirtAtFast(double wx,double wz)
         {
-            if(LookPreset==0)return RefSoilAtFast(wx,wz);
+            // RefSoilAtFast reads the bake arrays; only use it after a complete Init().
+            if(LookPreset==0 && ready)return RefSoilAtFast(wx,wz);
             int seed=Seed;
             double n=.7*V(wx*.17+61,wz*.17-23,seed+11)
                 +.3*V(wx*.6,wz*.6,seed+12)
