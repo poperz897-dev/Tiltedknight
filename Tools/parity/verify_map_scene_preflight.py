@@ -114,6 +114,9 @@ def main() -> None:
         'AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")',
         'AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")',
         'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader")',
+        'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectTexture.shader")',
+        'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectTransparentTexture.shader")',
+        'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WorldPropTint.shader")',
     )
     if any(check not in builder for check in required):
         errors.append("A required ground bake, texture sheet or shader asset is not preflighted.")
@@ -124,6 +127,9 @@ def main() -> None:
         "Required Assets/Art/Extracted/Sheets/tile_atlas.png is missing",
         "Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing",
         "Required Assets/Shaders/ProjectColor.shader is missing",
+        "Required Assets/Shaders/ProjectTexture.shader is missing",
+        "Required Assets/Shaders/ProjectTransparentTexture.shader is missing",
+        "Required Assets/Shaders/WorldPropTint.shader is missing",
         "WorldProps.json must contain exactly two ground tiers",
         "WorldProps.json must contain one jump point for every biome",
         "WorldProps.json contains invalid spawn or grove coordinates",
