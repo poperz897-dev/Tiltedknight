@@ -646,10 +646,13 @@ namespace TiltedKnight.MapPreview
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var sh = Shader.Find("Unlit/Texture");
+            var sh = Shader.Find("TiltedKnight/ProjectTexture");
             if (sh == null) sh = Shader.Find("Sprites/Default");
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterial = new Material(sh);
+            mr.sharedMaterial.SetFloat("_ZWrite", 0f);
+            mr.sharedMaterial.renderQueue = 1995;
+            mr.sortingOrder = -32000;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             return go;
