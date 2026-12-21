@@ -61,6 +61,7 @@ namespace TiltedKnight.MapPreview
             public int sortingOrder;
         }
         readonly List<PropStartState> initialProps = new List<PropStartState>();
+        readonly HashSet<Renderer> projectionBoundsRenderers = new HashSet<Renderer>();
 
         void Awake()
         {
@@ -76,10 +77,27 @@ namespace TiltedKnight.MapPreview
         {
             // Renderer.bounds overrides are runtime-only in Unity scenes. Reapply
             // them after the generated scene has loaded, before the first camera draw.
-            foreach (var renderer in FindObjectsOfType<Renderer>())
-                ApplyBrowserProjectionBounds(renderer);
+            RefreshBrowserProjectionBounds();
             if (cam != null) cam.useOcclusionCulling = false;
             UpdateProjectionMatrices();
+        }
+
+        void LateUpdate()
+        {
+            // Catch renderers created later by walls, mobs, debris and live ground.
+            // Only newly discovered renderers are changed; this scan runs twice a second.
+            if (Time.frameCount % 30 == 0)
+                RefreshBrowserProjectionBounds();
+        }
+
+        void RefreshBrowserProjectionBounds()
+        {
+            foreach (var renderer in FindObjectsOfType<Renderer>())
+            {
+                if (renderer != null && projectionBoundsRenderers.Add(renderer))
+                    ApplyBrowserProjectionBounds(renderer);
+            }
+            projectionBoundsRenderers.RemoveWhere(renderer => renderer == null);
         }
 
         public void CaptureInitialProps()
