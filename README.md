@@ -39,3 +39,15 @@ The C# logic for crumbling, mobs, turrets and bullets already existed (`Crumble.
 
 ## Not ported yet
 Stone-floor pit rendering (digging only changes data while the painted ground is on or off), player ground-elevation offset (dip + snow), props drag/menu, floor/camera/biome menu sections, copy-layout-as-JSON. Nothing in this commit has been run inside the Unity editor.
+
+## Browser-to-Unity ground parity check
+
+The ground maths has a browser-vs-C# regression test. It samples the original preview at 5,000 deterministic world positions across the clearing, forest hub, all biomes and biome blends, then compares the six forest/world RGB channels against the Unity C# implementation.
+
+Run it locally from the repository root with Node.js, Python 3, Playwright Chromium and Mono (mcs/mono):
+
+```bash
+bash Tools/parity/run_ground_parity.sh
+```
+
+The same check runs automatically on pushes to main and pull requests through the Ground parity GitHub Actions workflow. This verifies the procedural ground colour port; it does not replace opening the Unity project, checking the scene in Play mode, or building a standalone player.

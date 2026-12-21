@@ -1,0 +1,43 @@
+name: Ground parity
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ground-parity:
+    name: Compare browser and C# ground colours
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Mono compiler/runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+
+      - name: Install Playwright and Chromium
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/tk-playwright
+        run: |
+          npm --prefix "$PLAYWRIGHT_DIR" install --no-audit --no-fund playwright
+          node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+
+      - name: Compare original browser maths with Unity C# port
+        run: bash Tools/parity/run_ground_parity.sh
+        env:
+          NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
