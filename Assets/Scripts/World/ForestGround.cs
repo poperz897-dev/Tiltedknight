@@ -677,7 +677,12 @@ namespace TiltedKnight.World
         /// <summary>Allocation-free counterpart of the original array-based forest colour function.</summary>
         public static GroundRgb SampleColor(double wx,double wz)
         {
-            if(!ready)throw new InvalidOperationException("ForestGround.Init has not been called");
+            // Map preview can begin painting before its serialized bake TextAssets have
+            // been restored (notably during Unity scene/domain reload). Keep the map
+            // renderable with the procedural forest palette until Init supplies the
+            // authored plate/reference data; never let a missing optional bake crash
+            // the paint coroutine.
+            if(!ready)return LegacyGroundColorFast(wx,wz);
             if(LookPreset!=0)return LegacyGroundColorFast(wx,wz);
             GroundRgb c0=ColorProcFast(wx,wz);
             double valid,soil,path;
