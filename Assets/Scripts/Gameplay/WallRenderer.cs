@@ -27,7 +27,7 @@ namespace TiltedKnight.Gameplay
             Material m;
             if (!mats.TryGetValue(key, out m))
             {
-                m = new Material(Shader.Find("Unlit/Color")) { color = new Color32((byte)r, (byte)g, (byte)b, 255) };
+                m = new Material((Shader.Find("TiltedKnight/ProjectColor") ?? Shader.Find("Unlit/Color"))) { color = new Color32((byte)r, (byte)g, (byte)b, 255) };
                 mats[key] = m;
             }
             return m;

@@ -372,12 +372,16 @@ namespace TiltedKnight.EditorTools
         static Material GetMat(string path, Texture tex, string shaderName)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var shader = Shader.Find(shaderName);
             if (mat == null)
             {
-                var sh = Shader.Find(shaderName);
-                if (sh == null) sh = Shader.Find("Sprites/Default");
-                mat = new Material(sh);
+                if (shader == null) shader = Shader.Find("Sprites/Default");
+                mat = new Material(shader);
                 AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (shader != null && mat.shader != shader)
+            {
+                mat.shader = shader;
             }
             mat.mainTexture = tex;
             EditorUtility.SetDirty(mat);
@@ -461,7 +465,7 @@ namespace TiltedKnight.EditorTools
                     {
                         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Ground/" + f.file);
                         if (tex == null) { groundMissing++; continue; }
-                        var mat = GetMat(Root + "/Materials/" + Path.GetFileNameWithoutExtension(f.file) + ".mat", tex, "Unlit/Texture");
+                        var mat = GetMat(Root + "/Materials/" + Path.GetFileNameWithoutExtension(f.file) + ".mat", tex, "TiltedKnight/ProjectTexture");
                         var go = new GameObject(Path.GetFileNameWithoutExtension(f.file));
                         go.transform.SetParent(tr, false);
                         bool detailedDip = TiltedKnight.World.ForestGround.IsReady && IntersectsDipWindow(f.x0, f.z0, f.size);

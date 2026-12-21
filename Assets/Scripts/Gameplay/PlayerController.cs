@@ -55,8 +55,8 @@ namespace TiltedKnight.Gameplay
         void BuildMarker()
         {
             Shader sh = Shader.Find("Sprites/Default");
-            var matBlack = new Material(sh) { color = Color.black, renderQueue = 3000 };
-            var matWhite = new Material(sh) { color = Color.white, renderQueue = 3001 };
+            var matBlack = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.black, renderQueue = 3000 };
+            var matWhite = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.white, renderQueue = 3001 };
             const float lift = 0.02f;            // keeps the ring off the ground quads (no z-fight)
 
             // filled ring (black)

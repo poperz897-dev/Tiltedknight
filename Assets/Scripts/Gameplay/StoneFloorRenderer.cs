@@ -60,7 +60,8 @@ namespace TiltedKnight.MapPreview
                 enabled = false;
                 return;
             }
-            Shader shader = Shader.Find("Sprites/Default");
+            Shader shader = Shader.Find("TiltedKnight/ProjectTexture");
+            if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Unlit/Texture");
             material = new Material(shader) { mainTexture = atlas, name = "Original Stone Floor Atlas" };
             material.renderQueue = 2450;

@@ -18,6 +18,7 @@ Shader "TiltedKnight/FullMapGroundOverlay"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "WorldProjection.cginc"
 
             sampler2D _MainTex;
             float4 _MainTex_ST;
@@ -42,7 +43,7 @@ Shader "TiltedKnight/FullMapGroundOverlay"
             {
                 v2f o;
                 float4 world = mul(unity_ObjectToWorld, v.vertex);
-                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.vertex = TK_ProjectClip(world.xyz);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.worldXZ = world.xz;
                 return o;

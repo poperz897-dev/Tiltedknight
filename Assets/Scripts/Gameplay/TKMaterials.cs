@@ -12,7 +12,7 @@ namespace TiltedKnight.Gameplay
 
         static Material Make(bool blend)
         {
-            var m = new Material(Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
+            var m = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
             m.SetInt("_SrcBlend", (int)(blend ? UnityEngine.Rendering.BlendMode.SrcAlpha : UnityEngine.Rendering.BlendMode.One));
             m.SetInt("_DstBlend", (int)(blend ? UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha : UnityEngine.Rendering.BlendMode.Zero));
             m.SetInt("_Cull", 0); m.SetInt("_ZWrite", blend ? 0 : 1);

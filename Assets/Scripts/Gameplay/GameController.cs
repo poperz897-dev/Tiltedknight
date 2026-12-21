@@ -231,7 +231,7 @@ namespace TiltedKnight.Gameplay
         static void EnsureGL()
         {
             if (glMat != null) return;
-            glMat = new Material(Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
+            glMat = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? Shader.Find("Hidden/Internal-Colored")) { hideFlags = HideFlags.HideAndDontSave };
             glMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             glMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             glMat.SetInt("_Cull", 0); glMat.SetInt("_ZWrite", 0);
@@ -447,8 +447,15 @@ namespace TiltedKnight.Gameplay
             if (painted != W.COVER) { W.SetCover(painted); SyncFloorMode(true); }
             if (rig != null)
             {
-                float angle = Sld("Floor/wall angle (linked)", rig.pitch, 20f, 90f, "0");
-                if (!Mathf.Approximately(angle, rig.pitch)) rig.SetFloorPitch(angle);
+                bool linked = GUILayout.Toggle(rig.linkFloorWall, " Link floor and wall angles");
+                if (linked != rig.linkFloorWall) rig.SetFloorWallLinked(linked);
+                float floorAngle = Sld("Floor angle", rig.pitch, 20f, 90f, "0");
+                if (!Mathf.Approximately(floorAngle, rig.pitch)) rig.SetFloorPitch(floorAngle);
+                if (!rig.linkFloorWall)
+                {
+                    float wallAngle = Sld("Wall angle", rig.wallPitch, 20f, 90f, "0");
+                    if (!Mathf.Approximately(wallAngle, rig.wallPitch)) rig.SetWallPitch(wallAngle);
+                }
                 float distance = Sld("Distance", rig.dist, 16f, 150f, "0");
                 if (!Mathf.Approximately(distance, rig.dist)) { rig.dist = distance; rig.Apply(); }
                 if (cam != null)
@@ -586,18 +593,6 @@ namespace TiltedKnight.Gameplay
             GUILayout.EndHorizontal();
             importJson = GUILayout.TextArea(importJson, GUILayout.MinHeight(58));
             if (!string.IsNullOrEmpty(layoutMessage)) GUILayout.Label(layoutMessage);
-
-            GUILayout.Space(6); GUILayout.Label("View angles");
-            if (rig != null && cam != null)
-            {
-                float oldPitch = rig.pitch;
-                float newPitch = Sld("Floor angle", rig.pitch, 20f, 90f, "0");
-                cam.fieldOfView = Sld("Lens / FOV", cam.fieldOfView, 4f, 50f, "0");
-                rig.dist = Sld("Distance", rig.dist, 16f, 150f, "0");
-                if (!Mathf.Approximately(oldPitch, newPitch)) rig.SetFloorPitch(newPitch);
-                if (GUILayout.Button("Reset view to project values"))
-                { rig.SetFloorPitch(44f); rig.dist = 36f; cam.fieldOfView = 22f; rig.Apply(); }
-            }
 
             GUILayout.Space(6); GUILayout.Label("Old stone floor settings");
             GUILayout.Label("Changing these regenerates the original diggable floor and resets mined cells.");
@@ -868,8 +863,8 @@ namespace TiltedKnight.Gameplay
                 camera = new CameraExport
                 {
                     floorAngle = rig != null ? rig.pitch : 44f,
-                    wallAngle = rig != null ? rig.pitch : 44f,
-                    linked = true,
+                    wallAngle = rig != null ? rig.wallPitch : 44f,
+                    linked = rig == null || rig.linkFloorWall,
                     fov = cam != null ? cam.fieldOfView : 22f,
                     distance = rig != null ? rig.dist : 36f
                 },
@@ -893,8 +888,6 @@ namespace TiltedKnight.Gameplay
                 data = JsonUtility.FromJson<LayoutExport>(importJson);
                 if (data == null || data.walls == null)
                     throw new System.FormatException("JSON must contain a walls array.");
-                if (data.camera != null && !data.camera.linked)
-                    throw new System.FormatException("This Unity version can only import linked floor/wall camera angles.");
                 foreach (var item in data.walls)
                 {
                     if (item == null || item.w <= 0 || item.d <= 0 || item.h <= 0 ||
@@ -923,8 +916,15 @@ namespace TiltedKnight.Gameplay
             }
             if (data.camera != null)
             {
-                if (rig != null) { rig.SetFloorPitch(Mathf.Clamp(data.camera.floorAngle, 20f, 90f)); rig.dist = Mathf.Clamp(data.camera.distance, 16f, 150f); rig.Apply(); }
+                if (rig != null)
+                {
+                    rig.SetFloorWallLinked(data.camera.linked);
+                    rig.SetFloorPitch(Mathf.Clamp(data.camera.floorAngle, 20f, 90f));
+                    if (!data.camera.linked) rig.SetWallPitch(Mathf.Clamp(data.camera.wallAngle, 20f, 90f));
+                    rig.dist = Mathf.Clamp(data.camera.distance, 16f, 150f);
+                }
                 if (cam != null) cam.fieldOfView = Mathf.Clamp(data.camera.fov, 4f, 50f);
+                if (rig != null) rig.Apply();
             }
             Changed();
             SyncSel();
