@@ -16,7 +16,7 @@ namespace TiltedKnight.Gameplay
     {
         public GameWorld world; public Camera cam; public Texture2D sheet;
 
-        Mesh body, flash, bars, shadows; Material matBody, matFlash;
+        Mesh body, flash, bars, shadows; Material matBody, matFlash, matBars;
         Texture2D white;
         readonly List<Vector3> bv = new List<Vector3>(), fv = new List<Vector3>(), sv = new List<Vector3>(), hv = new List<Vector3>();
         readonly List<Vector2> bu = new List<Vector2>(), fu = new List<Vector2>();
@@ -38,8 +38,8 @@ namespace TiltedKnight.Gameplay
             matFlash = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.HideAndDontSave };
             matBody.renderQueue = 3010; matFlash.renderQueue = 3011;
             Child(transform, "Mob bodies", body, matBody); Child(transform, "Mob flash", flash, matFlash);
-            var barMat = new Material(TKMaterials.Alpha()) { hideFlags = HideFlags.HideAndDontSave }; barMat.renderQueue = 3020;
-            Child(transform, "Mob health bars", bars, barMat);
+            matBars = new Material(TKMaterials.Alpha()) { hideFlags = HideFlags.HideAndDontSave }; matBars.renderQueue = 3020;
+            Child(transform, "Mob health bars", bars, matBars);
         }
 
         void EnsureTextures()
@@ -71,7 +71,10 @@ namespace TiltedKnight.Gameplay
             bv.Clear(); fv.Clear(); sv.Clear(); hv.Clear(); bu.Clear(); fu.Clear(); bc.Clear(); fc.Clear(); sc.Clear(); hc.Clear(); bt.Clear(); ft.Clear(); st.Clear(); ht.Clear();
 
             // far to near, so overlapping slimes stack the way drawScene() paints them
-            var order = new List<Mob>(world.mobs); Vector3 cpos = cam.transform.position;
+            var order = new List<Mob>(world.mobs);
+            // Sprite planes follow the floor camera, but drawScene() depth-sorts
+            // mobs using the wall camera's CWl.cp position.
+            Vector3 cpos = rig != null ? rig.WallCameraPosition : cam.transform.position;
             order.Sort((a, b) => (new Vector3((float)b.x, 0, (float)b.z) - cpos).sqrMagnitude.CompareTo((new Vector3((float)a.x, 0, (float)a.z) - cpos).sqrMagnitude));
             double dieLen = GameWorld.AN["die"].len;
 
@@ -130,5 +133,17 @@ namespace TiltedKnight.Gameplay
             m.Clear(); if (v.Count == 0) return;
             m.SetVertices(v); m.SetColors(c); if (uv != null) m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds();
         }
+        void OnDestroy()
+        {
+            if(body!=null)Destroy(body);
+            if(flash!=null)Destroy(flash);
+            if(bars!=null)Destroy(bars);
+            if(shadows!=null)Destroy(shadows);
+            if(matBody!=null)Destroy(matBody);
+            if(matFlash!=null)Destroy(matFlash);
+            if(matBars!=null)Destroy(matBars);
+            if(white!=null)Destroy(white);
+        }
+
     }
 }
