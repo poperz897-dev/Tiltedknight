@@ -10,53 +10,129 @@ permissions:
   contents: read
 
 jobs:
-  parity:
-    name: Compare original browser logic with C# port
+  biome:
+    name: Biome fields and deterministic noise
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           lfs: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Install Mono compiler/runtime
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes mono-devel
-
-      - name: Install Playwright and Chromium
+      - name: Install Mono and browser test dependencies
         env:
           PLAYWRIGHT_DIR: ${{ runner.temp }}/tk-playwright
         run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
           npm --prefix "$PLAYWRIGHT_DIR" install --no-audit --no-fund playwright
           node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
-
-      - name: Compare biome fields and deterministic noise
+      - name: Compare original browser logic with C# port
         run: bash Tools/parity/run_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
 
-      - name: Compare digging, walls and player movement
+  gameplay:
+    name: Digging, walls and player movement
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mono
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+      - name: Compare gameplay traces
         run: bash Tools/parity/run_gameplay_parity.sh
 
-      - name: Compare wall crumble physics
+  crumble:
+    name: Wall crumble physics
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mono
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+      - name: Compare crumble traces
         run: bash Tools/parity/run_crumble_parity.sh
 
-      - name: Compare mob and turret simulation
+  mobs:
+    name: Mob and turret simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mono
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+      - name: Compare mob and turret traces
         run: bash Tools/parity/run_mobs_parity.sh
 
+  ground:
+    name: Forest and world ground colours
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mono and browser test dependencies
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/tk-playwright
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+          npm --prefix "$PLAYWRIGHT_DIR" install --no-audit --no-fund playwright
+          node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Compare forest and world ground colours
         run: bash Tools/parity/run_ground_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
 
-      - name: Compare browser and Unity camera projection
+  projection:
+    name: Browser and Unity camera projection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Mono and browser test dependencies
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/tk-playwright
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+          npm --prefix "$PLAYWRIGHT_DIR" install --no-audit --no-fund playwright
+          node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Compare browser P() with Unity projection math
         run: bash Tools/parity/run_projection_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
+
