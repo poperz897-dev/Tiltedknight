@@ -323,10 +323,10 @@ namespace TiltedKnight.MapPreview
             Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
             if (normal.sqrMagnitude < .5f || rig == null) return;
             const float probe = .1f;
-            Vector3[] points = { a, b, c, d };
             for (int i = 0; i < 4; i++)
             {
-                Vector3 p0 = points[i], p1 = points[(i + 1) & 3];
+                Vector3 p0 = i == 0 ? a : i == 1 ? b : i == 2 ? c : d;
+                Vector3 p1 = i == 0 ? b : i == 1 ? c : i == 2 ? d : a;
                 Vector3 direction = (p1 - p0).normalized;
                 Vector3 inward = Vector3.Cross(normal, direction).normalized;
                 if (Vector3.Dot(inward, centre - (p0 + p1) * .5f) < 0f) inward = -inward;
@@ -342,31 +342,6 @@ namespace TiltedKnight.MapPreview
 
                 float halfWidth = Mathf.Clamp(1f / pixelsPerWorld, .001f, .15f) * .5f;
                 Vector3 offset = inward * halfWidth;
-                Vector3 lift = normal * .009f;
-                // Centre the stroke on the shared cell edge. Adjacent cells then
-                // draw the same strip instead of creating two parallel inset lines.
-                AddSolidQuad(v, uv, col, tri, p0 - offset + lift, p1 - offset + lift,
-                    p1 + offset + lift, p0 + offset + lift, Color.white);
-            }
-        }
-
-        // WebPreview's poly() outlines every visible floor cell in one screen pixel.
-        // Build a narrow inset strip on each face edge; this is projected with the
-        // same camera shader as the cell, so it remains glued to the cell while panning.
-        static void AddFaceBorder(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
-            Vector3 a, Vector3 b, Vector3 c, Vector3 d, float width)
-        {
-            Vector3 centre = (a + b + c + d) * .25f;
-            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
-            if (normal.sqrMagnitude < .5f) return;
-            for (int i = 0; i < 4; i++)
-            {
-                Vector3 p0 = i == 0 ? a : i == 1 ? b : i == 2 ? c : d;
-                Vector3 p1 = i == 0 ? b : i == 1 ? c : i == 2 ? d : a;
-                Vector3 direction = (p1 - p0).normalized;
-                Vector3 inward = Vector3.Cross(normal, direction).normalized;
-                if (Vector3.Dot(inward, centre - (p0 + p1) * .5f) < 0f) inward = -inward;
-                Vector3 offset = inward * (width * .5f);
                 Vector3 lift = normal * .009f;
                 // Centre the stroke on the shared cell edge. Adjacent cells then
                 // draw the same strip instead of creating two parallel inset lines.
