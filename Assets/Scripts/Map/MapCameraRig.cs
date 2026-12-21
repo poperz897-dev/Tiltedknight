@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TiltedKnight.Gameplay;
 using TiltedKnight.MapPreview;
+using TiltedKnight.World;
 using UnityEngine;
 
 namespace TiltedKnight.MapPreview
@@ -83,7 +84,8 @@ namespace TiltedKnight.MapPreview
             { propDragging = false; draggedProp = null; return true; }
             Vector2 ground;
             if (GroundUnderMouse(out ground))
-                draggedProp.position = new Vector3(ground.x + propOffset.x, 0f, ground.y + propOffset.y);
+                float px = ground.x + propOffset.x, pz = ground.y + propOffset.y;
+                draggedProp.position = new Vector3(px, -(float)ForestGround.DipAt(px, pz), pz);
             return true;
         }
 
@@ -91,10 +93,16 @@ namespace TiltedKnight.MapPreview
         {
             v = Vector2.zero;
             Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-            Plane plane = new Plane(Vector3.up, Vector3.zero);
-            float t;
-            if (!plane.Raycast(ray, out t)) return false;
-            Vector3 h = ray.GetPoint(t);
+            float planeY = 0f, t = 0f;
+            Vector3 h = Vector3.zero;
+            // Browser groundAt() iterates the ray/ground intersection against the local dip height.
+            for (int i = 0; i < 3; i++)
+            {
+                Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
+                if (!plane.Raycast(ray, out t)) return false;
+                h = ray.GetPoint(t);
+                planeY = -(float)ForestGround.DipAt(h.x, h.z);
+            }
             v = new Vector2(h.x, h.z);
             return true;
         }
