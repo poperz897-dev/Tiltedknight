@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v7_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v6_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -64,38 +64,6 @@ namespace TiltedKnight.EditorTools
                 }
 
                 bool changed = false;
-
-                // The dip field is authored at four samples per tile. Rebuild any
-                // legacy one-sample meshes in-place so existing TK_Map scenes receive
-                // the same edge resolution as a fresh scene build.
-                if (!TiltedKnight.World.ForestGround.IsReady)
-                {
-                    var plateForDip = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
-                    var refForDip = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
-                    if (plateForDip != null && refForDip != null)
-                        TiltedKnight.World.ForestGround.Init(
-                            JsonUtility.FromJson<TiltedKnight.World.PlateBake>(plateForDip.text),
-                            JsonUtility.FromJson<TiltedKnight.World.RefBake>(refForDip.text));
-                }
-                if (TiltedKnight.World.ForestGround.IsReady)
-                {
-                    foreach (var root in scene.GetRootGameObjects())
-                    foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
-                    {
-                        if (filter == null || filter.sharedMesh == null
-                            || !filter.sharedMesh.name.StartsWith("GroundDip_")) continue;
-                        string meshName = filter.sharedMesh.name;
-                        Vector3 origin = filter.transform.position;
-                        float size = filter.transform.localScale.x;
-                        Mesh rebuilt = GroundDipMesh(meshName.Substring("GroundDip_".Length),
-                            origin.x, origin.z, size);
-                        if (rebuilt != null && rebuilt != filter.sharedMesh)
-                        {
-                            filter.sharedMesh = rebuilt;
-                            changed = true;
-                        }
-                    }
-                }
 
                 // Existing generated scenes keep their material assets. Upgrade the
                 // contact-shadow material too, otherwise old scenes would still draw
@@ -418,12 +386,11 @@ namespace TiltedKnight.EditorTools
                 && z0 < showZ + window && z0 + size > showZ - window;
         }
 
-        // Browser buildDip() stores DR=4 and ground vertices sample that field at
-        // four points per tile. A one-quad-per-tile mesh visibly rounds away the
-        // clearing/path shoulders and cannot match the browser's shallow edge profile.
+        // Browser buildDip(): ground is lowered by the dip field, except the dirt clearing.
+        // The browser samples the DR=4 field at integer tile corners for ground cells.
         static Mesh GroundDipMesh(string assetName, float x0, float z0, float size)
         {
-            const int perTile = 4;
+            const int perTile = 1;
             int n = Mathf.Max(1, Mathf.RoundToInt(size * perTile));
             var vertices = new Vector3[(n + 1) * (n + 1)];
             var uv = new Vector2[vertices.Length];
