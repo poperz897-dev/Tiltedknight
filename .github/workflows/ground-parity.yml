@@ -172,6 +172,8 @@ jobs:
           sudo apt-get install --yes mono-devel
       - name: Run overflow and camera-window edge cases
         run: bash Tools/parity/run_stonefloor_tracking_parity.sh
+      - name: Verify the browser's stone and black-and-white floor styles
+        run: python3 Tools/parity/verify_stonefloor_style.py
       - name: Ensure the game renderer uses viewport-derived bounds and refreshes on camera changes
         run: |
           grep -F 'StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
