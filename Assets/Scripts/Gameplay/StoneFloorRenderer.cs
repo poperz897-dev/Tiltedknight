@@ -17,10 +17,13 @@ namespace TiltedKnight.MapPreview
         public Texture2D atlas;
 
         const int AtlasCells = 8, CellPx = 128, Gutter = 4, ArtPx = 120;
-        const int SeedOffset = 0;
         static readonly int[] Plain = { 16, 17, 20, 5, 22, 24, 25, 10 };
         static readonly int[] Mossy = { 0, 1, 3, 4, 6, 7, 8, 9, 11, 12, 14, 15 };
         static readonly int[] Cracked = { 2, 19, 23, 27, 28, 13, 30, 31 };
+        static readonly int[] SideX = { 1, -1, 0, 0 }, SideZ = { 0, 0, 1, -1 };
+        static readonly Vector2[] UvTop = { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) };
+        static readonly Vector2[] UvWallA = { new Vector2(0,1), new Vector2(1,1), new Vector2(1,0), new Vector2(0,0) };
+        static readonly Vector2[] UvWallB = { new Vector2(1,1), new Vector2(0,1), new Vector2(0,0), new Vector2(1,0) };
         static readonly Color[] FloorTint = {
             Color.white, new Color(250/255f,232/255f,214/255f),
             new Color(206/255f,192/255f,190/255f), new Color(156/255f,152/255f,168/255f)
@@ -97,13 +100,15 @@ namespace TiltedKnight.MapPreview
             var uvs = new List<Vector2>(vertices.Capacity);
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>(vertices.Capacity * 2);
+            var pitUv = new Vector2[4];
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
                 {
                     int d = world.DepthAt(x, z);
                     float y = -d;
                     int floorCell = d == 0 ? FloorTile(x, z) : Mathf.Min(15, (int)(Noise.Hash(x, z, world.SEED + 11) * 16));
-                    Vector2[] topUv = d == 0 ? TopUv() : PitUv(x, z);
+                    Vector2[] topUv = UvTop;
+                    if (d != 0) { PitUv(x, z, pitUv); topUv = pitUv; }
                     AddQuad(vertices, uvs, colors, triangles,
                         new Vector3(x, y + .018f, z), new Vector3(x, y + .018f, z + 1),
                         new Vector3(x + 1, y + .018f, z + 1), new Vector3(x + 1, y + .018f, z),
@@ -115,13 +120,12 @@ namespace TiltedKnight.MapPreview
                         AddQuad(vertices, uvs, colors, triangles,
                             new Vector3(x + .15f, y + .035f, z + .15f), new Vector3(x + .15f, y + .035f, z + .85f),
                             new Vector3(x + .85f, y + .035f, z + .85f), new Vector3(x + .85f, y + .035f, z + .15f),
-                            39, 20 + ore, TopUv(), OreTint[ore]);
+                            39, 20 + ore, UvTop, OreTint[ore]);
                     }
 
-                    int[] dx = { 1, -1, 0, 0 }, dz = { 0, 0, 1, -1 };
                     for (int side = 0; side < 4; side++)
                     {
-                        int nx = x + dx[side], nz = z + dz[side];
+                        int nx = x + SideX[side], nz = z + SideZ[side];
                         int nd = world.WallDepth(nx, nz);
                         if (nd <= d) continue;
                         Vector3 a, b;
@@ -139,9 +143,7 @@ namespace TiltedKnight.MapPreview
                             int cell = k > 0
                                 ? 32 + (int)(Noise.Hash(x * 31 + side, z * 17 + k, world.SEED + 24) * 4)
                                 : ((((side < 2 ? z : x) & 1) == 0) ? 36 : 37);
-                            Vector2[] wallUv = (side == 0 || side == 3)
-                                ? new[] { new Vector2(0,1), new Vector2(1,1), new Vector2(1,0), new Vector2(0,0) }
-                                : new[] { new Vector2(1,1), new Vector2(0,1), new Vector2(0,0), new Vector2(1,0) };
+                            Vector2[] wallUv = (side == 0 || side == 3) ? UvWallA : UvWallB;
                             Color tint = WallTint[Mathf.Clamp(k, 0, 3)] * WallShade[side];
                             AddQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, cell, 4 + Mathf.Min(k,3)*4 + side, wallUv, tint);
                         }
@@ -168,15 +170,12 @@ namespace TiltedKnight.MapPreview
             return set[Mathf.Clamp((int)(Noise.Hash(x, z, world.SEED + 23) * set.Length), 0, set.Length - 1)];
         }
 
-        Vector2[] TopUv() { return new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) }; }
-
-        Vector2[] PitUv(int x, int z)
+        void PitUv(int x, int z, Vector2[] r)
         {
             int rot = Mathf.Min(3, (int)(Noise.Hash(x, z, world.SEED + 12) * 4));
-            Vector2[] c = { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) };
-            Vector2[] r = { c[rot], c[(1+rot)&3], c[(2+rot)&3], c[(3+rot)&3] };
+            r[0] = UvTop[rot]; r[1] = UvTop[(1 + rot) & 3];
+            r[2] = UvTop[(2 + rot) & 3]; r[3] = UvTop[(3 + rot) & 3];
             if (Noise.Hash(x, z, world.SEED + 13) < .5) { Vector2 swap = r[1]; r[1] = r[3]; r[3] = swap; }
-            return r;
         }
 
         void AddQuad(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
