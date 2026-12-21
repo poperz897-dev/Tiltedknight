@@ -53,7 +53,9 @@ namespace TiltedKnight.Gameplay
         {
             var v = col.a < 255 ? av : ov; var c = col.a < 255 ? ac : oc; var uv = col.a < 255 ? auv : ouv; var t = col.a < 255 ? at_ : ot;
             int b = v.Count; for (int i = 0; i < p.Count; i++) { v.Add(p[i]); c.Add(col); uv.Add(new Vector2(baseElevation, 0f)); }
-            for (int i = 1; i < p.Count - 1; i++) { t.Add(b); t.Add(b + i); t.Add(b + i + 1); t.Add(b); t.Add(b + i + 1); t.Add(b + i); }
+            // Both shared materials use Cull Off, so a second reversed triangle
+            // would draw the same translucent pixel twice and darken every shadow/glow.
+            for (int i = 1; i < p.Count - 1; i++) { t.Add(b); t.Add(b + i); t.Add(b + i + 1); }
         }
         void Line(Vector3 a, Vector3 b, float w, Color32 col)   // flat strip lying on a horizontal plate
         {
@@ -123,8 +125,8 @@ namespace TiltedKnight.Gameplay
             for(int i=0;i<segments;i++)
             {
                 int a=first+1+i,b=a+1;
+                // The alpha material is two-sided; emit each glow wedge once.
                 at_.Add(first);at_.Add(a);at_.Add(b);
-                at_.Add(first);at_.Add(b);at_.Add(a);
             }
         }
 
