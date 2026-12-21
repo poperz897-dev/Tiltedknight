@@ -122,8 +122,10 @@ checks = {
     "standalone scene serializes the original stone and slime texture sheets":
         "public Texture2D tileAtlas" in controller
         and "stoneFloor.atlas = tileAtlas" in controller
-        and 'controller.tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")' in builder
-        and 'controller.mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")' in builder,
+        and 'Texture2D runtimeTileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")' in builder
+        and 'Texture2D runtimeMobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")' in builder
+        and "controller.tileAtlas = runtimeTileAtlas" in builder
+        and "controller.mobSheet = runtimeMobSheet" in builder,
     "ProjectColor shader is serialized and initialized before runtime renderers":
         "public Shader projectColorShader" in controller
         and "[DefaultExecutionOrder(-10000)]" in controller
