@@ -333,6 +333,10 @@ namespace TiltedKnight.Gameplay
             int mx = (int)Mathf.Round(Sld("Max mobs", W.MB_max, 1, 10, "0")); if (mx != W.MB_max) { W.MB_max = System.Math.Min(GameWorld.MOB_CAP, mx); W.TrimMobs(); }
             W.MB_every = Mathf.Round(Sld("Spawn interval (s)", (float)W.MB_every, 1, 10, "0"));
             W.MB_hp = Mathf.Round(Sld("Mob health", (float)W.MB_hp, 4, 100, "0") / 2f) * 2.0;
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Spawn one")) W.SpawnMob(false);
+            if (GUILayout.Button("Remove mobs (" + W.mobs.Count + ")")) W.mobs.Clear();
+            GUILayout.EndHorizontal();
 
             GUILayout.Space(6); GUILayout.Label("Display");
             bool painted = GUILayout.Toggle(W.COVER, " Painted ground (digging paused)");
