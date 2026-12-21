@@ -516,7 +516,8 @@ namespace TiltedKnight.EditorTools
                     if (p.sh > 0)
                     {
                         float w = p.sh == 1 ? 0.80f * p.wt : 0.96f * p.wt;
-                        float d = w * (p.sh == 1 ? 0.32f : 0.23f);
+                        // Browser drawProp(): mushroom ry/rx=.22; berry ry/rx=.16.
+                        float d = w * (p.sh == 1 ? 0.22f : 0.16f);
                         var sg = new GameObject("shadow");
                         sg.transform.SetParent(shadowRoot, false);
                         sg.transform.position = new Vector3(p.x - w * 0.5f, TiltedKnight.World.GroundElevation.YAt(p.x, p.z, true) + 0.02f, p.z - d * 0.5f);
