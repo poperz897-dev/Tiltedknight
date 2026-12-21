@@ -108,7 +108,12 @@ namespace TiltedKnight.MapPreview
             // Only newly discovered renderers are changed; this scan runs twice a second.
             bool startupScan = Time.frameCount < 120 && Time.frameCount % 10 == 0;
             if (startupScan || Time.frameCount % 30 == 0)
+            {
                 RefreshBrowserProjectionBounds();
+                // Generated ground materials can be swapped when overlays/biome
+                // settings change. Reassert the browser's painter-order contract.
+                ApplyBrowserDrawOrder();
+            }
         }
 
         /// <summary>
@@ -124,10 +129,16 @@ namespace TiltedKnight.MapPreview
                 {
                     var m = r.sharedMaterial;
                     if (m == null) continue;
-                    m.SetFloat("_ZWrite", 0f);
+                    // Ground is a painted canvas, not 3D geometry. It must neither
+                    // write depth nor depth-test against billboard props: otherwise a
+                    // projected ground fragment can erase the lower part of a tree,
+                    // bush or mushroom even when the ground is drawn first.
+                    if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+                    if (m.HasProperty("_ZTest")) m.SetFloat("_ZTest", 8f); // CompareFunction.Always
                     m.renderQueue = 1990;
-                    // sortingOrder survives the palette overlay's material swap.
-                    r.sortingOrder = r.transform.parent.name == "Ground_hi" ? -32001 : -32002;
+                    // Keep both baked ground tiers behind all world sprites.
+                    string parentName = r.transform.parent != null ? r.transform.parent.name : "";
+                    r.sortingOrder = parentName == "Ground_hi" ? -32001 : -32002;
                 }
 
             if (propsRoot == null) return;
@@ -137,6 +148,9 @@ namespace TiltedKnight.MapPreview
                 if (sr.sharedMaterial != null) continue;
                 if (spriteMaterial == null) spriteMaterial = new Material(Shader.Find("Sprites/Default"));
                 sr.sharedMaterial = spriteMaterial;
+                // World props are foreground billboards. Give them a consistent
+                // transparent queue so they are painted after the ground canvas.
+                sr.sharedMaterial.renderQueue = 3000;
             }
         }
 

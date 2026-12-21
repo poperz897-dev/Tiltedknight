@@ -6,12 +6,14 @@ Shader "TiltedKnight/FullMapGroundOverlay"
         _RatioTex ("Procedural ground ratio", 2D) = "white" {}
         _MapOrigin ("Map origin", Vector) = (-320,-320,0,0)
         _MapSize ("Map size", Float) = 640
+        _ZTest ("Depth test", Float) = 8
     }
     SubShader
     {
         Tags { "Queue"="Geometry-10" "RenderType"="Opaque" }
         Cull Off
         ZWrite Off
+        ZTest [_ZTest]
         Pass
         {
             CGPROGRAM
