@@ -31,7 +31,6 @@ Shader "TiltedKnight/WorldPropTint"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            #include "WorldProjection.cginc"
 
             sampler2D _MainTex;
             float4 _MainTex_ST;
@@ -59,12 +58,9 @@ Shader "TiltedKnight/WorldPropTint"
             v2f vert(appdata v)
             {
                 v2f o;
-                float3 worldPosition = mul(unity_ObjectToWorld, v.vertex).xyz;
-                // Sprite pivots sit on the browser prop ground anchor. Preserve that
-                // anchor while projecting every vertex through the same depth clamp
-                // and optional floor/wall blend used by the terrain.
-                float groundY = unity_ObjectToWorld._m13;
-                o.vertex = TK_ProjectClip(worldPosition, groundY);
+                // Props are camera-facing billboards in WebPreview; keep Unity's
+                // ordinary camera projection rather than the terrain wall projection.
+                o.vertex = UnityObjectToClipPos(v.vertex);
                 o.color = v.color;
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 return o;
