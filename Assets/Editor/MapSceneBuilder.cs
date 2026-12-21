@@ -245,7 +245,8 @@ namespace TiltedKnight.EditorTools
                     if (sceneScatter != null && sceneScatter.player != null)
                     { sceneScatter.player = null; changed = true; }
 
-                    Texture2D mobSheet = sceneController != null ? sceneController.mobSheet : null;
+                    Texture2D mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
+                    Texture2D tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
                     if (sceneController != null && sceneController.gameObject != sceneRig.gameObject)
                     {
                         UnityEngine.Object.DestroyImmediate(sceneController, true);
@@ -259,9 +260,16 @@ namespace TiltedKnight.EditorTools
                     }
                     if (sceneRig.GetComponent<TiltedKnight.Gameplay.GameController>() == null)
                     {
-                        var controller = sceneRig.gameObject.AddComponent<TiltedKnight.Gameplay.GameController>();
-                        controller.mobSheet = mobSheet;
+                        sceneController = sceneRig.gameObject.AddComponent<TiltedKnight.Gameplay.GameController>();
                         changed = true;
+                    }
+                    else sceneController = sceneRig.GetComponent<TiltedKnight.Gameplay.GameController>();
+                    if (sceneController != null)
+                    {
+                        if (sceneController.mobSheet != mobSheet)
+                        { sceneController.mobSheet = mobSheet; changed = true; }
+                        if (sceneController.tileAtlas != tileAtlas)
+                        { sceneController.tileAtlas = tileAtlas; changed = true; }
                     }
                 }
 
@@ -644,7 +652,8 @@ namespace TiltedKnight.EditorTools
             {
                 if(byId.ContainsKey(m.id))continue;
                 Sprite sprite=LoadArtCutout(m.id,m.ay);
-                if(sprite==null)continue;
+                if(sprite==null)
+                    throw new InvalidOperationException("Required browser cutout '" + m.id + "' disappeared after map preflight.");
                 var t=new TiltedKnight.MapPreview.PropType
                 {
                     id=m.id,w=Mathf.RoundToInt(sprite.rect.width),h=Mathf.RoundToInt(sprite.rect.height),
@@ -751,6 +760,10 @@ namespace TiltedKnight.EditorTools
                 throw new InvalidOperationException("Required Assets/Data/ForestClearingBake.json is missing.");
             if (AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json") == null)
                 throw new InvalidOperationException("Required Assets/Data/ForestRefBake.json is missing.");
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png") == null)
+                throw new InvalidOperationException("Required Assets/Art/Extracted/Sheets/tile_atlas.png is missing; the old stone floor cannot render.");
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png") == null)
+                throw new InvalidOperationException("Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing; slime animations cannot render.");
 
             var sprites = new Dictionary<string,Sprite>(data.types.Length);
             var types = new Dictionary<string,PropType>(data.types.Length);
@@ -777,6 +790,20 @@ namespace TiltedKnight.EditorTools
                         + sprite.rect.width + "x" + sprite.rect.height + ".");
 
                 sprites.Add(type.id,sprite);
+            }
+
+            // The browser's weighted scatter table can spawn these extra biome cutouts
+            // even when a particular seed does not place them in WorldProps.json.
+            // Treat the complete cutout set as required source art, not an optional
+            // catalogue entry that silently disappears from future Scatter Again runs.
+            foreach (var cutout in BrowserCutouts)
+            {
+                Sprite sprite = LoadArtCutout(cutout.id,cutout.ay);
+                if (sprite == null)
+                    throw new InvalidOperationException("Missing browser cutout source image 'Assets/Art/world/cutouts/"
+                        + cutout.id + ".png'.");
+                if (sprite.rect.width <= 0f || sprite.rect.height <= 0f)
+                    throw new InvalidOperationException("Browser cutout '" + cutout.id + "' has an empty imported sprite rectangle.");
             }
 
             int placementIndex = 0;
@@ -1018,7 +1045,9 @@ namespace TiltedKnight.EditorTools
                 // No playable player exists in this port stage. Keep the camera and
                 // map editor independent; player-follow can be enabled when gameplay is added.
                 rig.follow = null;
-                camGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
+                var controller = camGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
+                controller.mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
+                controller.tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
