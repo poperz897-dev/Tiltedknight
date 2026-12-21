@@ -293,6 +293,7 @@ namespace TiltedKnight.Gameplay
                         else
                         {
                             var vox = body.vox;
+                            if (vox.hot == null || vox.alive == null) continue;
                             int stride = vox.nx * vox.ny;
                             for (int i = 0; i < vox.hot.Length; i++)
                             {
