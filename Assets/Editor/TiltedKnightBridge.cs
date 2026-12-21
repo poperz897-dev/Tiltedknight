@@ -40,6 +40,7 @@ namespace TiltedKnight.EditorTools
             public string type;
             public string position;
             public string active;
+            public string[] components;
             public Node[] children;
         }
 
@@ -60,6 +61,13 @@ namespace TiltedKnight.EditorTools
         [Serializable] sealed class LogResult
         {
             public LogEntry[] entries;
+        }
+
+        [Serializable] sealed class Diagnostics
+        {
+            public Status status;
+            public Hierarchy hierarchy;
+            public LogResult console;
         }
 
         sealed class PendingRequest
@@ -202,10 +210,14 @@ namespace TiltedKnight.EditorTools
             var node = new Node
             {
                 name = t.name,
-                type = t.GetComponent<MonoBehaviour>() ? t.GetComponent<MonoBehaviour>().GetType().Name : t.gameObject.GetType().Name,
+                type = "GameObject",
                 position = t.position.ToString("F3"),
                 active = t.gameObject.activeInHierarchy.ToString()
             };
+            var components = t.GetComponents<Component>();
+            var componentNames = new string[components.Length];
+            for (int i = 0; i < components.Length; i++) componentNames[i] = components[i] ? components[i].GetType().Name : "Missing Script";
+            node.components = componentNames;
             node.children = new Node[t.childCount];
             for (int i = 0; i < t.childCount; i++) node.children[i] = MakeNode(t.GetChild(i));
             return node;
@@ -270,6 +282,12 @@ namespace TiltedKnight.EditorTools
                 ShowNotification(new GUIContent("Connection details copied"));
             }
             EditorGUILayout.Space();
+            if (GUILayout.Button("Copy full diagnostics (scene + hierarchy + Console)"))
+            {
+                var report = new Diagnostics { status = GetStatus(), hierarchy = GetHierarchy(), console = GetLogs() };
+                EditorGUIUtility.systemCopyBuffer = JsonUtility.ToJson(report, true);
+                ShowNotification(new GUIContent("Diagnostics copied to clipboard"));
+            }
             if (GUILayout.Button("Refresh this window")) Repaint();
             EditorGUILayout.LabelField("Active scene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().path);
             EditorGUILayout.LabelField("Play mode", EditorApplication.isPlaying ? "Playing" : "Stopped");
