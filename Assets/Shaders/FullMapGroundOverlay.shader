@@ -43,7 +43,7 @@ Shader "TiltedKnight/FullMapGroundOverlay"
             {
                 v2f o;
                 float4 world = mul(unity_ObjectToWorld, v.vertex);
-                o.vertex = TK_ProjectClip(world.xyz);
+                o.vertex = TK_ProjectClip(world.xyz,0.0);
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 o.worldXZ = world.xz;
                 return o;

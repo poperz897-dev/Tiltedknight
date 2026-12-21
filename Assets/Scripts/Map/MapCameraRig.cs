@@ -187,14 +187,15 @@ namespace TiltedKnight.MapPreview
                 r.yMin + r.height * 0.5f + vertical * focal / depth, depth);
         }
 
-        public Vector3 ProjectWorldToScreen(Vector3 world)
+        public Vector3 ProjectWorldToScreen(Vector3 world, float groundY = 0f)
         {
             if (cam == null) cam = GetComponent<Camera>();
             Vector3 floorPoint = cam.WorldToScreenPoint(world);
-            if (linkFloorWall || Mathf.Abs(wallPitch - pitch) < 0.001f || Mathf.Abs(world.y) < 0.000001f)
+            if (linkFloorWall || Mathf.Abs(wallPitch - pitch) < 0.001f)
                 return floorPoint;
-            Vector3 ground = new Vector3(world.x, 0f, world.z);
+            Vector3 ground = new Vector3(world.x, groundY, world.z);
             Vector3 floorGround = cam.WorldToScreenPoint(ground);
+            if (Mathf.Abs(world.y - groundY) < 0.000001f) return floorGround;
             Vector3 wallPoint = ProjectAtPitch(world, wallPitch);
             Vector3 wallGround = ProjectAtPitch(ground, wallPitch);
             return new Vector3(floorGround.x + wallPoint.x - wallGround.x,
@@ -252,61 +253,20 @@ namespace TiltedKnight.MapPreview
         {
             v = Vector2.zero;
             if (cam == null) cam = GetComponent<Camera>();
-            bool independent = !linkFloorWall && Mathf.Abs(wallPitch - pitch) > 0.001f;
             Ray ray = cam.ScreenPointToRay(screenPosition);
-            float t;
-            if (!independent)
+            float planeY = 0f;
+            Vector3 hit = Vector3.zero;
+            for (int i = 0; i < 6; i++)
             {
-                float planeY = 0f;
-                Vector3 h = Vector3.zero;
-                for (int i = 0; i < 4; i++)
-                {
-                    Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
-                    if (!plane.Raycast(ray, out t) || t < 0f) return false;
-                    h = ray.GetPoint(t);
-                    bool cover = follow == null || follow.World == null || follow.World.COVER;
-                    planeY = GroundElevation.YAt(h.x, h.z, cover);
-                }
-                v = new Vector2(h.x, h.z);
-                return true;
+                Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
+                float distance;
+                if (!plane.Raycast(ray, out distance) || distance < 0f) return false;
+                hit = ray.GetPoint(distance);
+                bool cover = follow == null || follow.World == null || follow.World.COVER;
+                planeY = GroundElevation.YAt(hit.x, hit.z, cover);
             }
-
-            // Solve the browser's mixed projection against the actual ground elevation.
-            Plane basePlane = new Plane(Vector3.up, Vector3.zero);
-            if (!basePlane.Raycast(ray, out t) || t < 0f) return false;
-            Vector3 seed = ray.GetPoint(t);
-            Vector2 xz = new Vector2(seed.x, seed.z);
-            bool coverMode = follow == null || follow.World == null || follow.World.COVER;
-            for (int iteration = 0; iteration < 12; iteration++)
-            {
-                float y = GroundElevation.YAt(xz.x, xz.y, coverMode);
-                Vector3 world = new Vector3(xz.x, y, xz.y);
-                Vector3 screen = ProjectWorldToScreen(world);
-                Vector2 error = new Vector2(screen.x - screenPosition.x, screen.y - screenPosition.y);
-                if (error.sqrMagnitude < 0.01f) { v = xz; return screen.z > 0f; }
-
-                const float step = 0.04f;
-                float yx = GroundElevation.YAt(xz.x + step, xz.y, coverMode);
-                float yz = GroundElevation.YAt(xz.x, xz.y + step, coverMode);
-                Vector3 sx = ProjectWorldToScreen(new Vector3(xz.x + step, yx, xz.y));
-                Vector3 sz = ProjectWorldToScreen(new Vector3(xz.x, yz, xz.y + step));
-                float ax = (sx.x - screen.x) / step, ay = (sx.y - screen.y) / step;
-                float bx = (sz.x - screen.x) / step, by = (sz.y - screen.y) / step;
-                float determinant = ax * by - bx * ay;
-                if (Mathf.Abs(determinant) < 0.0001f) return false;
-                float dx = (error.x * by - bx * error.y) / determinant;
-                float dz = (ax * error.y - error.x * ay) / determinant;
-                float magnitude = Mathf.Sqrt(dx * dx + dz * dz);
-                if (magnitude > 32f) { float scale = 32f / magnitude; dx *= scale; dz *= scale; }
-                xz.x -= dx;
-                xz.y -= dz;
-            }
-            float finalY = GroundElevation.YAt(xz.x, xz.y, coverMode);
-            Vector3 finalScreen = ProjectWorldToScreen(new Vector3(xz.x, finalY, xz.y));
-            if (new Vector2(finalScreen.x - screenPosition.x, finalScreen.y - screenPosition.y).sqrMagnitude > 1f)
-                return false;
-            v = xz;
-            return finalScreen.z > 0f;
+            v = new Vector2(hit.x, hit.z);
+            return true;
         }
 
         void ApplyPropPitch()
