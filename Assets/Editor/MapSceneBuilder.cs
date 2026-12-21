@@ -33,7 +33,7 @@ namespace TiltedKnight.EditorTools
                 // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v9_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v10_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -144,6 +144,80 @@ namespace TiltedKnight.EditorTools
                     if (sceneController == null) sceneController = root.GetComponentInChildren<TiltedKnight.Gameplay.GameController>(true);
                 }
 
+                MapData sourceMapData = null;
+                string sourceMapPath = Path.Combine(ProjectRoot, Root + "/WorldProps.json");
+                if (File.Exists(sourceMapPath))
+                    sourceMapData = JsonUtility.FromJson<MapData>(File.ReadAllText(sourceMapPath));
+
+                if (sceneRig != null)
+                {
+                    // The WebPreview art pack is the source of truth for prop pixels.
+                    // Older TK_Map scenes may still hold Sprite references to the
+                    // separately extracted MapBake copy. Rebind every matching prop,
+                    // retaining its existing transform, size and ground anchor.
+                    Transform scenePropsRoot = sceneRig.propsRoot;
+                    if (scenePropsRoot == null)
+                    {
+                        foreach (var root in scene.GetRootGameObjects())
+                        {
+                            if (root.name == "Props") { scenePropsRoot = root.transform; break; }
+                            Transform child = root.transform.Find("Props");
+                            if (child != null) { scenePropsRoot = child; break; }
+                        }
+                    }
+                    var sourceTypes = new Dictionary<string,TiltedKnight.MapPreview.PropType>();
+                    if (sourceMapData != null && sourceMapData.types != null)
+                        foreach (var type in sourceMapData.types)
+                            if (type != null && !string.IsNullOrEmpty(type.id)) sourceTypes[type.id] = type;
+
+                    if (scenePropsRoot != null)
+                    {
+                        foreach (var spriteRenderer in scenePropsRoot.GetComponentsInChildren<SpriteRenderer>(true))
+                        {
+                            if (spriteRenderer == null) continue;
+                            string assetId = spriteRenderer.gameObject.name;
+                            int variant = assetId.LastIndexOf("__",StringComparison.Ordinal);
+                            if (variant > 0) assetId = assetId.Substring(0,variant);
+
+                            TiltedKnight.MapPreview.PropType sourceType;
+                            float anchor = sourceTypes.TryGetValue(assetId,out sourceType) && sourceType != null
+                                ? sourceType.ay : .82f;
+                            string artPropPath = "Assets/Art/props/" + assetId + ".png";
+                            CutoutMeta artCutout = BrowserCutoutOf(assetId);
+                            bool hasCanonicalArt = AssetDatabase.LoadAssetAtPath<Texture2D>(artPropPath) != null
+                                || artCutout != null;
+                            if (!hasCanonicalArt) continue;
+
+                            Sprite sourceSprite = LoadPropSprite(assetId,anchor);
+                            if (sourceSprite != null && spriteRenderer.sprite != sourceSprite)
+                            {
+                                spriteRenderer.sprite = sourceSprite;
+                                changed = true;
+                            }
+                        }
+
+                        if (sceneRig.propsRoot != scenePropsRoot)
+                        { sceneRig.propsRoot = scenePropsRoot; changed = true; }
+                    }
+
+                    // Rebuild the runtime scatter catalogue too, so regenerated props
+                    // use those same exact source sprites instead of stale serialized ones.
+                    if (sceneScatter != null && sourceMapData != null)
+                    {
+                        TiltedKnight.MapPreview.PropType[] sourcePropTypes;
+                        Sprite[] sourcePropSprites;
+                        BuildPropCatalogue(sourceMapData,out sourcePropTypes,out sourcePropSprites);
+                        if (!SamePropTypes(sceneScatter.propTypes,sourcePropTypes))
+                        { sceneScatter.propTypes=sourcePropTypes; changed=true; }
+                        if (!SamePropSprites(sceneScatter.propSprites,sourcePropSprites))
+                        { sceneScatter.propSprites=sourcePropSprites; changed=true; }
+                        if (sceneScatter.rig != sceneRig)
+                        { sceneScatter.rig=sceneRig; changed=true; }
+                        if (sceneScatter.propsRoot != scenePropsRoot)
+                        { sceneScatter.propsRoot=scenePropsRoot; changed=true; }
+                    }
+                }
+
                 if (sceneRig != null)
                 {
                     // Existing generated scenes can retain missing bake references after
@@ -200,7 +274,7 @@ namespace TiltedKnight.EditorTools
                         Debug.LogError("[TiltedKnight] Could not save the generated TK_Map visual migration.");
                         return false;
                     }
-                    Debug.Log("[TiltedKnight] Updated generated TK_Map: refreshed forest bake references, removed the placeholder player, and restored browser prop materials.");
+                    Debug.Log("[TiltedKnight] Updated generated TK_Map: refreshed forest bakes, rebound props to exact WebPreview art, updated scatter sprites, removed the placeholder player, and repaired materials.");
                 }
                 return true;
             }
@@ -525,6 +599,29 @@ namespace TiltedKnight.EditorTools
             Sprite sprite=AssetDatabase.LoadAssetAtPath<Sprite>(Root+"/Props/"+id+".png");
             if(sprite!=null)return sprite;
             return LoadArtCutout(id,ay);
+        }
+
+        static bool SamePropSprites(Sprite[] a,Sprite[] b)
+        {
+            if(a==null||b==null||a.Length!=b.Length)return false;
+            for(int i=0;i<a.Length;i++)if(a[i]!=b[i])return false;
+            return true;
+        }
+
+        static bool SamePropTypes(TiltedKnight.MapPreview.PropType[] a,
+            TiltedKnight.MapPreview.PropType[] b)
+        {
+            if(a==null||b==null||a.Length!=b.Length)return false;
+            for(int i=0;i<a.Length;i++)
+            {
+                var x=a[i];var y=b[i];
+                if(x==null||y==null){if(x!=y)return false;continue;}
+                if(x.id!=y.id||x.w!=y.w||x.h!=y.h
+                    ||!Mathf.Approximately(x.ay,y.ay)
+                    ||!Mathf.Approximately(x.fx,y.fx)
+                    ||!Mathf.Approximately(x.fz,y.fz))return false;
+            }
+            return true;
         }
 
         static void BuildPropCatalogue(MapData data,out TiltedKnight.MapPreview.PropType[] types,out Sprite[] sprites)
