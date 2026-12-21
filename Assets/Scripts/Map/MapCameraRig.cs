@@ -23,6 +23,10 @@ namespace TiltedKnight.MapPreview
         public PlayerController follow;
         Vector2 pan;
         public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
+        public bool propsLocked = true;
+        public bool propDragging { get; private set; }
+        Transform draggedProp;
+        Vector2 propOffset;
         bool leftMoved; Vector2 downPx;
 
         Camera cam;
@@ -44,6 +48,40 @@ namespace TiltedKnight.MapPreview
         }
 
         bool hiOn = true;
+
+        public bool TryBeginPropDrag(Vector2 screenPosition, bool overUi)
+        {
+            if (overUi || propsLocked || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
+            Ray ray = cam.ScreenPointToRay(screenPosition);
+            float best = float.MaxValue;
+            Transform chosen = null;
+            foreach (Transform child in propsRoot)
+            {
+                var sr = child.GetComponent<SpriteRenderer>();
+                if (sr == null || !sr.enabled) continue;
+                float distance;
+                if (sr.bounds.IntersectRay(ray, out distance) && distance < best)
+                { best = distance; chosen = child; }
+            }
+            if (chosen == null) return false;
+            Vector2 ground;
+            if (!GroundUnderMouse(out ground)) return false;
+            draggedProp = chosen;
+            propOffset = new Vector2(chosen.position.x - ground.x, chosen.position.z - ground.y);
+            propDragging = true;
+            return true;
+        }
+
+        bool MoveDraggedProp()
+        {
+            if (!propDragging) return false;
+            if (!Input.GetMouseButton(0) || draggedProp == null)
+            { propDragging = false; draggedProp = null; return true; }
+            Vector2 ground;
+            if (GroundUnderMouse(out ground))
+                draggedProp.position = new Vector3(ground.x + propOffset.x, 0f, ground.y + propOffset.y);
+            return true;
+        }
 
         bool GroundUnderMouse(out Vector2 v)
         {
@@ -95,7 +133,8 @@ namespace TiltedKnight.MapPreview
             float sc = mouseBlocked ? 0f : Input.mouseScrollDelta.y;
             if (Mathf.Abs(sc) > 0.01f) dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, sc), 4f, 900f);
 
-            bool down = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
+            bool propWasDragging = MoveDraggedProp();
+            bool down = !propWasDragging && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2));
             if (follow != null)
             {
                 bool left = Input.GetMouseButton(0);
@@ -118,7 +157,7 @@ namespace TiltedKnight.MapPreview
             }
 
             if (Input.GetKeyDown(KeyCode.T)) SetPitch(pitch > 80f ? tiltedPitch : 90f);
-            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
+            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
