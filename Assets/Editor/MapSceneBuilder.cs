@@ -585,36 +585,10 @@ namespace TiltedKnight.EditorTools
                 live.refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
                 if (live.plateBake == null || live.refBake == null) Debug.LogWarning("[TiltedKnight] Assets/Data/ForestClearingBake.json or ForestRefBake.json not found: the L-key live ground layer will not work.");
 
-                // V13 dBlades: use the original extracted browser sprites, not generated substitutes.
-                var blades = camGo.AddComponent<GrassBladeRenderer>();
-                blades.plateBake = live.plateBake;
-                blades.refBake = live.refBake;
-                blades.bladeMeta = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Art/Extracted/Blades/blades_meta.json");
-                var lightMarks = new List<Sprite>();
-                var darkMarks = new List<Sprite>();
-                var clumps = new List<Sprite>();
-                var bladeGuids = AssetDatabase.FindAssets("blade_", new[] { "Assets/Art/Extracted/Blades" });
-                // Reimport once through ArtImportSettings so each source sprite gets its browser-authored ground anchor.
-                foreach (var guid in bladeGuids)
-                    AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
-                foreach (var guid in bladeGuids)
-                {
-                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-                    var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
-                    if (sprite == null) continue;
-                    string file = Path.GetFileNameWithoutExtension(assetPath);
-                    if (file.Contains("_mark_l")) lightMarks.Add(sprite);
-                    else if (file.Contains("_mark_d")) darkMarks.Add(sprite);
-                    else if (file.Contains("_clump_c")) clumps.Add(sprite);
-                }
-                lightMarks.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-                darkMarks.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-                clumps.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-                blades.lightMarks = lightMarks.ToArray();
-                blades.darkMarks = darkMarks.ToArray();
-                blades.clumps = clumps.ToArray();
-                if (blades.lightMarks.Length == 0 || blades.darkMarks.Length == 0 || blades.clumps.Length == 0)
-                    Debug.LogWarning("[TiltedKnight] V13 grass blade sprite bank incomplete; check Assets/Art/Extracted/Blades import settings.");
+                // Do not add a second dBlades population here. The baked Ground PNGs already contain
+                // WebPreview's seeded dBlades layer, composited by paintDecor() into each ground chunk.
+                // A runtime SpriteRenderer scatter on top duplicates that layer, leaks past the map edge,
+                // and creates thousands of extra GameObjects. Keep the baked browser result as the one source.
 
                 Directory.CreateDirectory(Path.Combine(ProjectRoot, "Assets/Scenes"));
                 EditorSceneManager.SaveScene(scene, ScenePath);
