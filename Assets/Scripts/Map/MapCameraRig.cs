@@ -708,10 +708,10 @@ namespace TiltedKnight.MapPreview
                 if (!dragging)
                 {
                     dragging = true;
-                    // In follow mode a left drag begins only after the browser's 6px
-                    // threshold, but its previous pointer sample is still the original
-                    // mouse-down position. Middle-button panning starts immediately.
-                    lastDragScreen = follow != null && leftMoved && !Input.GetMouseButton(2)
+                    // WebPreview keeps the original mouse-down point until the
+                    // 6px left-drag threshold is crossed, so include that initial
+                    // movement in the first pan delta. Middle-button panning starts now.
+                    lastDragScreen = leftMoved && !Input.GetMouseButton(2)
                         ? downPx : currentScreen;
                 }
 
