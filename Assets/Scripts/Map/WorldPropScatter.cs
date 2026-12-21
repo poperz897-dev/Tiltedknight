@@ -379,6 +379,23 @@ namespace TiltedKnight.MapPreview
             float height = sprite.bounds.size.y * sr.transform.lossyScale.y;
             float spriteHeight = sprite.rect.height;
             if (width <= 0f || height <= 0f || spriteHeight <= 0f) return null;
+
+            // Browser shadedSprite() converts its screen-pixel sprite height to
+            // ground-space depth using P(x,0,z+1)-P(x,0,z). Convert Unity's local
+            // sprite height with the exact same camera projection, instead of
+            // treating a camera-facing sprite's local Y as a ground-Z distance.
+            Vector3 anchor = sr.transform.position;
+            Vector3 anchorScreen = rig.ProjectWorldToScreen(anchor, anchor.y);
+            Vector3 spriteUpScreen = rig.ProjectWorldToScreen(anchor + sr.transform.up, anchor.y);
+            Vector3 flatGroundScreen = rig.ProjectWorldToScreen(new Vector3(anchor.x, 0f, anchor.z), 0f);
+            Vector3 nextGroundScreen = rig.ProjectWorldToScreen(new Vector3(anchor.x, 0f, anchor.z + 1f), 0f);
+            float screenPixelsPerSpriteUnit = Vector2.Distance(
+                new Vector2(anchorScreen.x, anchorScreen.y),
+                new Vector2(spriteUpScreen.x, spriteUpScreen.y));
+            float screenPixelsPerGroundUnit = Mathf.Abs(nextGroundScreen.y - flatGroundScreen.y);
+            if (screenPixelsPerGroundUnit > 0.0001f)
+                height *= screenPixelsPerSpriteUnit / screenPixelsPerGroundUnit;
+
             float anchorFromTop = 1f - sprite.pivot.y / spriteHeight;
             string typeId = sr.gameObject.name;
             int variantSplit = typeId.LastIndexOf("__", StringComparison.Ordinal);
