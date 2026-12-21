@@ -605,7 +605,8 @@ namespace TiltedKnight.Gameplay
                 if (!Mathf.Approximately(floorAngle, rig.pitch)) rig.SetFloorPitch(floorAngle);
                 if (!rig.linkFloorWall)
                 {
-                    float wallAngle = Sld("Wall angle", rig.wallPitch, 10f, 90f, "0");                    if (!Mathf.Approximately(wallAngle, rig.wallPitch)) rig.SetWallPitch(wallAngle);
+                    float wallAngle = Sld("Wall angle", rig.wallPitch, 10f, 90f, "0");
+                    if (!Mathf.Approximately(wallAngle, rig.wallPitch)) rig.SetWallPitch(wallAngle);
                 }
                 float distance = Sld("Distance", rig.dist, 16f, 150f, "0");
                 if (!Mathf.Approximately(distance, rig.dist)) { rig.dist = distance; rig.Apply(); }
