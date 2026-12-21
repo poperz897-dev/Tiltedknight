@@ -237,7 +237,11 @@ namespace TiltedKnight.EditorTools
                 var lightMarks = new List<Sprite>();
                 var darkMarks = new List<Sprite>();
                 var clumps = new List<Sprite>();
-                foreach (var guid in AssetDatabase.FindAssets("blade_", new[] { "Assets/Art/Extracted/Blades" }))
+                var bladeGuids = AssetDatabase.FindAssets("blade_", new[] { "Assets/Art/Extracted/Blades" });
+                // Reimport once through ArtImportSettings so each source sprite gets its browser-authored ground anchor.
+                foreach (var guid in bladeGuids)
+                    AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+                foreach (var guid in bladeGuids)
                 {
                     string assetPath = AssetDatabase.GUIDToAssetPath(guid);
                     var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
