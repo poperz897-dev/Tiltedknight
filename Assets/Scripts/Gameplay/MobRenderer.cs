@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using TiltedKnight.World;
+using TiltedKnight.MapPreview;
 
 namespace TiltedKnight.Gameplay
 {
@@ -14,7 +15,7 @@ namespace TiltedKnight.Gameplay
     /// </summary>
     public class MobRenderer : MonoBehaviour
     {
-        public GameWorld world; public Camera cam; public Texture2D sheet;
+        public GameWorld world; public Camera cam; public Texture2D sheet; public MapCameraRig rig;
 
         Mesh body, flash, bars, shadows; Material matBody, matFlash, matBars;
         Texture2D white;
