@@ -327,6 +327,30 @@ namespace TiltedKnight.EditorTools
                     }
                     Debug.Log("[TiltedKnight] Updated generated TK_Map: refreshed forest bakes, rebound props to exact WebPreview art, updated scatter sprites, removed the placeholder player, and repaired materials.");
                 }
+
+                // Older generated projects can have a valid TK_Map scene that is
+                // absent from Build Settings. The fresh-scene path adds it, so the
+                // migration path must repair that omission as well; otherwise an
+                // Editor preview works but a standalone build can start with no scene.
+                var buildScenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+                bool sceneInBuild = false;
+                foreach (var buildScene in buildScenes)
+                    if (buildScene.path == ScenePath)
+                    {
+                        sceneInBuild = true;
+                        if (!buildScene.enabled)
+                        {
+                            buildScenes.Remove(buildScene);
+                            buildScenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+                            EditorBuildSettings.scenes = buildScenes.ToArray();
+                        }
+                        break;
+                    }
+                if (!sceneInBuild)
+                {
+                    buildScenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+                    EditorBuildSettings.scenes = buildScenes.ToArray();
+                }
                 return true;
             }
             catch (System.Exception e)
