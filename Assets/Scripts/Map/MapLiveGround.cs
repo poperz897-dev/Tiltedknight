@@ -273,13 +273,19 @@ namespace TiltedKnight.MapPreview
         {
             if (minimapDragging && !Input.GetMouseButton(0)) minimapDragging = false;
             if (rig == null) return;
-            if (!inited && EnsureInit())
+            // Static ground data can be reset independently of this component.
+            // Reinitialise from the assigned bake assets before any colour sampling.
+            if (!ForestGround.IsReady)
             {
-                CacheDipMeshes();
-                lastDipOn = ForestGround.DipOn;
-                lastDipAmount = (float)ForestGround.DipAmt;
-                lastSettingsRevision = ForestGround.SettingsRevision;
-                lastSeed = BiomeWorld.Seed;
+                inited = false;
+                if (EnsureInit())
+                {
+                    CacheDipMeshes();
+                    lastDipOn = ForestGround.DipOn;
+                    lastDipAmount = (float)ForestGround.DipAmt;
+                    lastSettingsRevision = ForestGround.SettingsRevision;
+                    lastSeed = BiomeWorld.Seed;
+                }
             }
             if (bladeRenderer == null) bladeRenderer = GetComponent<GrassBladeRenderer>();
             if (!mapOverlayResourcesChecked) TryInitialiseFullMapOverlay();
@@ -358,6 +364,13 @@ namespace TiltedKnight.MapPreview
             float t0 = Time.realtimeSinceStartup, slice = Time.realtimeSinceStartup;
             for (int j = 0; j < n; j++)
             {
+                // A repaint may be suspended across an editor/domain reset. Do not
+                // sample static ground data until its bake has been restored.
+                if (!ForestGround.IsReady && !EnsureInit())
+                {
+                    job = null;
+                    yield break;
+                }
                 double wz = z0 + (j + 0.5) / pixelsPerTile;
                 for (int i = 0; i < n; i++)
                 {
