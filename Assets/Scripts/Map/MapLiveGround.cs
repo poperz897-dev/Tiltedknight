@@ -440,8 +440,11 @@ namespace TiltedKnight.MapPreview
             }
             try
             {
-                if (groundReferenceColor.width != 1280 || groundReferenceColor.height != 1280)
-                    throw new System.InvalidOperationException("WorldGroundReference must be 1280 x 1280.");
+                if (groundReferenceColor.width <= 0 || groundReferenceColor.height <= 0
+                    || groundReferenceColor.width != groundReferenceColor.height)
+                    throw new System.InvalidOperationException(
+                        "WorldGroundReference must be a non-empty square texture; imported size is "
+                        + groundReferenceColor.width + " x " + groundReferenceColor.height + ".");
                 // The scene's Ground PNGs are already the browser's baked artwork at the
                 // default source settings. The reference texture was baked from the same
                 // default WorldGround.SampleColor() values, so building a 1280x1280 ratio
@@ -515,7 +518,43 @@ namespace TiltedKnight.MapPreview
             const int size = baselineSize;
             if (groundReferencePixels == null)
             {
-                try { groundReferencePixels = groundReferenceColor.GetPixels32(); }
+                try
+                {
+                    Color32[] imported = groundReferenceColor.GetPixels32();
+                    int sourceWidth = groundReferenceColor.width;
+                    int sourceHeight = groundReferenceColor.height;
+                    if (sourceWidth <= 0 || sourceHeight != sourceWidth
+                        || imported == null || imported.Length != sourceWidth * sourceHeight)
+                        throw new System.InvalidOperationException(
+                            "Expected a readable square reference; imported size is "
+                            + sourceWidth + " x " + sourceHeight + ".");
+
+                    // Unity may downscale a source PNG to the platform's texture
+                    // import limit (for example 1024 instead of 1280). The browser
+                    // bake is still a 1280-square sampling grid, so resample the
+                    // imported square texture instead of disabling the whole overlay.
+                    if (sourceWidth == baselineSize)
+                        groundReferencePixels = imported;
+                    else
+                    {
+                        Color32[] normalized = new Color32[baselineSize * baselineSize];
+                        for (int y = 0; y < baselineSize; y++)
+                        {
+                            int sourceY = Mathf.Min(sourceHeight - 1,
+                                Mathf.FloorToInt((y + 0.5f) * sourceHeight / baselineSize));
+                            for (int x = 0; x < baselineSize; x++)
+                            {
+                                int sourceX = Mathf.Min(sourceWidth - 1,
+                                    Mathf.FloorToInt((x + 0.5f) * sourceWidth / baselineSize));
+                                normalized[y * baselineSize + x] = imported[sourceY * sourceWidth + sourceX];
+                            }
+                        }
+                        groundReferencePixels = normalized;
+                        Debug.LogWarning("[TiltedKnight] WorldGroundReference was imported at "
+                            + sourceWidth + " x " + sourceHeight + "; resampled to "
+                            + baselineSize + " x " + baselineSize + " for the browser ground bake.");
+                    }
+                }
                 catch (System.Exception e)
                 {
                     status = "Ground reference texture is not readable: " + e.Message;
@@ -526,7 +565,8 @@ namespace TiltedKnight.MapPreview
             Color32[] baseline = groundReferencePixels;
             if (baseline == null || baseline.Length != baselineSize * baselineSize)
             {
-                status = "Ground reference texture has the wrong dimensions.";
+                status = "Ground reference normalization failed; expected "
+                    + baselineSize + " x " + baselineSize + " pixels.";
                 mapColorJob = null;
                 yield break;
             }
