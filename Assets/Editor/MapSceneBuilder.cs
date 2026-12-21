@@ -396,7 +396,7 @@ namespace TiltedKnight.EditorTools
                     || Mathf.Abs(ti.spritePixelsPerUnit-100f)>.001f
                     || !ti.isReadable
                     || settings.spriteAlignment!=(int)SpriteAlignment.Custom
-                    || settings.spriteMeshType!=SpriteMeshType.Tight
+                    || settings.spriteMeshType!=SpriteMeshType.FullRect
                     || (ti.spritePivot-new Vector2(.5f,1f-ay)).sqrMagnitude>.000001f;
                 if(changed)
                 {
@@ -409,7 +409,7 @@ namespace TiltedKnight.EditorTools
                     ti.textureCompression=TextureImporterCompression.Uncompressed;
                     ti.isReadable=true;
                     settings.spriteAlignment=(int)SpriteAlignment.Custom;
-                    settings.spriteMeshType=SpriteMeshType.Tight;
+                    settings.spriteMeshType=SpriteMeshType.FullRect;
                     ti.SetTextureSettings(settings);
                     ti.spritePivot=new Vector2(.5f,1f-ay);
                     ti.SaveAndReimport();
