@@ -18,6 +18,7 @@ namespace TiltedKnight.Gameplay
     /// Keys: Tab menu, H HUD, R new-wall direction, Delete/Backspace delete selected wall, P player marker, C/Home recentre camera.
     /// Mouse: left click acts on release (a drag over 6 px pans instead), right click acts at once.
     /// </summary>
+    [DefaultExecutionOrder(-10000)]
     public class GameController : MonoBehaviour
     {
         enum Tool { Mine, Walls, Hit, Turret }
@@ -63,6 +64,19 @@ namespace TiltedKnight.Gameplay
         [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
         [System.Serializable] sealed class CameraExport { public float floorAngle, wallAngle, fov, distance; public bool linked; }
         [System.Serializable] sealed class WallExport { public string name, color; public double x, z, w, d, h; public bool pillars, axis, axisDefined; }
+
+        void Awake()
+        {
+            // Run before the renderer components' Awake methods so their first
+            // dynamically-created material already uses the serialized player-build shader.
+            if (projectColorShader == null)
+            {
+#if UNITY_EDITOR
+                projectColorShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader");
+#endif
+            }
+            TKMaterials.Initialize(projectColorShader);
+        }
 
         void Start()
         {
