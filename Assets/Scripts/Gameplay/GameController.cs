@@ -391,11 +391,13 @@ namespace TiltedKnight.Gameplay
                 Vector2 logicalPosition = rig.NavigationPosition;
                 W.plX = logicalPosition.x;
                 W.plZ = logicalPosition.y;
-                W.Move(System.Math.Min(.05, (double)Time.unscaledDeltaTime),
-                    Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
-                    Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
-                    Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow),
-                    Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow));
+                bool typing = rig.keyboardBlocked;
+                if (!typing)
+                    W.Move(System.Math.Min(.05, (double)Time.unscaledDeltaTime),
+                        Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
+                        Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
+                        Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow),
+                        Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow));
                 rig.SetNavigationPosition(new Vector2((float)W.plX, (float)W.plZ));
             }
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
@@ -405,11 +407,14 @@ namespace TiltedKnight.Gameplay
             bool over = OverUI(m);
             if (rig != null) rig.mouseBlocked = over;
 
-            if (Input.GetKeyDown(KeyCode.Tab)) menuOpen = !menuOpen;
-            if (Input.GetKeyDown(KeyCode.H)) hud = !hud;
-            if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
-            if (Input.GetKeyDown(KeyCode.O)) outlineMode = (OutlineMode)(((int)outlineMode + 1) % 3);
-            if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
+            if (!typing)
+            {
+                if (Input.GetKeyDown(KeyCode.Tab)) menuOpen = !menuOpen;
+                if (Input.GetKeyDown(KeyCode.H)) hud = !hud;
+                if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
+                if (Input.GetKeyDown(KeyCode.O)) outlineMode = (OutlineMode)(((int)outlineMode + 1) % 3);
+                if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
+            }
 
             if (Input.GetMouseButtonDown(0) && rig != null) rig.TryBeginPropDrag(m, over);
             if (Input.GetMouseButtonDown(0)) { downValid = !over && (rig == null || !rig.propDragging); if (downValid) { downPos = m; downHit = PickAt(m); } }
@@ -567,6 +572,16 @@ namespace TiltedKnight.Gameplay
             }
             if (hud) DrawHud();
             if (menuOpen) DrawMenu(); else GUI.Label(new Rect(Screen.width - 150, 8, 140, 20), "Tab: menu");
+            if (rig != null)
+            {
+                string focused = menuOpen ? GUI.GetNameOfFocusedControl() : "";
+                rig.keyboardBlocked = focused == "pg_base_colour"
+                    || focused == "pg_clearing_colour"
+                    || focused == "pg_dirt_colour"
+                    || focused == "layout_json"
+                    || focused == "new_wall_colour"
+                    || focused == "selected_wall_colour";
+            }
         }
 
         void DrawHud()
@@ -702,14 +717,17 @@ namespace TiltedKnight.Gameplay
             }
             GUILayout.BeginHorizontal();
             GUILayout.Label("Base colour", GUILayout.Width(90));
+            GUI.SetNextControlName("pg_base_colour");
             pgBaseBuffer = GUILayout.TextField(pgBaseBuffer ?? "");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Clearing colour", GUILayout.Width(90));
+            GUI.SetNextControlName("pg_clearing_colour");
             pgClearingBuffer = GUILayout.TextField(pgClearingBuffer ?? "");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Dirt colour", GUILayout.Width(90));
+            GUI.SetNextControlName("pg_dirt_colour");
             pgDirtBuffer = GUILayout.TextField(pgDirtBuffer ?? "");
             GUILayout.EndHorizontal();
 
@@ -790,6 +808,7 @@ namespace TiltedKnight.Gameplay
             if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
             if (GUILayout.Button("Import JSON")) ImportLayout();
             GUILayout.EndHorizontal();
+            GUI.SetNextControlName("layout_json");
             importJson = GUILayout.TextArea(importJson, GUILayout.MinHeight(58));
             if (!string.IsNullOrEmpty(layoutMessage)) GUILayout.Label(layoutMessage);
 
@@ -815,6 +834,7 @@ namespace TiltedKnight.Gameplay
             sideFacing = GUILayout.Toolbar(sideFacing ? 1 : 0, new[] { "Front-facing", "Side-facing (R)" }) == 1;
             nwW = Step("Length", nwW, 1, 12); nwD = Step("Thickness", nwD, 1, 12); nwH = Step("Height", nwH, 1, 12);
             GUILayout.BeginHorizontal(); GUILayout.Label("Colour (new)", GUILayout.Width(90));
+            GUI.SetNextControlName("new_wall_colour");
             colBuf = GUILayout.TextField(colBuf, 7); if (Hex.IsMatch(colBuf)) nwCol = colBuf.ToLowerInvariant();
             var oc = GUI.color; GUI.color = Hex.IsMatch(colBuf) ? ParseCol(colBuf) : Color.gray; GUILayout.Label(white, GUILayout.Width(24), GUILayout.Height(18)); GUI.color = oc; GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -856,6 +876,7 @@ namespace TiltedKnight.Gameplay
                 bool pil = GUILayout.Toggle(s.pil, " Pillars");
                 if (pil != s.pil) { s.pil = pil; s.vox = null; s.parts = null; Changed(); }
                 GUILayout.BeginHorizontal(); GUILayout.Label("Colour", GUILayout.Width(90));
+                GUI.SetNextControlName("selected_wall_colour");
                 string nb = GUILayout.TextField(selColBuf, 7);
                 if (nb != selColBuf) { selColBuf = nb; if (Hex.IsMatch(nb)) Recolor(s, nb.ToLowerInvariant()); }
                 GUILayout.EndHorizontal();
