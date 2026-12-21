@@ -135,7 +135,7 @@ namespace TiltedKnight.MapPreview
         }
 
         public void JumpToSpawn() { JumpTo(spawn.x, spawn.y); }
-        public void JumpToGrove() { JumpTo(grove.x, grove.y); }
+        public void JumpToGrove() { JumpTo(grove.x + 0.5f, grove.y - 4.5f); }
 
         // JS clampPan(): keep the camera target inside the map
         void ClampPan()
@@ -187,7 +187,7 @@ namespace TiltedKnight.MapPreview
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
-            if (Input.GetKeyDown(KeyCode.G)) JumpTo(grove.x, grove.y);
+            if (Input.GetKeyDown(KeyCode.G)) JumpToGrove();
             if (jumps != null)
                 for (int i = 0; i < jumps.Length && i < 5; i++)
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i)) JumpTo(jumps[i].x, jumps[i].z);
