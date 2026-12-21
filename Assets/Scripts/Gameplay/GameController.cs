@@ -81,7 +81,7 @@ namespace TiltedKnight.Gameplay
 #if UNITY_EDITOR
             if (mobSheet == null) mobSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
 #endif
-            var mg = new GameObject("Mobs"); var mr = mg.AddComponent<MobRenderer>(); mr.world = W; mr.cam = cam; mr.sheet = mobSheet;
+            var mg = new GameObject("Mobs"); var mr = mg.AddComponent<MobRenderer>(); mr.world = W; mr.cam = cam; mr.rig = rig; mr.sheet = mobSheet;
             if (mobSheet == null) Debug.LogWarning("TiltedKnight: sprite_sheet.png not found, slimes will not be drawn. Assign GameController.mobSheet.");
             var keys = new List<string>(); var names = new List<string>();
             foreach (var kv in GameWorld.PRESETS) { keys.Add(kv.Key); names.Add(kv.Value.name); }
