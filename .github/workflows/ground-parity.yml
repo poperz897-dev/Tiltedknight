@@ -138,11 +138,17 @@ jobs:
 
 
   prop_projection:
-    name: World-prop projection wiring
+    name: World-prop projection and standalone import wiring
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: false
+      - name: Install Mono compiler for the standalone Windows picker
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mono-devel
+      - name: Compile the Windows native image picker
+        run: mcs -define:UNITY_STANDALONE_WIN -target:library -out:${{ runner.temp }}/WindowsImagePicker.dll Assets/Scripts/Gameplay/WindowsImagePicker.cs
       - name: Verify baked, scattered and imported sprite projection
         run: python3 Tools/parity/verify_prop_projection.py
