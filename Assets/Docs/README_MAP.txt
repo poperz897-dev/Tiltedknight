@@ -9,7 +9,7 @@ INSTALL (this repo)
  If something does not appear:  menu  Tilted Knight > Extract map images from zip   and   Tilted Knight > Build MAP scene (rebuild).
 
 CONTROLS (Play mode)
- WASD / arrows or drag with any mouse button = move     Shift = fast      mouse wheel = zoom
+ WASD / arrows = move     left-drag or middle mouse = pan     right click = current tool action     mouse wheel = zoom
  T = tilted game camera <-> top-down       1-5 = Forest / Ice / Desert / Mushroom / Cave
  0 = spawn      G = berry grove      H = props on/off      J = hub detail on/off      F1 = hide help
  L = live ground: paints a 64 x 64 tile window around the screen centre from the C# Stage 1 + Stage 2 ground code
