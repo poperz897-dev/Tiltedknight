@@ -25,7 +25,7 @@ namespace TiltedKnight.EditorTools
             if (!File.Exists(Path.Combine(ProjectRoot, Root + "/WorldProps.json"))) return;
             EditorApplication.delayCall += () =>
             {
-                if (Application.isPlayingOrWillChangePlaymode) return;
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                 EnsureGroundReferenceResources();
 
                 // Existing local scenes are generated and intentionally not committed.
