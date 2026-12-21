@@ -585,8 +585,14 @@ namespace TiltedKnight.MapPreview
                 if (GroundUnderMouse(out hit))
                 {
                     if (!dragging) { dragging = true; anchor = hit; }
-                    else if (follow != null) { pan += anchor - hit; ClampPan(); }
-                    else focus += anchor - hit;
+                    else
+                    {
+                        // Match WebPreview: apply only the movement since the previous pointer sample.
+                        Vector2 delta = anchor - hit;
+                        if (follow != null) { pan += delta; ClampPan(); }
+                        else focus += delta;
+                        anchor = hit;
+                    }
                 }
             }
 
