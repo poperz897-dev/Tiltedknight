@@ -9,9 +9,9 @@ Shader "TiltedKnight/FullMapGroundOverlay"
     }
     SubShader
     {
-        Tags { "Queue"="Geometry" "RenderType"="Opaque" }
+        Tags { "Queue"="Geometry-10" "RenderType"="Opaque" }
         Cull Off
-        ZWrite On
+        ZWrite Off
         Pass
         {
             CGPROGRAM
