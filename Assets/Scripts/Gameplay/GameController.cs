@@ -509,6 +509,9 @@ namespace TiltedKnight.Gameplay
                 || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed))
             {
                 pgGround.ApplyPaintSettings(pgLook, pgBase, pgClearing, pgDirt, pgGreen, pgSeed);
+                // Browser repaint() is immediate. Show/repaint the live camera patch as soon
+                // as one of its procedural colour inputs changes.
+                if (liveGround != null) liveGround.RequestRepaint();
             }
             if (GUILayout.Button("Preview current ground (64 × 64 tiles)"))
             {
