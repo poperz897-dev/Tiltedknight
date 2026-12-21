@@ -544,7 +544,7 @@ namespace TiltedKnight.Gameplay
             foreach (var item in data.walls)
             {
                 var wall = W.AddWall(item.x, item.z, (int)item.w, (int)item.d, (int)item.h,
-                    string.IsNullOrEmpty(item.name) ? null : item.name, true, item.pillars, item.color.ToLowerInvariant());
+                    string.IsNullOrEmpty(item.name) ? null : item.name, item.w >= item.d, item.pillars, item.color.ToLowerInvariant());
                 if (wall != null) sel = wall.id;
             }
             if (data.camera != null)
