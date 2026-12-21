@@ -354,8 +354,10 @@ namespace TiltedKnight.MapPreview
                 for (int i = 0; i < n; i++)
                 {
                     double wx = x0 + (i + 0.5) / pixelsPerTile;
-                    double[] c = WorldGround.Color(wx, wz);
-                    px[j * n + i] = new Color32(B(c[0]), B(c[1]), B(c[2]), 255);
+                    // Sample the allocation-free colour struct; this loop writes hundreds of
+                    // thousands of pixels whenever the live comparison patch is repainted.
+                    GroundRgb c = WorldGround.SampleColor(wx, wz);
+                    px[j * n + i] = new Color32(B(c.r), B(c.g), B(c.b), 255);
                 }
                 if (Time.realtimeSinceStartup - slice > 0.008f)
                 {
@@ -471,9 +473,12 @@ namespace TiltedKnight.MapPreview
             buildingMapSnow = renderSnow;
             buildingMapDipOn = ForestGround.DipOn;
             buildingMapDipAmount = (float)ForestGround.DipAmt;
+            // The browser reference is baked at 2 pixels per tile. Keep the ratio
+            // field at that native resolution so sub-tile snow lips, slab edges and
+            // biome transitions are not averaged away to one sample per tile.
             const int baselineSize = 1280;
-            const int perTile = 1;
-            const int size = 640;
+            const int perTile = 2;
+            const int size = baselineSize;
             if (groundReferencePixels == null)
             {
                 try { groundReferencePixels = groundReferenceColor.GetPixels32(); }
@@ -503,13 +508,7 @@ namespace TiltedKnight.MapPreview
                 {
                     double wx = BiomeWorld.X0 + (x + .5) / (double)perTile;
                     GroundRgb current = WorldGround.SampleColor(wx, wz);
-                    int k = (z * 2) * baselineSize + x * 2;
-                    Color32 a = baseline[k], b = baseline[k + 1];
-                    Color32 c = baseline[k + baselineSize], d = baseline[k + baselineSize + 1];
-                    Color32 original = new Color32(
-                        (byte)((a.r + b.r + c.r + d.r + 2) / 4),
-                        (byte)((a.g + b.g + c.g + d.g + 2) / 4),
-                        (byte)((a.b + b.b + c.b + d.b + 2) / 4), 255);
+                    Color32 original = baseline[z * baselineSize + x];
                     ratioPixels[z * size + x] = new Color32(
                         EncodeRatio(current.r, original.r),
                         EncodeRatio(current.g, original.g),
