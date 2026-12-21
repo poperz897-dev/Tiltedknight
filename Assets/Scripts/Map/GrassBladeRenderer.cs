@@ -236,7 +236,7 @@ namespace TiltedKnight.MapPreview
                 go.transform.SetParent(transform, false);
                 go.transform.position = new Vector3(wx, .035f, wz);
                 float flip = k4 < .5f ? -1f : 1f;
-                go.transform.localScale = new Vector3(flip * scale * 100f / PixelsPerTile, scale * 100f / PixelsPerTile, 1);
+                go.transform.localScale = new Vector3(flip * scale, scale, 1);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = sprite; sr.color = tint;
                 sr.sortingOrder = Mathf.RoundToInt(wz * 50f) + 1;
