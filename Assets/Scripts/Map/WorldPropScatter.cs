@@ -161,6 +161,7 @@ namespace TiltedKnight.MapPreview
         readonly List<Placement> placements=new List<Placement>();
         readonly List<Transform> spawned=new List<Transform>();
         readonly List<Transform> spawnedShadows=new List<Transform>();
+        readonly Dictionary<Transform,Transform> shadowByProp=new Dictionary<Transform,Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
         bool initialized;
         int lastGroundSeed = int.MinValue;
@@ -215,8 +216,25 @@ namespace TiltedKnight.MapPreview
                 Destroy(spawnedShadows[i].gameObject);
             }
             spawnedShadows.Clear();
+            shadowByProp.Clear();
             placements.Clear();spatial.Clear();used.Clear();placedCount=0;
             if(rig!=null)rig.ResetPropsToBakedLayout();
+        }
+
+        void LateUpdate()
+        {
+            if (shadowByProp.Count == 0) return;
+            bool cover = player == null || player.World == null || player.World.COVER;
+            foreach (var pair in shadowByProp)
+            {
+                Transform prop = pair.Key, shadow = pair.Value;
+                if (prop == null || shadow == null) continue;
+                Vector3 p = prop.position;
+                Vector3 size = shadow.localScale;
+                shadow.position = new Vector3(p.x-size.x*.5f,
+                    GroundElevation.YAt(p.x,p.z,cover)+.025f,
+                    p.z-size.z*.5f);
+            }
         }
 
         int BuildWorldProps()
@@ -376,6 +394,7 @@ namespace TiltedKnight.MapPreview
                     mr.receiveShadows = false;
                     mr.sortingOrder = -32000;
                     spawnedShadows.Add(shadow.transform);
+                    shadowByProp[go.transform] = shadow.transform;
                 }
             }
             return true;
