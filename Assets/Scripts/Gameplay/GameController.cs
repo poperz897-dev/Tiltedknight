@@ -31,6 +31,7 @@ namespace TiltedKnight.Gameplay
         WorldPropScatter worldScatter;
         public Texture2D mobSheet;   // Explicit scene reference: Assets/Art/Extracted/Sheets/sprite_sheet.png
         public Texture2D tileAtlas;  // Explicit scene reference: Assets/Art/Extracted/Sheets/tile_atlas.png
+        public Shader projectColorShader; // Explicit scene reference so Unity includes the dynamic wall/turret/crumble shader.
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
@@ -74,6 +75,13 @@ namespace TiltedKnight.Gameplay
             liveGround = FindObjectOfType<MapLiveGround>();
             worldScatter = FindObjectOfType<WorldPropScatter>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
+            if (projectColorShader == null)
+            {
+#if UNITY_EDITOR
+                projectColorShader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader");
+#endif
+            }
+            TKMaterials.Initialize(projectColorShader);
             W = player != null ? player.World : new GameWorld();
             if (player == null && rig != null)
             {
