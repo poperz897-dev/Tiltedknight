@@ -29,6 +29,12 @@ namespace TiltedKnight.World
     public static class ForestGround
     {
         static int Seed { get { return BiomeWorld.Seed; } } // PG.seed
+        public static int LookPreset = 0; // 0 reference, 1 forest, 2 desert, 3 night
+        public static string BaseColorHex = "#3d7a5c", ClearingColorHex = "#67a866", DirtColorHex = "#8a7350";
+        public static double GreenAmount = .5, DirtAmount = 1;
+        public static int SettingsRevision { get; private set; }
+        static double[] LegacyO = {61,122,92}, LegacyG = {103,168,102}, LegacyD = {138,115,80};
+        static double[] LegacyOd, LegacyOl, LegacyGd, LegacyGl;
         const double ShowX = 6, ShowZ = -16;                   // SHOW (grove centre)
         const int X0 = BiomeWorld.X0, Z0 = BiomeWorld.Z0, MapW = BiomeWorld.MapW, MapH = BiomeWorld.MapH;
 
@@ -62,6 +68,128 @@ namespace TiltedKnight.World
         static double V(double x, double y, int s) { return Noise.VNoise(x, y, s); }
         static double[] Mix(double[] a, double[] b, double t) { return new[] { a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t }; }
         static double[] C(double r, double g, double b) { return new[] { r, g, b }; }
+
+        static double[] ParseHex(string hex, double[] fallback)
+        {
+            if (string.IsNullOrEmpty(hex) || hex.Length != 7 || hex[0] != '#') return fallback;
+            try
+            {
+                int n = Convert.ToInt32(hex.Substring(1), 16);
+                return new[] { (double)((n >> 16) & 255), (double)((n >> 8) & 255), (double)(n & 255) };
+            }
+            catch { return fallback; }
+        }
+
+        static string NormalHex(string value, string fallback)
+        {
+            return ParseHex(value, null) == null ? fallback : value.ToLowerInvariant();
+        }
+
+        static void BuildLegacyPalette()
+        {
+            LegacyO = ParseHex(BaseColorHex, new[] {61.0,122.0,92.0});
+            LegacyG = ParseHex(ClearingColorHex, new[] {103.0,168.0,102.0});
+            LegacyD = ParseHex(DirtColorHex, new[] {138.0,115.0,80.0});
+            LegacyOd = Mix(LegacyO, C(70,28,12), .28);
+            LegacyOl = Mix(LegacyO, C(255,226,160), .30);
+            LegacyGd = Mix(LegacyG, C(12,56,34), .32);
+            LegacyGl = Mix(LegacyG, C(226,255,140), .32);
+        }
+
+        /// <summary>
+        /// Applies the browser's PG palette/seed/look controls. The reference look
+        /// retains the baked Gemini plate; the three procedural looks use the same
+        /// noise and colour equations as groundColOld()/rawCol()/zoneG().
+        /// </summary>
+        public static void ApplyPaintSettings(int preset, string baseHex, string clearingHex,
+            string dirtHex, double green, int seed)
+        {
+            preset = Math.Max(0, Math.Min(3, preset));
+            string defaultO = preset == 2 ? "#e0914e" : preset == 3 ? "#24505a" : "#3d7a5c";
+            string defaultG = preset == 2 ? "#f2b469" : preset == 3 ? "#3a7a72" : "#67a866";
+            string defaultD = preset == 2 ? "#b4603c" : preset == 3 ? "#4d5470" : "#8a7350";
+            baseHex = NormalHex(baseHex, defaultO);
+            clearingHex = NormalHex(clearingHex, defaultG);
+            dirtHex = NormalHex(dirtHex, defaultD);
+            double dirt = preset >= 2 ? .8 : 1.0;
+            bool changed = LookPreset != preset || BaseColorHex != baseHex
+                || ClearingColorHex != clearingHex || DirtColorHex != dirtHex
+                || Math.Abs(GreenAmount - Math.Max(0, Math.Min(1, green))) > 1e-8
+                || Math.Abs(DirtAmount - dirt) > 1e-8 || BiomeWorld.Seed != seed;
+            if (!changed) return;
+
+            LookPreset = preset;
+            BaseColorHex = baseHex;
+            ClearingColorHex = clearingHex;
+            DirtColorHex = dirtHex;
+            GreenAmount = Math.Max(0, Math.Min(1, green));
+            DirtAmount = dirt;
+            if (BiomeWorld.Seed != seed) BiomeWorld.SetSeed(seed);
+            BuildLegacyPalette();
+            if (ready) BuildDip();
+            SettingsRevision++;
+        }
+
+        public static void ResetPaintSettings()
+        {
+            ApplyPaintSettings(0, "#3d7a5c", "#67a866", "#8a7350", .5, 11);
+        }
+
+        static double GreenThreshold(double value)
+        {
+            double[] x = {0,.1,.25,.35,.5,.75,1};
+            double[] y = {.95,.673,.59,.555,.5,.41,.27};
+            for (int i=1;i<x.Length;i++)
+                if (value <= x[i]) return y[i-1] + (y[i]-y[i-1])*(value-x[i-1])/(x[i]-x[i-1]);
+            return y[y.Length-1];
+        }
+
+        static double ZoneGreen(double wx, double wz)
+        {
+            int seed = Seed;
+            double qx = wx + (V(wx*.1+30.7,wz*.1-12.3,seed+5)-.5)*10;
+            double qz = wz + (V(wx*.1-7.1,wz*.1+44.9,seed+6)-.5)*10;
+            double n = .6*V(qx*.07,qz*.07,seed)
+                + .28*V(qx*.16+9.2,qz*.16-3.3,seed+1)
+                + .12*V(qx*.45,qz*.45,seed+2)
+                + (V(wx*1.4,wz*1.4,seed+9)-.5)*.05;
+            double threshold = GreenThreshold(GreenAmount);
+            return SStep(threshold-.13,threshold+.13,n);
+        }
+
+        static double[] RawLegacyColor(double wx, double wz)
+        {
+            int seed = Seed;
+            double g = ZoneGreen(wx,wz);
+            var baseColor = Mix(LegacyO,LegacyG,g);
+            double tone = (V(wx*.2+3.3,wz*.2+8.8,seed+3)-.5)*.22
+                + (V(wx*.65,wz*.65,seed+4)-.5)*.07
+                + (V(wx*.07-5,wz*.07+2,seed+7)-.5)*.26;
+            return tone < 0 ? Mix(baseColor,Mix(LegacyOd,LegacyGd,g),-tone*1.4)
+                : Mix(baseColor,Mix(LegacyOl,LegacyGl,g),tone*1.1);
+        }
+
+        static double DirtAt(double wx, double wz)
+        {
+            if (LookPreset == 0) return RefSoilAt(wx,wz);
+            int seed = Seed;
+            double n = .7*V(wx*.17+61,wz*.17-23,seed+11)
+                + .3*V(wx*.6,wz*.6,seed+12)
+                + (V(wx*2.6,wz*2.6,seed+13)-.5)*.14;
+            return SStep(.56,.76,n)*Math.Min(1,DirtAmount);
+        }
+
+        static double[] LegacyGroundColor(double wx, double wz)
+        {
+            var c = Mix(RawLegacyColor(wx,wz),LegacyD,DirtAt(wx,wz)*.7);
+            double dx=wx-ShowX,dz=wz-ShowZ;
+            if (dx*dx+dz*dz > (7.2+2)*(7.2+2)) return c;
+            double n=(V(wx*.9,wz*.9,31)-.5)*1.6;
+            double d=Math.Sqrt(dx*.85*dx*.85+dz*1.15*dz*1.15)+n;
+            double w=1-SStep(7.2-2.6,7.2,d);
+            double ring=SStep(7.2-1,7.2,d)*(1-SStep(7.2,7.2+1.2,d));
+            return Mix(Mix(c,C(86,64,92),w*.8),LegacyD,ring*.55);
+        }
 
         public static void Init(PlateBake plb, RefBake refb)
         {
@@ -182,7 +310,7 @@ namespace TiltedKnight.World
                 for (int i = 0; i < WW; i++)
                 {
                     double wx = X0 + (double)(i + i0) / DR, wz = Z0 + (double)(j + j0) / DR;
-                    d[j * WW + i] = (float)((Math.Abs(wx - ShowX) < 30 && Math.Abs(wz - ShowZ) < 30 && RefSoilAt(wx, wz) > .5) ? 0 : INF);
+                    d[j * WW + i] = (float)((Math.Abs(wx - ShowX) < 30 && Math.Abs(wz - ShowZ) < 30 && DirtAt(wx, wz) > .5) ? 0 : INF);
                 }
             for (int j = 0; j < WH; j++)
                 for (int i = 0; i < WW; i++)
@@ -304,7 +432,7 @@ namespace TiltedKnight.World
         public static void VegetationSample(double wx, double wz, out double soil, out double path, out double forestWeight)
         {
             if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
-            soil = RefSoilAt(wx, wz);
+            soil = DirtAt(wx, wz);
             forestWeight = ForestWeight(wx, wz);
             var p = PlateAt(wx - ShowX, wz - ShowZ);
             double valid = p[3];
@@ -325,6 +453,7 @@ namespace TiltedKnight.World
         public static double[] Color(double wx, double wz)
         {
             if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
+            if (LookPreset != 0) return LegacyGroundColor(wx, wz);
             int s = Seed;
             var c0 = ColorProc(wx, wz);
             var P0 = PlateAt(wx - ShowX, wz - ShowZ); double vv = P0[3];
