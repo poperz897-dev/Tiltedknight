@@ -173,7 +173,7 @@ namespace TiltedKnight.MapPreview
             UpdateProjectionMatrices();
         }
 
-        Vector2 ProjectAtPitch(Vector3 world, float angle)
+        Vector3 ProjectAtPitch(Vector3 world, float angle)
         {
             float a = angle * Mathf.Deg2Rad;
             float sn = Mathf.Sin(a), cs = Mathf.Cos(a);
@@ -183,8 +183,8 @@ namespace TiltedKnight.MapPreview
             float vertical = dy * cs + dz * sn;
             float focal = (cam.pixelRect.height * 0.5f) / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f);
             Rect r = cam.pixelRect;
-            return new Vector2(r.xMin + r.width * 0.5f + (world.x - cp.x) * focal / depth,
-                r.yMin + r.height * 0.5f + vertical * focal / depth);
+            return new Vector3(r.xMin + r.width * 0.5f + (world.x - cp.x) * focal / depth,
+                r.yMin + r.height * 0.5f + vertical * focal / depth, depth);
         }
 
         public Vector3 ProjectWorldToScreen(Vector3 world)
@@ -195,10 +195,10 @@ namespace TiltedKnight.MapPreview
                 return floorPoint;
             Vector3 ground = new Vector3(world.x, 0f, world.z);
             Vector3 floorGround = cam.WorldToScreenPoint(ground);
-            Vector2 wallPoint = ProjectAtPitch(world, wallPitch);
-            Vector2 wallGround = ProjectAtPitch(ground, wallPitch);
+            Vector3 wallPoint = ProjectAtPitch(world, wallPitch);
+            Vector3 wallGround = ProjectAtPitch(ground, wallPitch);
             return new Vector3(floorGround.x + wallPoint.x - wallGround.x,
-                floorGround.y + wallPoint.y - wallGround.y, floorPoint.z);
+                floorGround.y + wallPoint.y - wallGround.y, floorGround.z + wallPoint.z - wallGround.z);
         }
 
         bool hiOn = true;

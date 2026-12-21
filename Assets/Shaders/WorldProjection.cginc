@@ -11,10 +11,9 @@ float4 TK_ProjectClip(float3 worldPosition)
     float4 floorGround = mul(_TKFloorVP, ground);
     float4 wallPoint = mul(_TKWallVP, float4(worldPosition, 1.0));
     float4 wallGround = mul(_TKWallVP, ground);
-    float2 ndc = floorGround.xy / max(floorGround.w, 0.000001)
-               + wallPoint.xy / max(wallPoint.w, 0.000001)
-               - wallGround.xy / max(wallGround.w, 0.000001);
-    floorPoint.xy = ndc * floorPoint.w;
-    return floorPoint;
+    float3 ndc = floorGround.xyz / max(floorGround.w, 0.000001)
+               + wallPoint.xyz / max(wallPoint.w, 0.000001)
+               - wallGround.xyz / max(wallGround.w, 0.000001);
+    return float4(ndc * floorGround.w, floorGround.w);
 }
 #endif

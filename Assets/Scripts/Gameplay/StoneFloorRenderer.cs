@@ -64,6 +64,9 @@ namespace TiltedKnight.MapPreview
             if (shader == null) shader = Shader.Find("Sprites/Default");
             if (shader == null) shader = Shader.Find("Unlit/Texture");
             material = new Material(shader) { mainTexture = atlas, name = "Original Stone Floor Atlas" };
+            material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite", 0);
             material.renderQueue = 2450;
             surface = new GameObject("Original stone floor");
             surface.transform.SetParent(transform, false);
