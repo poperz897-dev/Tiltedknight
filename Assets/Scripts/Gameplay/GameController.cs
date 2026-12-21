@@ -156,7 +156,8 @@ namespace TiltedKnight.Gameplay
             if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
             if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
 
-            if (Input.GetMouseButtonDown(0)) { downValid = !over; if (downValid) { downPos = m; downHit = PickAt(m); } }
+            if (Input.GetMouseButtonDown(0) && rig != null) rig.TryBeginPropDrag(m, over);
+            if (Input.GetMouseButtonDown(0)) { downValid = !over && (rig == null || !rig.propDragging); if (downValid) { downPos = m; downHit = PickAt(m); } }
             if (Input.GetMouseButtonUp(0) && downValid)
             {
                 downValid = false;
@@ -304,6 +305,13 @@ namespace TiltedKnight.Gameplay
             if (painted != W.COVER) W.SetCover(painted);
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
+            if (rig != null && rig.propsRoot != null)
+            {
+                bool propsOn = GUILayout.Toggle(rig.propsRoot.gameObject.activeSelf, " Preview world props");
+                if (propsOn != rig.propsRoot.gameObject.activeSelf) rig.propsRoot.gameObject.SetActive(propsOn);
+                rig.propsLocked = GUILayout.Toggle(rig.propsLocked, " Lock world props (clicks pass through)");
+                GUILayout.Label("Unlock props, then drag a prop with the left mouse button.");
+            }
             if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
 
             GUILayout.Space(6); GUILayout.Label("View angles");
