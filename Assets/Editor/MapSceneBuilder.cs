@@ -33,7 +33,7 @@ namespace TiltedKnight.EditorTools
                 // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v11_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v12_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -148,12 +148,15 @@ namespace TiltedKnight.EditorTools
                 // Player builds cannot use the AssetDatabase fallback used below in the Editor.
                 Texture2D runtimeMobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
                 Texture2D runtimeTileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+                Shader runtimeProjectColorShader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader");
                 if (sceneController != null)
                 {
                     if (sceneController.mobSheet != runtimeMobSheet)
                     { sceneController.mobSheet = runtimeMobSheet; changed = true; }
                     if (sceneController.tileAtlas != runtimeTileAtlas)
                     { sceneController.tileAtlas = runtimeTileAtlas; changed = true; }
+                    if (sceneController.projectColorShader != runtimeProjectColorShader)
+                    { sceneController.projectColorShader = runtimeProjectColorShader; changed = true; }
                 }
 
                 MapData sourceMapData = null;
@@ -257,8 +260,8 @@ namespace TiltedKnight.EditorTools
                     if (sceneScatter != null && sceneScatter.player != null)
                     { sceneScatter.player = null; changed = true; }
 
-                    Texture2D mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
-                    Texture2D tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+                    Texture2D mobSheet = runtimeMobSheet;
+                    Texture2D tileAtlas = runtimeTileAtlas;
                     if (sceneController != null && sceneController.gameObject != sceneRig.gameObject)
                     {
                         UnityEngine.Object.DestroyImmediate(sceneController, true);
@@ -282,6 +285,8 @@ namespace TiltedKnight.EditorTools
                         { sceneController.mobSheet = mobSheet; changed = true; }
                         if (sceneController.tileAtlas != tileAtlas)
                         { sceneController.tileAtlas = tileAtlas; changed = true; }
+                        if (sceneController.projectColorShader != runtimeProjectColorShader)
+                        { sceneController.projectColorShader = runtimeProjectColorShader; changed = true; }
                     }
                 }
 
@@ -776,6 +781,8 @@ namespace TiltedKnight.EditorTools
                 throw new InvalidOperationException("Required Assets/Art/Extracted/Sheets/tile_atlas.png is missing; the old stone floor cannot render.");
             if (AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png") == null)
                 throw new InvalidOperationException("Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing; slime animations cannot render.");
+            if (AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader") == null)
+                throw new InvalidOperationException("Required Assets/Shaders/ProjectColor.shader is missing; dynamic walls, debris and turrets cannot render.");
 
             var sprites = new Dictionary<string,Sprite>(data.types.Length);
             var types = new Dictionary<string,PropType>(data.types.Length);
@@ -1058,8 +1065,9 @@ namespace TiltedKnight.EditorTools
                 // map editor independent; player-follow can be enabled when gameplay is added.
                 rig.follow = null;
                 var controller = camGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
-                controller.mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png");
-                controller.tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+                controller.mobSheet = runtimeMobSheet;
+                controller.tileAtlas = runtimeTileAtlas;
+                controller.projectColorShader = runtimeProjectColorShader;
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
