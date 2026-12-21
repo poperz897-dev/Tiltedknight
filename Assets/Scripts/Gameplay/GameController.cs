@@ -261,8 +261,9 @@ namespace TiltedKnight.Gameplay
             foreach (var turret in W.turrets)
             {
                 float depth;
-                if (ProjectedBoxHit(m, (float)turret.x - .46f, 0f, (float)turret.z - .46f,
-                    (float)turret.x + .46f, .98f + (float)GameWorld.TL + .27f, (float)turret.z + .46f, out depth, TiltedKnight.World.GroundElevation.YAt(turret.x + .5, turret.z + .5, W.COVER))
+                float baseY = TiltedKnight.World.GroundElevation.YAt(turret.x + .5, turret.z + .5, W.COVER);
+                if (ProjectedBoxHit(m, (float)turret.x - .46f, baseY, (float)turret.z - .46f,
+                    (float)turret.x + .46f, baseY + .98f + (float)GameWorld.TL + .27f, (float)turret.z + .46f, out depth, baseY)
                     && depth < bestDepth)
                 { p = new Pick { tur = turret }; bestDepth = depth; }
             }

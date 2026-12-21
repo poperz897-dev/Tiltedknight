@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TiltedKnight.Core;
 using UnityEngine;
 using TiltedKnight.World;
+using TiltedKnight.MapPreview;
 
 namespace TiltedKnight.Gameplay
 {
@@ -17,7 +18,7 @@ namespace TiltedKnight.Gameplay
     /// </summary>
     public class TurretRenderer : MonoBehaviour
     {
-        public GameWorld world; public Camera cam;
+        public GameWorld world; public Camera cam; public MapCameraRig rig;
         const double L = GameWorld.TL;
         Mesh mo, ma;
         readonly List<Vector3> ov = new List<Vector3>(), av = new List<Vector3>(); readonly List<Color32> oc = new List<Color32>(), ac = new List<Color32>(); readonly List<Vector2> ouv = new List<Vector2>(), auv = new List<Vector2>(); readonly List<int> ot = new List<int>(), at_ = new List<int>();
@@ -205,7 +206,10 @@ namespace TiltedKnight.Gameplay
         void LateUpdate()
         {
             if (world == null || cam == null) return;
-            cp = cam.transform.position; cr = cam.transform.right; cu = cam.transform.up;
+            if (rig == null && cam != null) rig = cam.GetComponent<MapCameraRig>();
+            cp = rig != null ? rig.WallCameraPosition : cam.transform.position;
+            cr = Vector3.right;
+            cu = rig != null ? Quaternion.Euler(rig.wallPitch, 0f, 0f) * Vector3.up : cam.transform.up;
             ov.Clear(); oc.Clear(); ouv.Clear(); ot.Clear(); av.Clear(); ac.Clear(); auv.Clear(); at_.Clear();
             foreach (var t in world.turrets)
             {
