@@ -11,7 +11,7 @@ namespace TiltedKnight.World
     /// </summary>
     public static class BiomeWorld
     {
-        public const int Seed = 11;                       // PG.seed
+        public static int Seed = 11;                     // PG.seed
         public const int X0 = -320, Z0 = -320, MapW = 640, MapH = 640;
         public const int NB = 5, Forest = 0, Ice = 1, Desert = 2, Mush = 3, Cave = 4;
         public static readonly string[] Names = { "Green Forest", "Frozen Tundra", "Sun-baked Desert", "Glowcap Hollow", "Underground (coming soon)" };
@@ -45,6 +45,14 @@ namespace TiltedKnight.World
             for (int i = 0; i < NB; i++) { double w = 1 - SStep(0, BioBlend, d[i] - dm); bw[i] = w; sum += w; }
             for (int i = 0; i < NB; i++) bw[i] /= sum;
             return best;
+        }
+
+        public static void SetSeed(int seed)
+        {
+            if (Seed == seed) return;
+            Seed = seed;
+            biomeJumpPoints = null;
+            SnowReset();
         }
 
         [ThreadStatic] static double[] scratch;

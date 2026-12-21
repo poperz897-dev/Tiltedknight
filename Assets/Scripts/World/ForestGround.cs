@@ -28,7 +28,7 @@ namespace TiltedKnight.World
     /// </summary>
     public static class ForestGround
     {
-        const int Seed = 11;                                   // PG.seed
+        static int Seed { get { return BiomeWorld.Seed; } } // PG.seed
         const double ShowX = 6, ShowZ = -16;                   // SHOW (grove centre)
         const int X0 = BiomeWorld.X0, Z0 = BiomeWorld.Z0, MapW = BiomeWorld.MapW, MapH = BiomeWorld.MapH;
 

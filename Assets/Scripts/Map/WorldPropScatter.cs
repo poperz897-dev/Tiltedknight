@@ -60,79 +60,79 @@ namespace TiltedKnight.MapPreview
         };
         static readonly Choice[][] Tables={
             new Choice[]{
-                new Choice("tree_a",TreeK,2,2.3f),new Choice("tree_b",TreeK,2,2.3f),
-                new Choice("stump",.0055f,1,1.3f),new Choice("log",.0055f,.8f,1.7f),new Choice("hollow",.0055f,.45f,1.4f),
-                new Choice("berry_bush_small",.0075f,1,1.4f),new Choice("berry_bush_small_mirror",.0075f,1,1.4f),
-                new Choice("berry_bush_double",.0075f,.55f,1.9f),new Choice("berry_bush_double_mirror",.0075f,.55f,1.9f),
-                new Choice("special_bush_a_r3c3",.0038f,.9f,1),new Choice("special_bush_a_r4c4",.0038f,.8f,1),
-                new Choice("special_bush_b_r1c1",.0038f,.8f,1),new Choice("special_bush_b_r2c1",.0038f,.7f,1),
-                new Choice("special_bush_a_r2c4",.0038f,.6f,1),new Choice("special_bush_a_r3c1",.0038f,.6f,1),
-                new Choice("mushroom_group_left",.0021f,.45f,1.3f),new Choice("mushroom_group_right",.0023,.4,1),
-                new Choice("stepstone_2",.0058f,.3f,.9f),new Choice("stepstone_4",.0045f,.3f,.9f),new Choice("terrain_rock_slab",.0011f,.35f,1.6f)
+                new Choice("tree_a",TreeK,2,2.3),new Choice("tree_b",TreeK,2,2.3),
+                new Choice("stump",.0055,1,1.3),new Choice("log",.0055,.8,1.7),new Choice("hollow",.0055,.45,1.4),
+                new Choice("berry_bush_small",.0075,1,1.4),new Choice("berry_bush_small_mirror",.0075,1,1.4),
+                new Choice("berry_bush_double",.0075,.55,1.9),new Choice("berry_bush_double_mirror",.0075,.55,1.9),
+                new Choice("special_bush_a_r3c3",.0038,.9,1),new Choice("special_bush_a_r4c4",.0038,.8,1),
+                new Choice("special_bush_b_r1c1",.0038,.8,1),new Choice("special_bush_b_r2c1",.0038,.7,1),
+                new Choice("special_bush_a_r2c4",.0038,.6,1),new Choice("special_bush_a_r3c1",.0038,.6,1),
+                new Choice("mushroom_group_left",.0021,.45,1.3),new Choice("mushroom_group_right",.0023,.4,1),
+                new Choice("stepstone_2",.0058,.3,.9),new Choice("stepstone_4",.0045,.3,.9),new Choice("terrain_rock_slab",.0011,.35,1.6)
             },
             new Choice[]{
-                new Choice("snow_bush",.0075f,1.3f,1.1f),new Choice("snow_ice_rocks",.0085f,1.2f,1.6f),new Choice("snow_ice_spires",.009f,1.1f,1.1f),
-                new Choice("special_bush_a_r3c3",.0038f,.3f,1,"frost"),new Choice("special_bush_b_r1c1",.0038f,.25f,1,"frost"),
-                new Choice("stump",.0055f,.35f,1.3f,"frost"),new Choice("log",.0055f,.3f,1.7f,"frost"),
-                new Choice("terrain_rock_slab",.0012f,.5f,1.7f,"frostRock"),new Choice("stepstone_2",.0058f,.4f,.9f,"frostRock"),
-                new Choice("stepstone_5",.008f,.3f,.6f,"frostRock")
+                new Choice("snow_bush",.0075,1.3,1.1),new Choice("snow_ice_rocks",.0085,1.2,1.6),new Choice("snow_ice_spires",.009,1.1,1.1),
+                new Choice("special_bush_a_r3c3",.0038,.3,1,"frost"),new Choice("special_bush_b_r1c1",.0038,.25,1,"frost"),
+                new Choice("stump",.0055,.35,1.3,"frost"),new Choice("log",.0055,.3,1.7,"frost"),
+                new Choice("terrain_rock_slab",.0012,.5,1.7,"frostRock"),new Choice("stepstone_2",.0058,.4,.9,"frostRock"),
+                new Choice("stepstone_5",.008,.3,.6,"frostRock")
             },
             new Choice[]{
-                new Choice("cactus_tall_branching",.0095f,1.1f,.9f),new Choice("cactus_round_flowering",.008f,.8f,1),
-                new Choice("cactus_prickly_pear",.0085f,.9f,1.1f),new Choice("bones_horned_skull",.0075f,.3f,1.3f),
-                new Choice("bones_horned_skull_variant",.0075f,.3f,1.3f),new Choice("bones_ribcage",.0075f,.25f,1.4f),
-                new Choice("bones_ribcage_skull",.0072f,.22f,1.5f),new Choice("bones_ribcage_skull_variant",.007f,.22f,1.5f),
-                new Choice("bones_ribcage_variant",.0075f,.25f,1.4f),
-                new Choice("special_bush_a_r3c3",.0038f,.45f,1,"scorch"),new Choice("special_bush_b_r1c1",.0038f,.4f,1,"scorch"),
-                new Choice("stump",.0055f,.4f,1.3f,"bleach"),new Choice("log",.0055f,.35f,1.7f,"bleach"),
-                new Choice("terrain_rock_slab",.0012f,.8f,1.7f,"sandrock"),new Choice("stepstone_2",.0058f,.5f,.9f,"sandrock"),
-                new Choice("stepstone_5",.008f,.4f,.6f,"sandrock")
+                new Choice("cactus_tall_branching",.0095,1.1,.9),new Choice("cactus_round_flowering",.008,.8,1),
+                new Choice("cactus_prickly_pear",.0085,.9,1.1),new Choice("bones_horned_skull",.0075,.3,1.3),
+                new Choice("bones_horned_skull_variant",.0075,.3,1.3),new Choice("bones_ribcage",.0075,.25,1.4),
+                new Choice("bones_ribcage_skull",.0072,.22,1.5),new Choice("bones_ribcage_skull_variant",.007,.22,1.5),
+                new Choice("bones_ribcage_variant",.0075,.25,1.4),
+                new Choice("special_bush_a_r3c3",.0038,.45,1,"scorch"),new Choice("special_bush_b_r1c1",.0038,.4,1,"scorch"),
+                new Choice("stump",.0055,.4,1.3,"bleach"),new Choice("log",.0055,.35,1.7,"bleach"),
+                new Choice("terrain_rock_slab",.0012,.8,1.7,"sandrock"),new Choice("stepstone_2",.0058,.5,.9,"sandrock"),
+                new Choice("stepstone_5",.008,.4,.6,"sandrock")
             },
             new Choice[]{
-                new Choice("mushroom_blue",.0078f,1.3f,1.4f),new Choice("mushrooms_pink_cluster",.0075f,1.1f,1.4f),
-                new Choice("mushrooms_purple_orange_cluster",.0078f,1.1f,1.5f),
-                new Choice("mushroom_group_left",.0023f,.45f,1.4f,"blueCap"),new Choice("mushroom_group_right",.0025f,.4f,1,"purpCap"),
-                new Choice("crystals_purple",.0062f,.3f,1),new Choice("special_bush_a_r3c3",.0038f,.4f,1,"violet"),
-                new Choice("stump",.0055f,.3f,1.3f,"violetWood"),new Choice("terrain_rock_slab",.0011f,.35f,1.6f,"violetRock"),
-                new Choice("stepstone_2",.0058f,.3f,.9f,"violetRock")
+                new Choice("mushroom_blue",.0078,1.3,1.4),new Choice("mushrooms_pink_cluster",.0075,1.1,1.4),
+                new Choice("mushrooms_purple_orange_cluster",.0078,1.1,1.5),
+                new Choice("mushroom_group_left",.0023,.45,1.4,"blueCap"),new Choice("mushroom_group_right",.0025,.4,1,"purpCap"),
+                new Choice("crystals_purple",.0062,.3,1),new Choice("special_bush_a_r3c3",.0038,.4,1,"violet"),
+                new Choice("stump",.0055,.3,1.3,"violetWood"),new Choice("terrain_rock_slab",.0011,.35,1.6,"violetRock"),
+                new Choice("stepstone_2",.0058,.3,.9,"violetRock")
             },
             new Choice[]{
-                new Choice("crystals_amber_blue",.0072f,1.2f,1.2f),new Choice("crystals_purple",.0068f,1.2f,1.1f),
-                new Choice("crystals_turquoise_purple",.0068f,1.2f,1.2f),new Choice("terrain_rock_slab",.0012f,1.1f,1.7f,"cave"),
-                new Choice("stepstone_2",.0058f,.8f,.9f,"cave"),new Choice("stepstone_4",.0045f,.8f,.9f,"cave"),
-                new Choice("stepstone_5",.008f,.6f,.6f,"cave"),new Choice("stump",.0055f,.25f,1.3f,"cave"),
-                new Choice("mushroom_group_left",.0021f,.35f,1.3f,"caveCap")
+                new Choice("crystals_amber_blue",.0072,1.2,1.2),new Choice("crystals_purple",.0068,1.2,1.1),
+                new Choice("crystals_turquoise_purple",.0068,1.2,1.2),new Choice("terrain_rock_slab",.0012,1.1,1.7,"cave"),
+                new Choice("stepstone_2",.0058,.8,.9,"cave"),new Choice("stepstone_4",.0045,.8,.9,"cave"),
+                new Choice("stepstone_5",.008,.6,.6,"cave"),new Choice("stump",.0055,.25,1.3,"cave"),
+                new Choice("mushroom_group_left",.0021,.35,1.3,"caveCap")
             }
         };
         static readonly SceneItem[][][] Poi={
             new SceneItem[][]{
-                new SceneItem[]{new SceneItem("item_vine_crate",0,0,.0056f),new SceneItem("item_coin",-.9f,.8f,.0036f),
-                    new SceneItem("item_coin",-.3f,1.1f,.0036f),new SceneItem("item_coin",.4f,.9f,.0036f),
-                    new SceneItem("log",1.9f,-.5f,.0055f),new SceneItem("item_apple",-1.6f,.4f,.004f)},
-                new SceneItem[]{new SceneItem("item_potion_health",0,0,.0027f),new SceneItem("stump",-1.3f,.2f,.0055f),new SceneItem("item_apple",.9f,.5f,.004f)}
+                new SceneItem[]{new SceneItem("item_vine_crate",0,0,.0056),new SceneItem("item_coin",-.9,.8,.0036),
+                    new SceneItem("item_coin",-.3,1.1,.0036),new SceneItem("item_coin",.4,.9,.0036),
+                    new SceneItem("log",1.9,-.5,.0055),new SceneItem("item_apple",-1.6,.4,.004)},
+                new SceneItem[]{new SceneItem("item_potion_health",0,0,.0027),new SceneItem("stump",-1.3,.2,.0055),new SceneItem("item_apple",.9,.5,.004)}
             },
             new SceneItem[][]{
-                new SceneItem[]{new SceneItem("snow_ice_rocks",0,0,.0085f),new SceneItem("item_flame_gem",0,-.4f,.0048f),
-                    new SceneItem("snow_ice_spires",2.2f,.6f,.009f),new SceneItem("snow_bush",-2f,.7f,.0075f)},
-                new SceneItem[]{new SceneItem("item_vine_crate",0,0,.0056f,"frost"),new SceneItem("item_coin",-.9f,.9f,.0036f),
-                    new SceneItem("item_coin",.6f,1f,.0036f),new SceneItem("snow_bush",2f,.3f,.0075f)}
+                new SceneItem[]{new SceneItem("snow_ice_rocks",0,0,.0085),new SceneItem("item_flame_gem",0,-.4,.0048),
+                    new SceneItem("snow_ice_spires",2.2,.6,.009),new SceneItem("snow_bush",-2,.7,.0075)},
+                new SceneItem[]{new SceneItem("item_vine_crate",0,0,.0056,"frost"),new SceneItem("item_coin",-.9,.9,.0036),
+                    new SceneItem("item_coin",.6,1,.0036),new SceneItem("snow_bush",2,.3,.0075)}
             },
             new SceneItem[][]{
-                new SceneItem[]{new SceneItem("bones_ribcage_skull",0,0,.0072f),new SceneItem("item_vine_crate",2.2f,.4f,.0056f,"bleach"),
-                    new SceneItem("item_potion_health",-1.8f,.5f,.0027f),new SceneItem("item_coin",.3f,1.3f,.0036f)},
-                new SceneItem[]{new SceneItem("bones_horned_skull",0,0,.0075f),new SceneItem("cactus_tall_branching",2.2f,-.2f,.0095f),
-                    new SceneItem("item_coin",-.8f,.9f,.0036f),new SceneItem("item_coin",-.2f,1.2f,.0036f),new SceneItem("item_coin",.5f,1f,.0036f)}
+                new SceneItem[]{new SceneItem("bones_ribcage_skull",0,0,.0072),new SceneItem("item_vine_crate",2.2,.4,.0056,"bleach"),
+                    new SceneItem("item_potion_health",-1.8,.5,.0027),new SceneItem("item_coin",.3,1.3,.0036)},
+                new SceneItem[]{new SceneItem("bones_horned_skull",0,0,.0075),new SceneItem("cactus_tall_branching",2.2,-.2,.0095),
+                    new SceneItem("item_coin",-.8,.9,.0036),new SceneItem("item_coin",-.2,1.2,.0036),new SceneItem("item_coin",.5,1,.0036)}
             },
             new SceneItem[][]{
-                new SceneItem[]{new SceneItem("mushrooms_pink_cluster",-2.4f,-.5f,.0075f),new SceneItem("creature_mushroom",0,0,.0045f),
-                    new SceneItem("creature_mushroom",2.3f,.7f,.0045f),new SceneItem("item_flame_gem",.8f,1.4f,.0048f)},
-                new SceneItem[]{new SceneItem("mushroom_blue",2.4f,.1f,.0078f),new SceneItem("creature_mushroom",0,0,.0045f),
-                    new SceneItem("item_potion_health",-1.3f,.9f,.0027f)}
+                new SceneItem[]{new SceneItem("mushrooms_pink_cluster",-2.4,-.5,.0075),new SceneItem("creature_mushroom",0,0,.0045),
+                    new SceneItem("creature_mushroom",2.3,.7,.0045),new SceneItem("item_flame_gem",.8,1.4,.0048)},
+                new SceneItem[]{new SceneItem("mushroom_blue",2.4,.1,.0078),new SceneItem("creature_mushroom",0,0,.0045),
+                    new SceneItem("item_potion_health",-1.3,.9,.0027)}
             },
             new SceneItem[][]{
-                new SceneItem[]{new SceneItem("crystals_amber_blue",-2.2f,-.1f,.0072f),new SceneItem("item_vine_crate",0,0,.0056f,"cave"),
-                    new SceneItem("item_coin",-.9f,.9f,.0036f),new SceneItem("item_flame_gem",1.5f,.6f,.0048f),
-                    new SceneItem("crystals_purple",2.7f,-.2f,.0068f)}
+                new SceneItem[]{new SceneItem("crystals_amber_blue",-2.2,-.1,.0072),new SceneItem("item_vine_crate",0,0,.0056,"cave"),
+                    new SceneItem("item_coin",-.9,.9,.0036),new SceneItem("item_flame_gem",1.5,.6,.0048),
+                    new SceneItem("crystals_purple",2.7,-.2,.0068)}
             }
         };
         static readonly Dictionary<string,int> Caps=new Dictionary<string,int>{
@@ -212,7 +212,7 @@ namespace TiltedKnight.MapPreview
                     if(!far)continue;
                     camps.Add(new[]{x,z});made++;
                     foreach(var item in scenes[scene])
-                        Place(item.VariantId,item.id,x+item.dx,z+item.dz,item.k*(Cutouts.Contains(item.id)?CutoutScale:1f),.6f);
+                        Place(item.VariantId,item.id,x+item.dx,z+item.dz,item.k*(Cutouts.Contains(item.id)?CutoutScale:1),.6);
                 }
             }
 
@@ -261,7 +261,7 @@ namespace TiltedKnight.MapPreview
                     if(Math.Sqrt(dx*dx+dz*dz)<(p.radius>0?p.radius:1)+chosen.radius+.9)ok=false;
                 });
                 if(!ok)continue;
-                Place(chosen.VariantId,chosen.id,site.x,site.z,chosen.k*(Cutouts.Contains(chosen.id)?CutoutScale:1f),chosen.radius*(Cutouts.Contains(chosen.id)?1.3f:1f));
+                Place(chosen.VariantId,chosen.id,site.x,site.z,chosen.k*(Cutouts.Contains(chosen.id)?CutoutScale:1),chosen.radius*(Cutouts.Contains(chosen.id)?1.3:1));
             }
 
             int rendered=0;
@@ -278,7 +278,7 @@ namespace TiltedKnight.MapPreview
         }
 
         bool TreeTouchesPath(double x,double z)
-        {return PathAt(x+1.7f,z)>.1||PathAt(x-1.7f,z)>.1||PathAt(x,z+1.3f)>.1||PathAt(x,z-1.3f)>.1;}
+        {return PathAt(x+1.7,z)>.1||PathAt(x-1.7,z)>.1||PathAt(x,z+1.3)>.1||PathAt(x,z-1.3)>.1;}
 
         double PathAt(double x,double z)
         {double soil,path,forest;ForestGround.VegetationSample(x,z,out soil,out path,out forest);return path;}
