@@ -78,6 +78,7 @@ namespace TiltedKnight.MapPreview
             // Renderer.bounds overrides are runtime-only in Unity scenes. Reapply
             // them after the generated scene has loaded, before the first camera draw.
             RefreshBrowserProjectionBounds();
+            ApplyBrowserDrawOrder();
             if (cam != null) cam.useOcclusionCulling = false;
             UpdateProjectionMatrices();
         }
@@ -89,6 +90,35 @@ namespace TiltedKnight.MapPreview
             bool startupScan = Time.frameCount < 120 && Time.frameCount % 10 == 0;
             if (startupScan || Time.frameCount % 30 == 0)
                 RefreshBrowserProjectionBounds();
+        }
+
+        /// <summary>
+        /// The browser paints the ground first and everything else on top of it. The ground must
+        /// therefore not write depth, or it cuts off the part of each billboard below its pivot.
+        /// Also repairs prop sprites left without a material by the earlier scene migration.
+        /// </summary>
+        void ApplyBrowserDrawOrder()
+        {
+            var ground = GameObject.Find("Ground");
+            if (ground != null)
+                foreach (var r in ground.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var m = r.sharedMaterial;
+                    if (m == null) continue;
+                    m.SetFloat("_ZWrite", 0f);
+                    m.renderQueue = 1990;
+                    // sortingOrder survives the palette overlay's material swap.
+                    r.sortingOrder = r.transform.parent.name == "Ground_hi" ? -32001 : -32002;
+                }
+
+            if (propsRoot == null) return;
+            Material spriteMaterial = null;
+            foreach (var sr in propsRoot.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (sr.sharedMaterial != null) continue;
+                if (spriteMaterial == null) spriteMaterial = new Material(Shader.Find("Sprites/Default"));
+                sr.sharedMaterial = spriteMaterial;
+            }
         }
 
         void RefreshBrowserProjectionBounds()
