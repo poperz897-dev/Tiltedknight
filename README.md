@@ -43,7 +43,7 @@ The menu contains Mine, Walls, Hit and Turret tools; crumble settings; turret an
 - Painted-ground colour/seed controls, browser-equivalent ground colour maths, full-map colour updates, terrain dip and snow height.
 - Floor-camera sprite billboards for world props and slimes, matching the browser's screen-facing drawing.
 
-The Unity menu uses IMGUI, so it is functional but not styled like the browser's responsive HTML menu. The optional black-and-white floor design mode is intentionally excluded.
+The Unity menu uses IMGUI, so it is functional but not styled like the browser's responsive HTML menu. The old stone-floor settings include both the original stone atlas and the browser's black-and-white outline mode.
 
 ## Adding your own prop images
 
@@ -59,7 +59,7 @@ Then use **Add image…** in the game menu to load them.
 
 The original baked ground includes its hand-painted decoration layers. The Unity port currently supports the colour/look/seed/clearing/dip/snow controls, but the original browser controls for independently changing **speckles and dots**, **brush strokes**, and **bush group A/B** are not yet independently editable. Those controls require separating the original decoration layers from the bake; drawing another set of marks over the existing detailed art would create duplicates, so the port does not do that.
 
-The stone-floor renderer is a first pass. The original stone-atlas mode and the browser's black-and-white style selector are wired in Unity, but exact stone-floor perspective, one-pixel outline sizing, pit faces and ore overlays still need screenshot comparison in Unity. Alpha-aware sprite picking is implemented but also needs an in-Unity test.
+The stone-floor renderer now contains both browser modes: the original atlas/tint treatment and the black-and-white face outlines with projected one-screen-pixel strokes and ore flecks. These paths have source-level and CI regression checks, but they still need a rendered comparison in Unity 2022.3.62f1. Alpha-aware sprite picking is implemented and also needs an in-Unity interaction test.
 
 ## Automated parity checks
 
@@ -72,6 +72,8 @@ GitHub Actions compares browser output and the C# port for:
 - Forest/world ground colours.
 - Browser `P(x,y,z)` camera projection maths.
 - Floor-camera billboard semantics, alpha-aware prop-hit wiring and readable PNG import settings.
+- Exact browser-to-Unity world-prop tables, biome POI entries, population caps, tint recipes and cutout lists.
+- Both browser stone-floor appearance choices and their projected outline behaviour.
 - Standalone Windows image-picker compilation.
 
 To run the checks locally, use Node.js, Python 3, Playwright Chromium and Mono (`mcs`/`mono`). From the repository root:
