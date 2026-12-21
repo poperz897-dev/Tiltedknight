@@ -692,15 +692,15 @@ namespace TiltedKnight.MapPreview
             }
 
             bool propWasDragging = MoveDraggedProp();
-            bool down = !overUi && !propWasDragging && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2));
-            if (follow != null)
-            {
-                bool left = Input.GetMouseButton(0);
-                if (Input.GetMouseButtonDown(0)) { leftMoved = false; downPx = Input.mousePosition; }
-                if (left && !leftMoved && ((Vector2)Input.mousePosition - downPx).magnitude > 6f) leftMoved = true;   // JS: pd.moved after 6 px
-                if (!left) leftMoved = false;
-                down = !overUi && !propWasDragging && (Input.GetMouseButton(2) || (left && leftMoved));
-            }
+            bool left = Input.GetMouseButton(0);
+            if (Input.GetMouseButtonDown(0)) { leftMoved = false; downPx = Input.mousePosition; }
+            if (left && !leftMoved && ((Vector2)Input.mousePosition - downPx).magnitude > 6f)
+                leftMoved = true;   // WebPreview: left pan begins only after the 6px drag threshold.
+            if (!left) leftMoved = false;
+            // Right mouse remains the browser's heavy-hit action; only left-drag and
+            // middle-drag pan the camera, whether or not a playable player exists.
+            bool down = !overUi && !propWasDragging
+                && (Input.GetMouseButton(2) || (left && leftMoved));
             if (!down) dragging = false;
             else
             {
