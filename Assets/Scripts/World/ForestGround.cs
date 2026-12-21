@@ -38,6 +38,7 @@ namespace TiltedKnight.World
         static byte[] rSoil, rSand, rValid, rGr, rSo, rSa;
         static int rW, rH; static double rX0, rZ0, rCs;
         static bool ready;
+        public static bool IsReady { get { return ready; } }
 
         // ---- dip (clearing is lifted), see buildDip() in the JS ----
         const int DR = 4, DNX = MapW * DR + 1, DNZ = MapH * DR + 1;
@@ -233,9 +234,21 @@ namespace TiltedKnight.World
                 for (int i = 0; i < WW; i++) dipFine[(j + j0) * DNX + i + i0] = f[j * WW + i];
         }
 
+        public static void FlattenDip(double x, double z, double w, double d)
+        {
+            if (!ready || dipFine == null) return;
+            int i0 = Math.Max(0, (int)Math.Floor((x - X0) * DR));
+            int i1 = Math.Min(DNX - 1, (int)Math.Floor((x + w - X0) * DR));
+            int j0 = Math.Max(0, (int)Math.Floor((z - Z0) * DR));
+            int j1 = Math.Min(DNZ - 1, (int)Math.Floor((z + d - Z0) * DR));
+            for (int j = j0; j <= j1; j++)
+                for (int i = i0; i <= i1; i++)
+                    dipFine[j * DNX + i] = 0f;
+        }
+
         public static double DipAt(double wx, double wz)
         {
-            if (!DipOn || DipAmt <= 0) return 0;
+            if (!ready || dipFine == null || !DipOn || DipAmt <= 0) return 0;
             double u = (wx - X0) * DR, v = (wz - Z0) * DR;
             u = Math.Min(DNX - 1.001, Math.Max(0, u)); v = Math.Min(DNZ - 1.001, Math.Max(0, v));
             int i = (int)u, j = (int)v; double fu = u - i, fv = v - j; int k = j * DNX + i;
