@@ -32,6 +32,8 @@ namespace TiltedKnight.MapPreview
         Color32[] groundReferencePixels, mapRatioPixels;
         int bakedMapSeed = int.MinValue, bakedMapSettingsRevision = -1;
         float bakedMapSnow = float.NaN;
+        int buildingMapSeed = int.MinValue, buildingMapSettingsRevision = -1;
+        float buildingMapSnow = float.NaN;
         sealed class GroundRendererState
         {
             public Renderer renderer;
@@ -301,9 +303,13 @@ namespace TiltedKnight.MapPreview
                 && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
                     || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
             bool snowChanged = !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp);
-            bool fullMapColourChanged = mapColorReady && (bakedMapSeed != BiomeWorld.Seed
-                || bakedMapSettingsRevision != ForestGround.SettingsRevision
-                || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp));
+            bool fullMapColourChanged = mapColorReady
+                ? (bakedMapSeed != BiomeWorld.Seed
+                    || bakedMapSettingsRevision != ForestGround.SettingsRevision
+                    || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp))
+                : (mapColorJob != null && (buildingMapSeed != BiomeWorld.Seed
+                    || buildingMapSettingsRevision != ForestGround.SettingsRevision
+                    || !Mathf.Approximately(buildingMapSnow, (float)BiomeWorld.SnowUp)));
             // Only refresh for actual map-colour inputs. renderedSnowUp belongs to the
             // optional L comparison patch and remains NaN while that patch is hidden.
             if (mapOverlayCached && (settingsChanged || seedChanged || fullMapColourChanged))
@@ -449,6 +455,12 @@ namespace TiltedKnight.MapPreview
 
         IEnumerator BuildFullMapRatioTexture()
         {
+            int renderSeed = BiomeWorld.Seed;
+            int renderSettingsRevision = ForestGround.SettingsRevision;
+            float renderSnow = (float)BiomeWorld.SnowUp;
+            buildingMapSeed = renderSeed;
+            buildingMapSettingsRevision = renderSettingsRevision;
+            buildingMapSnow = renderSnow;
             const int baselineSize = 1280;
             const int perTile = 1;
             const int size = 640;
@@ -505,9 +517,9 @@ namespace TiltedKnight.MapPreview
             mapRatioTexture.SetPixels32(ratioPixels);
             mapRatioTexture.Apply(false, false);
             ApplyGroundRatioTexture();
-            bakedMapSeed = BiomeWorld.Seed;
-            bakedMapSettingsRevision = ForestGround.SettingsRevision;
-            bakedMapSnow = (float)BiomeWorld.SnowUp;
+            bakedMapSeed = renderSeed;
+            bakedMapSettingsRevision = renderSettingsRevision;
+            bakedMapSnow = renderSnow;
             mapColorReady = true;
             status = "Full-map palette applied (seed " + bakedMapSeed + ").";
             mapColorJob = null;
