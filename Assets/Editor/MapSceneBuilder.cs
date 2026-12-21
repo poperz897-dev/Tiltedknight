@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v4_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v5_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -111,6 +111,50 @@ namespace TiltedKnight.EditorTools
                             shadowRenderer.sharedMaterial = projectedShadowMaterial;
                             changed = true;
                         }
+                    }
+                }
+
+                // Older generated scenes attached GameController to a placeholder
+                // Player object. Migrate that controller to the camera and remove the
+                // placeholder so the map/editor no longer depends on a player component.
+                MapCameraRig sceneRig = null;
+                TiltedKnight.Gameplay.PlayerController scenePlayer = null;
+                WorldPropScatter sceneScatter = null;
+                TiltedKnight.Gameplay.GameController sceneController = null;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    if (sceneRig == null) sceneRig = root.GetComponentInChildren<MapCameraRig>(true);
+                    if (scenePlayer == null) scenePlayer = root.GetComponentInChildren<TiltedKnight.Gameplay.PlayerController>(true);
+                    if (sceneScatter == null) sceneScatter = root.GetComponentInChildren<WorldPropScatter>(true);
+                    if (sceneController == null) sceneController = root.GetComponentInChildren<TiltedKnight.Gameplay.GameController>(true);
+                }
+
+                bool hasPlayablePlayer = scenePlayer != null && scenePlayer.gameplayEnabled
+                    && scenePlayer.isActiveAndEnabled && scenePlayer.gameObject.activeInHierarchy;
+                if (sceneRig != null && !hasPlayablePlayer)
+                {
+                    if (sceneRig.follow != null) { sceneRig.follow = null; changed = true; }
+                    if (sceneRig.enablePlayerFollow) { sceneRig.enablePlayerFollow = false; changed = true; }
+                    if (sceneScatter != null && sceneScatter.player != null)
+                    { sceneScatter.player = null; changed = true; }
+
+                    Texture2D mobSheet = sceneController != null ? sceneController.mobSheet : null;
+                    if (sceneController != null && sceneController.gameObject != sceneRig.gameObject)
+                    {
+                        UnityEngine.Object.DestroyImmediate(sceneController, true);
+                        sceneController = null;
+                        changed = true;
+                    }
+                    if (scenePlayer != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(scenePlayer.gameObject, true);
+                        changed = true;
+                    }
+                    if (sceneRig.GetComponent<TiltedKnight.Gameplay.GameController>() == null)
+                    {
+                        var controller = sceneRig.gameObject.AddComponent<TiltedKnight.Gameplay.GameController>();
+                        controller.mobSheet = mobSheet;
+                        changed = true;
                     }
                 }
 
