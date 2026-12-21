@@ -163,6 +163,15 @@ def main() -> None:
         errors.append("The full camera record must be checked for non-finite values.")
     if "TK_MapVisualFix_v13_" not in builder:
         errors.append("Existing generated scenes must run the current source-reference migration.")
+    migration_start = builder.find("static bool MigrateExistingGeneratedScene()")
+    migration_end = builder.find("static void Build(bool interactive)", migration_start)
+    migration = builder[migration_start:migration_end] if migration_start >= 0 and migration_end > migration_start else ""
+    if not (
+        "EditorBuildSettings.scenes" in migration
+        and "new EditorBuildSettingsScene(ScenePath, true)" in migration
+        and "if (!sceneInBuild)" in migration
+    ):
+        errors.append("Existing generated map scenes must be enabled in Unity Build Settings during migration.")
 
     print(f"Checked {low_count} low-tier tiles covering {width * height - missing_low}/{width * height} world cells "
           f"and {high_count} high-tier tiles covering {covered_hi}/{high_bounds_area} cells.")
