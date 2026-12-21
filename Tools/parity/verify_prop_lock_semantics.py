@@ -88,6 +88,13 @@ checks = {
         and "dragPolicy.fixedWorldProp = !IsBrowserShowcaseProp" in builder,
     "regenerated biome props are explicitly fixed":
         "dragPolicy.fixedWorldProp = true;" in scatter,
+    "baked showcase props and their shadows are classified separately":
+        "bakedShowcaseProps.Add(child.gameObject);" in scatter
+        and "bakedShowcaseShadows.Add(shadow.gameObject);" in scatter,
+    "scatter regeneration preserves showcase props and the shadow-elevation links":
+        "bakedShowcaseProps.Contains(bakedProps[i])" in scatter
+        and "bakedShowcaseShadows.Contains(bakedShadows[i])" in scatter
+        and "shadowByProp[showcaseShadowPairs[i].Key] = showcaseShadowPairs[i].Value;" in scatter,
     "user-imported props are explicitly non-fixed":
         "dragPolicy.fixedWorldProp = false;" in controller,
     "Unity locked mode skips fixed props but continues to test lower visible props":
