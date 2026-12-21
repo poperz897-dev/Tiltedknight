@@ -16,15 +16,29 @@ namespace TiltedKnight.MapPreview
     [RequireComponent(typeof(MapCameraRig))]
     public class MapLiveGround : MonoBehaviour
     {
-        public TextAsset plateBake, refBake;     // Assets/Data/ForestClearingBake.json, Assets/Data/ForestRefBake.json (assigned by the scene builder)
-        public int windowTiles = 64;             // size of the live window in tiles
+        public TextAsset plateBake, refBake;     // Assets/Data/ForestClearingBake.json, Assets/Data/ForestRefBake.json
+        public Material groundOverlayMaterial;
+        public Texture2D groundReferenceColor;
+        public int windowTiles = 64;             // size of the live comparison window
         public int pixelsPerTile = 8;
 
         MapCameraRig rig;
         GameObject layer;
         Texture2D tex;
-        Coroutine job;
-        bool inited, failed;
+        Coroutine job, mapColorJob;
+        bool inited, failed, mapOverlayResourcesChecked, mapOverlayCached, mapColorPending;
+        bool mapColorReady;
+        Texture2D mapRatioTexture;
+        int bakedMapSeed = int.MinValue, bakedMapSettingsRevision = -1;
+        float bakedMapSnow = float.NaN;
+        sealed class GroundRendererState
+        {
+            public Renderer renderer;
+            public Material originalMaterial;
+            public Texture originalTexture;
+            public MaterialPropertyBlock block;
+        }
+        readonly List<GroundRendererState> groundRenderers = new List<GroundRendererState>();
         string status = "";
         string biome = "";
         float renderedSnowUp = float.NaN;
@@ -259,6 +273,7 @@ namespace TiltedKnight.MapPreview
                 lastSeed = BiomeWorld.Seed;
             }
             if (bladeRenderer == null) bladeRenderer = GetComponent<GrassBladeRenderer>();
+            if (!mapOverlayResourcesChecked) TryInitialiseFullMapOverlay();
             Vector2 location = rig.follow != null ? rig.follow.Position : new Vector2(rig.focus.x, rig.focus.y - rig.lookZ);
             biome = BiomeWorld.Names[BiomeWorld.BiomeAt(location.x, location.y)];
 
@@ -285,6 +300,11 @@ namespace TiltedKnight.MapPreview
                 && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
                     || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
             bool snowChanged = !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp);
+            bool fullMapColourChanged = mapColorReady && (bakedMapSeed != BiomeWorld.Seed
+                || bakedMapSettingsRevision != ForestGround.SettingsRevision
+                || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp));
+            if (mapOverlayCached && (settingsChanged || seedChanged || snowChanged || fullMapColourChanged))
+                RequestFullMapColourRefresh();
             if (layer != null && layer.activeSelf && (dipChanged || settingsChanged || seedChanged || patchMoved || snowChanged))
                 repaintPending = true;
             // Browser ground chunks stream around the current view. Keep the live patch
@@ -364,8 +384,167 @@ namespace TiltedKnight.MapPreview
             mesh.RecalculateBounds();
         }
 
+
+        void TryInitialiseFullMapOverlay()
+        {
+            mapOverlayResourcesChecked = true;
+            if (groundOverlayMaterial == null)
+                groundOverlayMaterial = Resources.Load<Material>("TiltedKnight/FullMapGroundOverlay");
+            if (groundReferenceColor == null)
+                groundReferenceColor = Resources.Load<Texture2D>("TiltedKnight/WorldGroundReference");
+            if (groundOverlayMaterial == null || groundReferenceColor == null)
+            {
+                status = "Full-map palette overlay unavailable; baked ground remains unchanged.";
+                Debug.LogWarning("[TiltedKnight] Full-map palette resources are missing. Rebuild the MAP scene or use Tilted Knight > Bake full-map ground reference.");
+                return;
+            }
+            try
+            {
+                if (groundReferenceColor.width != 1280 || groundReferenceColor.height != 1280)
+                    throw new System.InvalidOperationException("WorldGroundReference must be 1280 x 1280.");
+                groundReferenceColor.GetPixels32(); // fail early if an old/imported copy is not readable
+                CacheGroundRenderers();
+                if (groundRenderers.Count > 0) RequestFullMapColourRefresh();
+            }
+            catch (System.Exception e)
+            {
+                status = "Full-map palette overlay unavailable: " + e.Message;
+                Debug.LogWarning("[TiltedKnight] " + status);
+                mapOverlayCached = false;
+            }
+        }
+
+        void CacheGroundRenderers()
+        {
+            if (mapOverlayCached) return;
+            var root = GameObject.Find("Ground");
+            if (root == null || groundOverlayMaterial == null) return;
+            groundRenderers.Clear();
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (renderer == null || renderer.sharedMaterial == null) continue;
+                Texture originalTexture = renderer.sharedMaterial.mainTexture;
+                if (originalTexture == null) continue;
+                groundRenderers.Add(new GroundRendererState
+                {
+                    renderer = renderer,
+                    originalMaterial = renderer.sharedMaterial,
+                    originalTexture = originalTexture,
+                    block = new MaterialPropertyBlock()
+                });
+            }
+            mapOverlayCached = groundRenderers.Count > 0;
+        }
+
+        void RequestFullMapColourRefresh()
+        {
+            if (!mapOverlayCached || groundReferenceColor == null) return;
+            if (mapColorJob != null) { mapColorPending = true; return; }
+            mapColorPending = false;
+            mapColorJob = StartCoroutine(BuildFullMapRatioTexture());
+        }
+
+        IEnumerator BuildFullMapRatioTexture()
+        {
+            const int size = 1280;
+            const int perTile = 2;
+            Color32[] baseline;
+            try { baseline = groundReferenceColor.GetPixels32(); }
+            catch (System.Exception e)
+            {
+                status = "Ground reference texture is not readable: " + e.Message;
+                mapColorJob = null;
+                yield break;
+            }
+            if (baseline == null || baseline.Length != size * size)
+            {
+                status = "Ground reference texture has the wrong dimensions.";
+                mapColorJob = null;
+                yield break;
+            }
+
+            var ratioPixels = new Color32[size * size];
+            float slice = Time.realtimeSinceStartup;
+            for (int z = 0; z < size; z++)
+            {
+                double wz = BiomeWorld.Z0 + (z + .5) / (double)perTile;
+                for (int x = 0; x < size; x++)
+                {
+                    double wx = BiomeWorld.X0 + (x + .5) / (double)perTile;
+                    double[] current = WorldGround.Color(wx, wz);
+                    Color32 original = baseline[z * size + x];
+                    ratioPixels[z * size + x] = new Color32(
+                        EncodeRatio(current[0], original.r),
+                        EncodeRatio(current[1], original.g),
+                        EncodeRatio(current[2], original.b), 255);
+                }
+                if (Time.realtimeSinceStartup - slice > .01f)
+                {
+                    status = "Full-map ground palette: " + (100 * z / size) + "%";
+                    yield return null;
+                    slice = Time.realtimeSinceStartup;
+                }
+            }
+
+            if (mapRatioTexture == null)
+            {
+                mapRatioTexture = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+                mapRatioTexture.name = "Full-map ground colour ratios";
+                mapRatioTexture.wrapMode = TextureWrapMode.Clamp;
+                mapRatioTexture.filterMode = FilterMode.Bilinear;
+            }
+            mapRatioTexture.SetPixels32(ratioPixels);
+            mapRatioTexture.Apply(false, false);
+            ApplyGroundRatioTexture();
+            bakedMapSeed = BiomeWorld.Seed;
+            bakedMapSettingsRevision = ForestGround.SettingsRevision;
+            bakedMapSnow = (float)BiomeWorld.SnowUp;
+            mapColorReady = true;
+            status = "Full-map palette applied (seed " + bakedMapSeed + ").";
+            mapColorJob = null;
+
+            if (mapColorPending)
+            {
+                mapColorPending = false;
+                RequestFullMapColourRefresh();
+            }
+        }
+
+        static byte EncodeRatio(double current, byte original)
+        {
+            float baseGamma = original / 255f;
+            float currentGamma = Mathf.Clamp01((float)(current / 255.0));
+            float baseLinear = Mathf.GammaToLinearSpace(baseGamma);
+            float currentLinear = Mathf.GammaToLinearSpace(currentGamma);
+            float ratio = baseLinear > .0005f ? currentLinear / baseLinear : 1f;
+            return (byte)Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp(ratio, 0f, 4f) * 63.75f), 0, 255);
+        }
+
+        void ApplyGroundRatioTexture()
+        {
+            foreach (var state in groundRenderers)
+            {
+                if (state.renderer == null) continue;
+                state.block.Clear();
+                state.block.SetTexture("_MainTex", state.originalTexture);
+                state.block.SetTexture("_RatioTex", mapRatioTexture);
+                state.block.SetVector("_MapOrigin", new Vector4(BiomeWorld.X0, BiomeWorld.Z0, 0, 0));
+                state.block.SetFloat("_MapSize", BiomeWorld.MapW);
+                state.renderer.sharedMaterial = groundOverlayMaterial;
+                state.renderer.SetPropertyBlock(state.block);
+            }
+        }
+
         void OnDestroy()
         {
+            foreach (var state in groundRenderers)
+            {
+                if (state.renderer == null) continue;
+                state.renderer.sharedMaterial = state.originalMaterial;
+                state.renderer.SetPropertyBlock(null);
+            }
+            if (mapRatioTexture != null) Destroy(mapRatioTexture);
+            if (tex != null) Destroy(tex);
             if(minimap!=null) Destroy(minimap);
             if(whitePixel!=null) Destroy(whitePixel);
             if(playerMarker!=null) Destroy(playerMarker);

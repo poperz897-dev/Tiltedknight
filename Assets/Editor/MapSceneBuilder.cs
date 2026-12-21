@@ -23,10 +23,172 @@ namespace TiltedKnight.EditorTools
         {
             if (Application.isBatchMode) return;
             if (!File.Exists(Path.Combine(ProjectRoot, Root + "/WorldProps.json"))) return;
-            if (File.Exists(Path.Combine(ProjectRoot, ScenePath))) return;
-            string key = "TK_MapAutoBuild_v1_" + Application.dataPath;
-            if (EditorPrefs.GetBool(key, false)) return;
-            EditorApplication.delayCall += () => { EditorPrefs.SetBool(key, true); Build(false); };
+            EditorApplication.delayCall += () =>
+            {
+                if (Application.isPlayingOrWillChangePlaymode) return;
+                EnsureGroundReferenceResources();
+                if (File.Exists(Path.Combine(ProjectRoot, ScenePath))) return;
+                string key = "TK_MapAutoBuild_v1_" + Application.dataPath;
+                if (EditorPrefs.GetBool(key, false)) return;
+                EditorPrefs.SetBool(key, true);
+                Build(false);
+            };
+        }
+
+
+        const int GroundReferencePixelsPerTile = 2;
+        const int GroundReferenceSize = 640 * GroundReferencePixelsPerTile;
+        const string GroundReferencePath = "Assets/Resources/TiltedKnight/WorldGroundReference.png";
+        const string GroundOverlayMaterialPath = "Assets/Resources/TiltedKnight/FullMapGroundOverlay.mat";
+
+        /// <summary>
+        /// Makes the default browser ground-colour field available as a runtime resource.
+        /// The scene's baked PNGs already contain the original colour/detail. At runtime,
+        /// a ratio texture can therefore apply palette/seed/snow changes without replacing
+        /// those baked details.
+        /// </summary>
+        static void EnsureGroundReferenceResources()
+        {
+            string root = Path.Combine(ProjectRoot, "Assets/Resources/TiltedKnight");
+            Directory.CreateDirectory(root);
+            string referenceFullPath = Path.Combine(ProjectRoot, GroundReferencePath);
+
+            if (!File.Exists(referenceFullPath))
+            {
+                string error = MapBakeExtractor.EnsureExtracted();
+                if (error != null)
+                {
+                    Debug.LogWarning("[TiltedKnight] Full-map ground reference not baked: " + error);
+                    return;
+                }
+                var plate = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
+                var reference = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
+                if (plate == null || reference == null)
+                {
+                    Debug.LogWarning("[TiltedKnight] Full-map ground reference not baked: the forest bake TextAssets are missing.");
+                    return;
+                }
+                if (!TiltedKnight.World.ForestGround.IsReady)
+                {
+                    TiltedKnight.World.ForestGround.Init(
+                        JsonUtility.FromJson<TiltedKnight.World.PlateBake>(plate.text),
+                        JsonUtility.FromJson<TiltedKnight.World.RefBake>(reference.text));
+                }
+
+                int oldSeed = TiltedKnight.World.BiomeWorld.Seed;
+                double oldSnow = TiltedKnight.World.BiomeWorld.SnowUp;
+                int oldLook = TiltedKnight.World.ForestGround.LookPreset;
+                string oldBase = TiltedKnight.World.ForestGround.BaseColorHex;
+                string oldClearing = TiltedKnight.World.ForestGround.ClearingColorHex;
+                string oldDirt = TiltedKnight.World.ForestGround.DirtColorHex;
+                double oldGreen = TiltedKnight.World.ForestGround.GreenAmount;
+                bool oldDipOn = TiltedKnight.World.ForestGround.DipOn;
+                double oldDipAmount = TiltedKnight.World.ForestGround.DipAmt;
+
+                try
+                {
+                    TiltedKnight.World.ForestGround.ApplyPaintSettings(
+                        0, "#3d7a5c", "#67a866", "#8a7350", .5, 11);
+                    TiltedKnight.World.BiomeWorld.SnowUp = .26;
+                    TiltedKnight.World.BiomeWorld.SnowReset();
+                    TiltedKnight.World.ForestGround.DipOn = true;
+                    TiltedKnight.World.ForestGround.DipAmt = .25;
+
+                    var pixels = new Color32[GroundReferenceSize * GroundReferenceSize];
+                    float slice = Time.realtimeSinceStartup;
+                    for (int z = 0; z < GroundReferenceSize; z++)
+                    {
+                        double wz = TiltedKnight.World.BiomeWorld.Z0
+                            + (z + .5) / (double)GroundReferencePixelsPerTile;
+                        for (int x = 0; x < GroundReferenceSize; x++)
+                        {
+                            double wx = TiltedKnight.World.BiomeWorld.X0
+                                + (x + .5) / (double)GroundReferencePixelsPerTile;
+                            double[] c = TiltedKnight.World.WorldGround.Color(wx, wz);
+                            pixels[z * GroundReferenceSize + x] = new Color32(
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[0]), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[1]), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[2]), 0, 255), 255);
+                        }
+                        if ((z & 15) == 0)
+                        {
+                            EditorUtility.DisplayProgressBar("Tilted Knight ground",
+                                "Baking the default 640x640 browser ground colour field...",
+                                z / (float)GroundReferenceSize);
+                        }
+                    }
+
+                    var texture = new Texture2D(GroundReferenceSize, GroundReferenceSize,
+                        TextureFormat.RGBA32, false, false);
+                    texture.name = "WorldGroundReference";
+                    texture.SetPixels32(pixels);
+                    texture.Apply(false, false);
+                    File.WriteAllBytes(referenceFullPath, texture.EncodeToPNG());
+                    Object.DestroyImmediate(texture);
+                    AssetDatabase.ImportAsset(GroundReferencePath, ImportAssetOptions.ForceUpdate);
+
+                    var importer = AssetImporter.GetAtPath(GroundReferencePath) as TextureImporter;
+                    if (importer != null)
+                    {
+                        importer.textureType = TextureImporterType.Default;
+                        importer.npotScale = TextureImporterNPOTScale.None;
+                        importer.sRGBTexture = false;
+                        importer.isReadable = true;
+                        importer.mipmapEnabled = false;
+                        importer.filterMode = FilterMode.Bilinear;
+                        importer.wrapMode = TextureWrapMode.Clamp;
+                        importer.textureCompression = TextureImporterCompression.Uncompressed;
+                        importer.SaveAndReimport();
+                    }
+                }
+                finally
+                {
+                    TiltedKnight.World.ForestGround.ApplyPaintSettings(
+                        oldLook, oldBase, oldClearing, oldDirt, oldGreen, oldSeed);
+                    TiltedKnight.World.BiomeWorld.SnowUp = oldSnow;
+                    TiltedKnight.World.BiomeWorld.SnowReset();
+                    TiltedKnight.World.ForestGround.DipOn = oldDipOn;
+                    TiltedKnight.World.ForestGround.DipAmt = oldDipAmount;
+                    EditorUtility.ClearProgressBar();
+                }
+            }
+            else
+            {
+                var importer = AssetImporter.GetAtPath(GroundReferencePath) as TextureImporter;
+                if (importer != null && (!importer.isReadable || importer.sRGBTexture
+                    || importer.mipmapEnabled || importer.wrapMode != TextureWrapMode.Clamp))
+                {
+                    importer.sRGBTexture = false;
+                    importer.isReadable = true;
+                    importer.mipmapEnabled = false;
+                    importer.filterMode = FilterMode.Bilinear;
+                    importer.wrapMode = TextureWrapMode.Clamp;
+                    importer.textureCompression = TextureImporterCompression.Uncompressed;
+                    importer.SaveAndReimport();
+                }
+            }
+
+            if (AssetDatabase.LoadAssetAtPath<Material>(GroundOverlayMaterialPath) == null)
+            {
+                var shader = Shader.Find("TiltedKnight/FullMapGroundOverlay");
+                if (shader != null)
+                {
+                    var mat = new Material(shader) { name = "Full-map ground colour overlay" };
+                    AssetDatabase.CreateAsset(mat, GroundOverlayMaterialPath);
+                }
+                else Debug.LogWarning("[TiltedKnight] FullMapGroundOverlay shader has not imported yet.");
+            }
+        }
+
+        [MenuItem("Tilted Knight/Bake full-map ground reference")]
+        static void MenuBakeGroundReference()
+        {
+            EnsureGroundReferenceResources();
+            EditorUtility.DisplayDialog("Tilted Knight ground",
+                File.Exists(Path.Combine(ProjectRoot, GroundReferencePath))
+                    ? "The default ground reference texture is ready."
+                    : "The ground reference could not be baked. Check the Console for the missing bake assets.",
+                "OK");
         }
 
         [MenuItem("Tilted Knight/Build MAP scene (rebuild)")]
@@ -280,6 +442,7 @@ namespace TiltedKnight.EditorTools
                         JsonUtility.FromJson<TiltedKnight.World.RefBake>(refBake.text));
                 }
                 else Debug.LogWarning("[TiltedKnight] Ground dip data missing; the map will use flat ground.");
+                EnsureGroundReferenceResources();
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 float pitch = data.cam.floor;
 
