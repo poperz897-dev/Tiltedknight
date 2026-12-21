@@ -96,7 +96,7 @@ namespace TiltedKnight.EditorTools
                                 && sprite.sharedMaterial.shader != null
                                 && sprite.sharedMaterial.shader.name == "TiltedKnight/WorldPropTint")
                             {
-                                sprite.sharedMaterial = null;
+                                sprite.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat");
                                 changed = true;
                             }
                         }
