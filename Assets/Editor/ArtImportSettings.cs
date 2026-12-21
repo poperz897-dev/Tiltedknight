@@ -38,7 +38,8 @@ namespace TiltedKnight.EditorTools
 
         void ApplyBladePivot(TextureImporter ti)
         {
-            string metadataPath = Path.Combine(Directory.GetCurrentDirectory(), "Assets/Art/Extracted/Blades/blades_meta.json");
+            string projectRoot = Path.GetDirectoryName(Application.dataPath);
+            string metadataPath = Path.Combine(projectRoot, "Assets/Art/Extracted/Blades/blades_meta.json");
             if (!File.Exists(metadataPath)) return;
             var wrapped = "{\"items\":" + File.ReadAllText(metadataPath) + "}";
             var list = JsonUtility.FromJson<BladePivotList>(wrapped);
