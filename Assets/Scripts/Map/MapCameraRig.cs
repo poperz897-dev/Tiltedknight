@@ -611,7 +611,14 @@ namespace TiltedKnight.MapPreview
         void ClampPan()
         {
             if (!enablePlayerFollow || follow == null || !follow.isActiveAndEnabled
-                || !follow.gameObject.activeInHierarchy) return;
+                || !follow.gameObject.activeInHierarchy)
+            {
+                // In map/editor mode the camera itself is the navigation target.
+                // Keep it inside the same world bounds the browser applies to its player.
+                focus.x = Mathf.Clamp(focus.x, GameWorld.X0 + .5f, GameWorld.X0 + GameWorld.MAP_W - .5f);
+                focus.y = Mathf.Clamp(focus.y, GameWorld.Z0 + .5f, GameWorld.Z0 + GameWorld.MAP_H - .5f);
+                return;
+            }
             follow.EnsureWorld();
             Vector2 p = follow.Position;
             pan.x = Mathf.Clamp(pan.x, GameWorld.X0 - p.x, GameWorld.X0 + GameWorld.MAP_W - p.x);
@@ -741,11 +748,18 @@ namespace TiltedKnight.MapPreview
                 JumpTo((float)(x + .5), (float)(z + .5));
             }
 
-            if (follow != null)
+            if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
+                && follow.gameObject.activeInHierarchy)
             {
                 if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home)) pan = Vector2.zero;   // JS: C / Home recentre
                 ClampPan();
                 focus = follow.Position + pan + new Vector2(0f, lookZ);
+            }
+            else
+            {
+                if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home))
+                    focus = new Vector2(spawn.x, spawn.y + lookZ);
+                ClampPan();
             }
 
             Apply();
