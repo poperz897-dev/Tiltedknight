@@ -67,11 +67,15 @@ namespace TiltedKnight.Gameplay
         {
             if (world == null || cam == null) return;
             EnsureTextures();
-            Vector3 cr = cam.transform.right, cu = cam.transform.up, cf = cam.transform.forward;
+            // Mob sprites are screen-facing in the browser's wall camera, while their
+            // ground shadows remain on the floor plane.
+            Quaternion wallRotation = rig != null ? Quaternion.Euler(rig.wallPitch, 0f, 0f) : cam.transform.rotation;
+            Vector3 cr = Vector3.right, cu = wallRotation * Vector3.up, cf = wallRotation * Vector3.forward;
             bv.Clear(); fv.Clear(); sv.Clear(); hv.Clear(); bu.Clear(); fu.Clear(); bc.Clear(); fc.Clear(); sc.Clear(); hc.Clear(); bt.Clear(); ft.Clear(); st.Clear(); ht.Clear();
 
             // far to near, so overlapping slimes stack the way drawScene() paints them
-            var order = new List<Mob>(world.mobs); Vector3 cpos = cam.transform.position;
+            var order = new List<Mob>(world.mobs);
+            Vector3 cpos = rig != null ? rig.WallCameraPosition : cam.transform.position;
             order.Sort((a, b) => (new Vector3((float)b.x, 0, (float)b.z) - cpos).sqrMagnitude.CompareTo((new Vector3((float)a.x, 0, (float)a.z) - cpos).sqrMagnitude));
             double dieLen = GameWorld.AN["die"].len;
 
@@ -89,7 +93,7 @@ namespace TiltedKnight.Gameplay
                 if (s[6] > 0)
                 {
                     double rr = s[6] * k * .5 * .95; int b0 = sv.Count; sv.Add(baseP + Vector3.up * .004f);
-                    for (int i = 0; i < 20; i++) { double a = i / 20.0 * 6.2832; sv.Add(new Vector3((float)(m.x + Math.Cos(a) * rr), .004f, (float)(m.z + Math.Sin(a) * rr))); }
+                    for (int i = 0; i < 20; i++) { double a = i / 20.0 * 6.2832; sv.Add(new Vector3((float)(m.x + Math.Cos(a) * rr), baseP.y + .004f, (float)(m.z + Math.Sin(a) * rr))); }
                     var shc = new Color32(0, 0, 0, (byte)Math.Round(.26 * al * 255)); Cols(sc, shc, 21);
                     for (int i = 0; i < 20; i++) { st.Add(b0); st.Add(b0 + 1 + i); st.Add(b0 + 1 + (i + 1) % 20); st.Add(b0); st.Add(b0 + 1 + (i + 1) % 20); st.Add(b0 + 1 + i); }
                 }
