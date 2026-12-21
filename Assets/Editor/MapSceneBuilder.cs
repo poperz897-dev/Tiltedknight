@@ -766,15 +766,32 @@ namespace TiltedKnight.EditorTools
                 || data.map.H != TiltedKnight.Gameplay.GameWorld.MAP_H
                 || data.map.PCH != 8)
                 throw new InvalidOperationException("WorldProps.json map dimensions/origin no longer match the Unity world constants.");
-            if (data.cam.floor < 20f || data.cam.floor > 90f
-                || data.cam.fov <= 0f || data.cam.fov >= 180f || data.cam.dist <= 0f
-                || float.IsNaN(data.cam.floor) || float.IsNaN(data.cam.fov) || float.IsNaN(data.cam.dist))
+            if (float.IsNaN(data.cam.floor) || float.IsInfinity(data.cam.floor)
+                || float.IsNaN(data.cam.fov) || float.IsInfinity(data.cam.fov)
+                || float.IsNaN(data.cam.dist) || float.IsInfinity(data.cam.dist)
+                || float.IsNaN(data.cam.lookZ) || float.IsInfinity(data.cam.lookZ)
+                || data.cam.floor < 20f || data.cam.floor > 90f
+                || data.cam.fov <= 0f || data.cam.fov >= 180f || data.cam.dist <= 0f)
                 throw new InvalidOperationException("WorldProps.json contains invalid default camera values.");
+            if (float.IsNaN(data.spawn.x) || float.IsInfinity(data.spawn.x)
+                || float.IsNaN(data.spawn.z) || float.IsInfinity(data.spawn.z)
+                || float.IsNaN(data.spawn.r) || float.IsInfinity(data.spawn.r) || data.spawn.r < 0f
+                || float.IsNaN(data.show.x) || float.IsInfinity(data.show.x)
+                || float.IsNaN(data.show.z) || float.IsInfinity(data.show.z)
+                || float.IsNaN(data.show.r) || float.IsInfinity(data.show.r) || data.show.r < 0f)
+                throw new InvalidOperationException("WorldProps.json contains invalid spawn or grove coordinates.");
             if (!TiltedKnight.Gameplay.GameWorld.InMap(
                 Mathf.FloorToInt(data.spawn.x), Mathf.FloorToInt(data.spawn.z)))
                 throw new InvalidOperationException("WorldProps.json spawn point is outside the playable map.");
-            if (data.tiers.Length == 0 || data.types.Length == 0 || data.props.Length == 0)
-                throw new InvalidOperationException("WorldProps.json contains an empty ground, prop-type or placement list.");
+            if (data.tiers.Length != 2 || data.types.Length == 0 || data.props.Length == 0)
+                throw new InvalidOperationException("WorldProps.json must contain exactly two ground tiers plus non-empty prop-type and placement lists.");
+            if (data.jumps.Length != TiltedKnight.World.BiomeWorld.NB)
+                throw new InvalidOperationException("WorldProps.json must contain one jump point for every biome.");
+            foreach (var jump in data.jumps)
+                if (jump == null || string.IsNullOrEmpty(jump.name)
+                    || float.IsNaN(jump.x) || float.IsInfinity(jump.x)
+                    || float.IsNaN(jump.z) || float.IsInfinity(jump.z))
+                    throw new InvalidOperationException("WorldProps.json contains an invalid biome jump point.");
 
             // The authored forest masks are required by the map's terrain height, palette,
             // navigation exclusions and prop placement. Never save a plausible-looking but
@@ -797,8 +814,10 @@ namespace TiltedKnight.EditorTools
                 if (type == null || string.IsNullOrEmpty(type.id))
                     throw new InvalidOperationException("WorldProps.json contains a prop type with no id.");
                 if (type.w <= 0 || type.h <= 0 || float.IsNaN(type.ay)
-                    || float.IsInfinity(type.ay) || type.ay < 0f || type.ay > 1f)
-                    throw new InvalidOperationException("Invalid dimensions or ground anchor for prop type '" + type.id + "'.");
+                    || float.IsInfinity(type.ay) || type.ay < 0f || type.ay > 1f
+                    || float.IsNaN(type.fx) || float.IsInfinity(type.fx) || type.fx <= 0f || type.fx > 1f
+                    || float.IsNaN(type.fz) || float.IsInfinity(type.fz) || type.fz <= 0f || type.fz > 1f)
+                    throw new InvalidOperationException("Invalid dimensions, ground anchor or scatter footprint for prop type '" + type.id + "'.");
                 if (types.ContainsKey(type.id))
                     throw new InvalidOperationException("WorldProps.json contains duplicate prop type '" + type.id + "'.");
 
@@ -839,8 +858,12 @@ namespace TiltedKnight.EditorTools
                 if (float.IsNaN(prop.x) || float.IsInfinity(prop.x)
                     || float.IsNaN(prop.z) || float.IsInfinity(prop.z)
                     || float.IsNaN(prop.wt) || float.IsInfinity(prop.wt) || prop.wt <= 0f
-                    || prop.sh < 0 || prop.sh > 2)
-                    throw new InvalidOperationException("Prop placement " + placementIndex + " contains invalid coordinates, scale or shadow data.");
+                    || prop.sh < 0 || prop.sh > 2
+                    || (prop.tint != null && (prop.tint.Length != 3
+                        || float.IsNaN(prop.tint[0]) || float.IsInfinity(prop.tint[0])
+                        || float.IsNaN(prop.tint[1]) || float.IsInfinity(prop.tint[1])
+                        || float.IsNaN(prop.tint[2]) || float.IsInfinity(prop.tint[2]))))
+                    throw new InvalidOperationException("Prop placement " + placementIndex + " contains invalid coordinates, scale, shadow or tint data.");
                 if (!types.ContainsKey(prop.t))
                     throw new InvalidOperationException("Prop placement " + placementIndex
                         + " references missing type '" + prop.t + "'.");
