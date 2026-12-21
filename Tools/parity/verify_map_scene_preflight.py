@@ -163,6 +163,8 @@ def main() -> None:
         errors.append("The full camera record must be checked for non-finite values.")
     if "TK_MapVisualFix_v14_" not in builder:
         errors.append("Existing generated scenes must run the current source-reference migration.")
+    if "MoveGameObjectToScene(shadowRootObject, scene)" not in builder:
+        errors.append("A contact-shadow root created during additive migration must be moved into TK_Map.")
     migration_start = builder.find("static bool MigrateExistingGeneratedScene()")
     migration_end = builder.find("static void Build(bool interactive)", migration_start)
     migration = builder[migration_start:migration_end] if migration_start >= 0 and migration_end > migration_start else ""
