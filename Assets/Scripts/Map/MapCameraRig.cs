@@ -97,8 +97,8 @@ namespace TiltedKnight.MapPreview
             Ray ray = cam.ScreenPointToRay(Input.mousePosition);
             float planeY = 0f, t = 0f;
             Vector3 h = Vector3.zero;
-            // Browser groundAt() iterates the ray/ground intersection against the local dip height.
-            for (int i = 0; i < 3; i++)
+            // Match GameController's terrain-aware picking: resolve the ray against the local dip field.
+            for (int i = 0; i < 4; i++)
             {
                 Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
                 if (!plane.Raycast(ray, out t)) return false;
