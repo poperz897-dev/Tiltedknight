@@ -76,11 +76,20 @@ namespace TiltedKnight.EditorTools
                     Transform props = root.name == "Props" ? root.transform : root.transform.Find("Props");
                     if (props != null)
                     {
+                        var propMaterial = GetPropTintMaterial();
                         foreach (var sprite in props.GetComponentsInChildren<SpriteRenderer>(true))
                         {
-                            if (sprite == null || sprite.color == Color.white) continue;
-                            sprite.color = Color.white;
-                            changed = true;
+                            if (sprite == null) continue;
+                            if (sprite.color != Color.white)
+                            {
+                                sprite.color = Color.white;
+                                changed = true;
+                            }
+                            if (propMaterial != null && sprite.sharedMaterial != propMaterial)
+                            {
+                                sprite.sharedMaterial = propMaterial;
+                                changed = true;
+                            }
                         }
                     }
                 }
