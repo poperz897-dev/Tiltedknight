@@ -581,11 +581,23 @@ namespace TiltedKnight.MapPreview
                 state.renderer.sharedMaterial = state.originalMaterial;
                 state.renderer.SetPropertyBlock(null);
             }
+            // MakeLayer() owns both the comparison mesh and its material. The
+            // object is intentionally not parented to this component (it uses
+            // world-space placement), so destroy all three explicitly on teardown.
+            if (layer != null)
+            {
+                var filter = layer.GetComponent<MeshFilter>();
+                if (filter != null && filter.sharedMesh != null) Destroy(filter.sharedMesh);
+                var renderer = layer.GetComponent<MeshRenderer>();
+                if (renderer != null && renderer.sharedMaterial != null) Destroy(renderer.sharedMaterial);
+                Destroy(layer);
+                layer = null;
+            }
             if (mapRatioTexture != null) Destroy(mapRatioTexture);
             if (tex != null) Destroy(tex);
-            if(minimap!=null) Destroy(minimap);
-            if(whitePixel!=null) Destroy(whitePixel);
-            if(playerMarker!=null) Destroy(playerMarker);
+            if (minimap != null) Destroy(minimap);
+            if (whitePixel != null) Destroy(whitePixel);
+            if (playerMarker != null) Destroy(playerMarker);
         }
 
         static byte B(double v) { return (byte)Mathf.Clamp(Mathf.RoundToInt((float)v), 0, 255); }
