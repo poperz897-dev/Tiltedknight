@@ -970,12 +970,11 @@ namespace TiltedKnight.Gameplay
                     go.transform.SetParent(rig.propsRoot, false);
                     go.transform.position = new Vector3(ground.x,
                         TiltedKnight.World.GroundElevation.YAt(ground.x, ground.y, W.COVER), ground.y);
-                    go.transform.rotation = Quaternion.Euler(rig.wallPitch, 0f, 0f);
+                    go.transform.rotation = Quaternion.Euler(rig.pitch, 0f, 0f);
                     go.transform.localScale = Vector3.one * (2f / 3f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = sprite;
                     sr.sortingOrder = Mathf.RoundToInt(-ground.y * 50f);
-                    rig.ConfigurePropRenderer(sr);
                     rig.RegisterPropScale(go.transform);
                     set.instances.Add(go.transform);
                     placed++;
