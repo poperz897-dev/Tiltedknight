@@ -50,7 +50,7 @@ namespace TiltedKnight.EditorTools
 
         // Browser buildDip(): ground is lowered by the dip field, except the dirt clearing.
         // Four samples per tile match the source's DR=4 height field.
-        static Mesh GroundDipMesh(float x0, float z0, float size)
+        static Mesh GroundDipMesh(string assetName, float x0, float z0, float size)
         {
             const int perTile = 4;
             int n = Mathf.Max(1, Mathf.RoundToInt(size * perTile));
@@ -77,11 +77,14 @@ namespace TiltedKnight.EditorTools
                     triangles[ti++] = a; triangles[ti++] = d; triangles[ti++] = cc;
                     triangles[ti++] = a; triangles[ti++] = cc; triangles[ti++] = b;
                 }
-            var mesh = new Mesh { name = "GroundDip_" + x0 + "_" + z0 };
+            var mesh = new Mesh { name = "GroundDip_" + assetName };
             if (vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = vertices; mesh.uv = uv; mesh.triangles = triangles;
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            return mesh;
+            string assetPath = Root + "/Materials/GroundDip_" + assetName + ".asset";
+            AssetDatabase.DeleteAsset(assetPath);
+            AssetDatabase.CreateAsset(mesh, assetPath);
+            return AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
         }
 
         static Material GetMat(string path, Texture tex, string shaderName)
@@ -180,7 +183,7 @@ namespace TiltedKnight.EditorTools
                         go.transform.SetParent(tr, false);
                         go.transform.position = new Vector3(f.x0, tier.y, f.z0);
                         go.transform.localScale = new Vector3(f.size, 1f, f.size);
-                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(f.x0, f.z0, f.size);
+                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(Path.GetFileNameWithoutExtension(f.file), f.x0, f.z0, f.size);
                         var mr = go.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = mat;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
