@@ -28,6 +28,7 @@ namespace TiltedKnight.MapPreview
         public bool propsLocked = true;
         public float propsScale { get; private set; } = 1f;
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
+        readonly Dictionary<Transform, Vector3> shadowBaseScales = new Dictionary<Transform, Vector3>();
         bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
@@ -65,7 +66,11 @@ namespace TiltedKnight.MapPreview
         {
             initialProps.Clear();
             propBaseScales.Clear();
+            shadowBaseScales.Clear();
             propScalesCached = false;
+            if (shadowRoot != null)
+                foreach (Transform shadow in shadowRoot)
+                    if (shadow != null) shadowBaseScales[shadow] = shadow.localScale;
             if (propsRoot == null) return;
             foreach (Transform child in propsRoot)
             {
@@ -247,6 +252,20 @@ namespace TiltedKnight.MapPreview
                 }
                 child.localScale = baseScale * propsScale;
             }
+            if (shadowRoot != null)
+            {
+                foreach (Transform shadow in shadowRoot)
+                {
+                    if (shadow == null) continue;
+                    Vector3 baseScale;
+                    if (!shadowBaseScales.TryGetValue(shadow, out baseScale))
+                    {
+                        baseScale = shadow.localScale;
+                        shadowBaseScales[shadow] = baseScale;
+                    }
+                    shadow.localScale = baseScale * propsScale;
+                }
+            }
         }
 
         public void RegisterPropScale(Transform child)
@@ -259,6 +278,18 @@ namespace TiltedKnight.MapPreview
         public void UnregisterPropScale(Transform child)
         {
             if (child != null) propBaseScales.Remove(child);
+        }
+
+        public void RegisterShadowScale(Transform child)
+        {
+            if (child == null) return;
+            shadowBaseScales[child] = child.localScale;
+            child.localScale = child.localScale * propsScale;
+        }
+
+        public void UnregisterShadowScale(Transform child)
+        {
+            if (child != null) shadowBaseScales.Remove(child);
         }
 
         public void JumpToWorld(float x, float z) { JumpTo(x, z); }

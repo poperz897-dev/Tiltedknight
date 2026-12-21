@@ -197,7 +197,11 @@ namespace TiltedKnight.MapPreview
             }
             spawned.Clear();
             for(int i=spawnedShadows.Count-1;i>=0;i--)
-                if(spawnedShadows[i]!=null) Destroy(spawnedShadows[i].gameObject);
+            {
+                if(spawnedShadows[i]==null) continue;
+                if(rig!=null) rig.UnregisterShadowScale(spawnedShadows[i]);
+                Destroy(spawnedShadows[i].gameObject);
+            }
             spawnedShadows.Clear();
             placements.Clear();spatial.Clear();used.Clear();placedCount=0;
             if(rig!=null)rig.ResetPropsToBakedLayout();
@@ -352,6 +356,7 @@ namespace TiltedKnight.MapPreview
                         GroundElevation.YAt(p.x,p.z,true)+.025f,
                         (float)p.z-shadowDepth*.5f);
                     shadow.transform.localScale = new Vector3(shadowWidth,1f,shadowDepth);
+                    rig.RegisterShadowScale(shadow.transform);
                     shadow.AddComponent<MeshFilter>().sharedMesh = shadowMesh;
                     var mr = shadow.AddComponent<MeshRenderer>();
                     mr.sharedMaterial = shadowMaterial;
