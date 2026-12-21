@@ -68,6 +68,12 @@ cs_density_block = unity.split("static readonly double[] Density={", 1)[1].split
 cs_density = [number(v) for v in re.findall(r"[0-9.]+", cs_density_block)]
 if js_density != {i: value for i, value in enumerate(cs_density)}:
     errors.append("Biome density weights differ.")
+# Browser biome weights are JavaScript doubles. Do not truncate them to float
+# during either density gating or the cumulative biome-choice threshold.
+if "density+=biomeWeights[b]*Density[b];" not in unity:
+    errors.append("Biome density gate must accumulate weights in double precision.")
+if "accum+=biomeWeights[b];" not in unity or "(float)biomeWeights[b]" in unity:
+    errors.append("Biome selection must accumulate weights in double precision.")
 js_caps_block = browser.split("const WP_CAP={", 1)[1].split("};", 1)[0]
 js_caps = {k: int(v) for k, v in re.findall(r"([A-Za-z0-9_]+):([0-9]+)", js_caps_block) if k != "_"}
 cs_caps_block = unity.split("static readonly Dictionary<string,int> Caps=", 1)[1].split("};", 1)[0]
