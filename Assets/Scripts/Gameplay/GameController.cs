@@ -324,10 +324,10 @@ namespace TiltedKnight.Gameplay
             if (rig != null && cam != null)
             {
                 float oldPitch = rig.pitch;
-                rig.pitch = Sld("Floor angle", rig.pitch, 20f, 90f, "0");
+                float newPitch = Sld("Floor angle", rig.pitch, 20f, 90f, "0");
                 cam.fieldOfView = Sld("Lens / FOV", cam.fieldOfView, 4f, 50f, "0");
                 rig.dist = Sld("Distance", rig.dist, 16f, 150f, "0");
-                if (!Mathf.Approximately(oldPitch, rig.pitch)) rig.Apply();
+                if (!Mathf.Approximately(oldPitch, newPitch)) rig.SetFloorPitch(newPitch);
                 if (GUILayout.Button("Reset view to project values"))
                 { rig.pitch = 44f; rig.dist = 36f; cam.fieldOfView = 22f; rig.Apply(); }
             }
