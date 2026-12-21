@@ -21,6 +21,7 @@ def key_rows(rows):
 
 
 browser = read("WebPreview/assets/world/props_world.js")
+browser_world = browser
 unity = read("Assets/Scripts/Map/WorldPropScatter.cs")
 errors: list[str] = []
 
