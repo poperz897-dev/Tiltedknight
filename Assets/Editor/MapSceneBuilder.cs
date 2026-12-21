@@ -327,6 +327,32 @@ namespace TiltedKnight.EditorTools
                         { sceneRig.propsRoot = scenePropsRoot; changed = true; }
                     }
 
+                    // Restore all runtime-scatter dependencies in older generated scenes.
+                    // A scene may still render its already-baked props when these fields
+                    // are absent, but Scatter again then silently loses biome tints and
+                    // contact shadows. Keep the rig and scatter bound to the same roots.
+                    Transform sceneShadowRoot = null;
+                    foreach (var root in scene.GetRootGameObjects())
+                    {
+                        if (root.name == "ContactShadows")
+                        { sceneShadowRoot = root.transform; break; }
+                        Transform child = root.transform.Find("ContactShadows");
+                        if (child != null) { sceneShadowRoot = child; break; }
+                    }
+                    if (sceneShadowRoot == null && scenePropsRoot != null)
+                    {
+                        sceneShadowRoot = new GameObject("ContactShadows").transform;
+                        changed = true;
+                    }
+                    if (sceneShadowRoot != null && sceneRig.shadowRoot != sceneShadowRoot)
+                    { sceneRig.shadowRoot = sceneShadowRoot; changed = true; }
+
+                    if (sceneScatter == null && scenePropsRoot != null)
+                    {
+                        sceneScatter = sceneRig.gameObject.AddComponent<WorldPropScatter>();
+                        changed = true;
+                    }
+
                     // Rebuild the runtime scatter catalogue too, so regenerated props
                     // use those same exact source sprites instead of stale serialized ones.
                     if (sceneScatter != null && sourceMapData != null)
@@ -340,8 +366,24 @@ namespace TiltedKnight.EditorTools
                         { sceneScatter.propSprites=sourcePropSprites; changed=true; }
                         if (sceneScatter.rig != sceneRig)
                         { sceneScatter.rig=sceneRig; changed=true; }
+                        if (sceneScatter.player != null && !sceneScatter.player.gameplayEnabled)
+                        { sceneScatter.player=null; changed=true; }
                         if (sceneScatter.propsRoot != scenePropsRoot)
                         { sceneScatter.propsRoot=scenePropsRoot; changed=true; }
+                        if (sceneScatter.shadowRoot != sceneShadowRoot)
+                        { sceneScatter.shadowRoot=sceneShadowRoot; changed=true; }
+
+                        var runtimeShadowMaterial = GetMat(
+                            Root + "/Materials/ShadowBlob.mat", ShadowTexture(),
+                            "TiltedKnight/ProjectTransparentTexture");
+                        if (sceneScatter.shadowMaterial != runtimeShadowMaterial)
+                        { sceneScatter.shadowMaterial=runtimeShadowMaterial; changed=true; }
+                        var runtimeShadowMesh = UnitQuad();
+                        if (sceneScatter.shadowMesh != runtimeShadowMesh)
+                        { sceneScatter.shadowMesh=runtimeShadowMesh; changed=true; }
+                        var runtimeTintMaterial = GetPropTintMaterial();
+                        if (sceneScatter.tintMaterial != runtimeTintMaterial)
+                        { sceneScatter.tintMaterial=runtimeTintMaterial; changed=true; }
                     }
                 }
 
