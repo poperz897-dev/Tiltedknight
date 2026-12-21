@@ -616,7 +616,11 @@ namespace TiltedKnight.MapPreview
                 // In map/editor mode the camera itself is the navigation target.
                 // Keep it inside the same world bounds the browser applies to its player.
                 focus.x = Mathf.Clamp(focus.x, GameWorld.X0 + .5f, GameWorld.X0 + GameWorld.MAP_W - .5f);
-                focus.y = Mathf.Clamp(focus.y, GameWorld.Z0 + .5f, GameWorld.Z0 + GameWorld.MAP_H - .5f);
+                // focus includes lookZ; the browser clamps the logical player
+                // position, which is focus.y - lookZ, to the map bounds.
+                focus.y = Mathf.Clamp(focus.y,
+                    GameWorld.Z0 + .5f + lookZ,
+                    GameWorld.Z0 + GameWorld.MAP_H - .5f + lookZ);
                 return;
             }
             follow.EnsureWorld();
