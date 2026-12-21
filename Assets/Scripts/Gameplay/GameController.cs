@@ -14,7 +14,7 @@ namespace TiltedKnight.Gameplay
     /// player, room presets, wall list and inspector, Painted-ground switch), driving the ported GameWorld and drawing the walls with
     /// WallRenderer, plus the Hit (crumble) and Turret tools with the per-frame world tick (collapse, mobs, turrets, bullets, debris) and
     /// the renderers for crumbled walls / debris / bullets (CrumbleRenderer), turrets (TurretRenderer) and slimes (MobRenderer).
-    /// Remaining browser differences include the independent wall camera angle, exact stone-floor perspective, full props scatter/import workflow and exact browser menu styling.
+    /// The mixed-angle camera, wall-space selection, world-prop scatter and editor image workflow are ported; final visual parity and Unity runtime validation remain.
     /// Keys: Tab menu, H HUD, R new-wall direction, Delete/Backspace delete selected wall, P player marker, C/Home recentre camera.
     /// Mouse: left click acts on release (a drag over 6 px pans instead), right click acts at once.
     /// </summary>
