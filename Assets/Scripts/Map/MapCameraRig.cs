@@ -166,9 +166,7 @@ namespace TiltedKnight.MapPreview
             if (cam == null) cam = GetComponent<Camera>();
             float p = pitch * Mathf.Deg2Rad;
             transform.position = new Vector3(focus.x, Mathf.Sin(p) * dist, focus.y - Mathf.Cos(p) * dist);
-            // The camera sits behind the focus on -Z, so it must face +Z. The
-            // SpriteRenderers use the same floor pitch and face that direction.
-            transform.rotation = Quaternion.Euler(180f - pitch, 0f, 0f);
+            transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
             // Keep the near plane close to the camera. The old dist * 0.1 setting
             // clipped foreground terrain and tall props at the default 36-unit distance.
             // The browser-compatible shader clamps depth independently; keep the
