@@ -152,6 +152,8 @@ jobs:
         run: mcs -define:UNITY_STANDALONE_WIN -target:library -out:${{ runner.temp }}/WindowsImagePicker.dll Assets/Scripts/Gameplay/WindowsImagePicker.cs
       - name: Verify browser-equivalent floor-camera sprite billboards and imports
         run: python3 Tools/parity/verify_prop_projection.py
+      - name: Verify exact WebPreview prop art sources and crop dimensions
+        run: python3 Tools/parity/verify_prop_asset_sources.py
 
   stonefloor_tracking:
     name: Stone-floor first-frame overflow regression
