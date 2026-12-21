@@ -112,6 +112,26 @@ namespace TiltedKnight.MapPreview
             renderer.SetPropertyBlock(groundAnchorBlock);
         }
 
+        /// <summary>Make user-imported sprites follow the same wall projection as baked and scattered props.</summary>
+        public void ConfigurePropRenderer(SpriteRenderer renderer)
+        {
+            if(renderer==null)return;
+            if(propsRoot!=null)
+            {
+                foreach(Transform child in propsRoot)
+                {
+                    var existing=child.GetComponent<SpriteRenderer>();
+                    if(existing==null || existing==renderer || existing.sharedMaterial==null
+                        || existing.sharedMaterial.shader==null
+                        || existing.sharedMaterial.shader.name!="TiltedKnight/WorldPropTint")continue;
+                    renderer.sharedMaterial=existing.sharedMaterial;
+                    break;
+                }
+            }
+            renderer.transform.rotation=Quaternion.Euler(wallPitch,0f,0f);
+            SetGroundAnchor(renderer,renderer.transform.position.y);
+        }
+
         public int ResetPropsToBakedLayout()
         {
             int restored = 0;
