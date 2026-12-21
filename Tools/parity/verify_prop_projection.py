@@ -78,6 +78,10 @@ checks = {
         "bool AddUserPropImageFromPath(string path)" in controller
         and "File.ReadAllBytes(path)" in controller
         and "LoadImage(bytes, false)" in controller,
+    "image imports enforce encoded-size and decoded-pixel limits":
+        "maxEncodedBytes = 64L * 1024L * 1024L" in controller
+        and "maxTexturePixels = 33554432L" in controller
+        and "texture.width > 8192 || texture.height > 8192" in controller,
     "wall meshes use the mixed-camera projection shader":
         'Shader.Find("TiltedKnight/ProjectColor")' in walls,
     "crumbled wall and debris meshes use the shared projected opaque material":
