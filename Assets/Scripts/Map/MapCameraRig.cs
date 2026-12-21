@@ -27,6 +27,7 @@ namespace TiltedKnight.MapPreview
         public bool propsLocked = true;
         public float propsScale { get; private set; } = 1f;
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
+        bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
         Vector2 propOffset;
@@ -119,15 +120,17 @@ namespace TiltedKnight.MapPreview
         {
             propsScale = Mathf.Clamp(value, 0.4f, 2.5f);
             if (propsRoot == null) return;
+            if (!propScalesCached)
+            {
+                foreach (Transform child in propsRoot)
+                    propBaseScales[child] = child.localScale;
+                propScalesCached = true;
+            }
             foreach (Transform child in propsRoot)
             {
                 Vector3 baseScale;
-                if (!propBaseScales.TryGetValue(child, out baseScale))
-                {
-                    baseScale = child.localScale / Mathf.Max(0.0001f, propsScale);
-                    propBaseScales[child] = baseScale;
-                }
-                child.localScale = baseScale * propsScale;
+                if (propBaseScales.TryGetValue(child, out baseScale))
+                    child.localScale = baseScale * propsScale;
             }
         }
 
