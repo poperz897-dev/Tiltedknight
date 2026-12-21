@@ -86,7 +86,8 @@ namespace TiltedKnight.MapPreview
         {
             // Catch renderers created later by walls, mobs, debris and live ground.
             // Only newly discovered renderers are changed; this scan runs twice a second.
-            if (Time.frameCount < 120 || Time.frameCount % 30 == 0)
+            bool startupScan = Time.frameCount < 120 && Time.frameCount % 10 == 0;
+            if (startupScan || Time.frameCount % 30 == 0)
                 RefreshBrowserProjectionBounds();
         }
 
