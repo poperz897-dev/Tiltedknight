@@ -1060,6 +1060,7 @@ namespace TiltedKnight.Gameplay
                 }
             }
             addedPropSets.Clear();
+            if (removed > 0 && worldScatter != null) worldScatter.RefreshGroundShading();
             propMessage = removed > 0 ? "Removed " + removed + " added image prop(s)." : "No added image props to remove.";
         }
 
