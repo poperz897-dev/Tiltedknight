@@ -438,7 +438,7 @@ namespace TiltedKnight.MapPreview
                 float distance;
                 if (!plane.Raycast(ray, out distance) || distance < 0f) return false;
                 hit = ray.GetPoint(distance);
-                bool cover = follow == null || follow.World == null || follow.World.COVER;
+                bool cover = PaintedGroundActive;
                 planeY = GroundElevation.YAt(hit.x, hit.z, cover);
             }
             v = new Vector2(hit.x, hit.z);
