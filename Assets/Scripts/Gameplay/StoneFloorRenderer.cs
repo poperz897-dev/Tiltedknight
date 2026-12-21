@@ -332,11 +332,19 @@ namespace TiltedKnight.MapPreview
                 if (Vector3.Dot(inward, centre - (p0 + p1) * .5f) < 0f) inward = -inward;
 
                 Vector3 midpoint = (p0 + p1) * .5f;
-                Vector3 screen0 = rig.ProjectWorldToScreen(midpoint, 0f);
-                Vector3 screen1 = rig.ProjectWorldToScreen(midpoint + inward * probe, 0f);
-                float pixelsPerWorld = Vector2.Distance(
-                    new Vector2(screen0.x, screen0.y),
-                    new Vector2(screen1.x, screen1.y)) / probe;
+                Vector3 screenA = rig.ProjectWorldToScreen(p0, 0f);
+                Vector3 screenB = rig.ProjectWorldToScreen(p1, 0f);
+                Vector3 screenMid = rig.ProjectWorldToScreen(midpoint, 0f);
+                Vector3 screenOffset = rig.ProjectWorldToScreen(midpoint + inward * probe, 0f);
+                Vector2 edge = new Vector2(screenB.x - screenA.x, screenB.y - screenA.y);
+                Vector2 offsetInScreen = new Vector2(screenOffset.x - screenMid.x, screenOffset.y - screenMid.y);
+                float edgeLength = edge.magnitude;
+                if (edgeLength <= .0001f) continue;
+                // Canvas lineWidth measures the direction perpendicular to the
+                // projected edge. An oblique camera can skew an in-face normal so
+                // the magnitude of its screen projection is not the true stroke width.
+                float pixelsPerWorld = Mathf.Abs(edge.x * offsetInScreen.y - edge.y * offsetInScreen.x)
+                    / (edgeLength * probe);
                 if (pixelsPerWorld <= .0001f || float.IsNaN(pixelsPerWorld) || float.IsInfinity(pixelsPerWorld))
                     continue;
 
