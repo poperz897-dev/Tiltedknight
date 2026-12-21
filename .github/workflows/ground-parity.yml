@@ -136,3 +136,13 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
 
+
+  prop_projection:
+    name: World-prop projection wiring
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Verify baked, scattered and imported sprite projection
+        run: python3 Tools/parity/verify_prop_projection.py
