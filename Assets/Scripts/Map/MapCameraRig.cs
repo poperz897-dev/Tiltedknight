@@ -636,7 +636,15 @@ namespace TiltedKnight.MapPreview
             bool overMapUi = liveGround != null && liveGround.PointerOverMinimap(Input.mousePosition);
             bool overUi = mouseBlocked || overMapUi;
             float sc = overUi ? 0f : Input.mouseScrollDelta.y;
-            if (Mathf.Abs(sc) > 0.01f) dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, sc), 4f, 900f);
+            if (Mathf.Abs(sc) > 0.01f)
+            {
+                // Match WebPreview's wheel handler: fixed 3-unit steps near the
+                // default zoom, 6-unit steps farther out, and the same 16–150 range.
+                // Exponential 0.88 scaling made one wheel notch alter the whole
+                // world (including every contact shadow) far more than the browser.
+                float step = dist < 45f ? 3f : 6f;
+                dist = Mathf.Clamp(dist + (sc > 0f ? -step : step), 16f, 150f);
+            }
 
             bool propWasDragging = MoveDraggedProp();
             bool down = !overUi && !propWasDragging && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2));
