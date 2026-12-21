@@ -20,6 +20,13 @@ namespace TiltedKnight.Gameplay
 
         public Vector2 Position { get { return new Vector2((float)World.plX, (float)World.plZ); } }
 
+        public void Teleport(Vector2 position)
+        {
+            World.plX = position.x;
+            World.plZ = position.y;
+            Sync();
+        }
+
         void Awake()
         {
             World = new GameWorld();             // plX = plZ = 0.5 like the JS `pl`
