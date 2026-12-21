@@ -163,6 +163,7 @@ namespace TiltedKnight.MapPreview
         readonly List<Transform> spawnedShadows=new List<Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
         bool initialized;
+        int lastGroundSeed = int.MinValue;
 
         public void Initialize(MapCameraRig cameraRig,PlayerController playerController,Transform root,PropType[] types,Sprite[] sprites,
             Transform shadows,Material shadowMat,Mesh shadowQuad)
@@ -174,6 +175,17 @@ namespace TiltedKnight.MapPreview
             if(types!=null&&sprites!=null)for(int i=0;i<Math.Min(types.Length,sprites.Length);i++)
                 if(types[i]!=null&&sprites[i]!=null)spriteById[types[i].id]=sprites[i];
             initialized=rig!=null&&player!=null&&propsRoot!=null&&typeById.Count>0;
+            lastGroundSeed = BiomeWorld.Seed;
+        }
+
+        void Update()
+        {
+            if (!initialized || !ForestGround.IsReady || lastGroundSeed == BiomeWorld.Seed) return;
+            lastGroundSeed = BiomeWorld.Seed;
+            ClearScatter();
+            int count = BuildWorldProps();
+            placedCount = count;
+            Debug.Log("[TiltedKnight] Regenerated biome props for PG seed " + lastGroundSeed + ": " + count + " props.");
         }
 
         public int ScatterAgain()
