@@ -41,8 +41,14 @@ namespace TiltedKnight.EditorTools
 
                 string key = "TK_MapAutoBuild_v1_" + Application.dataPath;
                 if (EditorPrefs.GetBool(key, false)) return;
-                EditorPrefs.SetBool(key, true);
                 Build(false);
+                // A missing/unpulled LFS archive is a recoverable first-import
+                // failure. Do not mark auto-build complete unless TK_Map was saved;
+                // the next Unity launch must retry after the user runs git lfs pull.
+                if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
+                    EditorPrefs.SetBool(key, true);
+                else
+                    EditorPrefs.DeleteKey(key);
             };
         }
 
@@ -1092,7 +1098,8 @@ namespace TiltedKnight.EditorTools
                 // and creates thousands of extra GameObjects. Keep the baked browser result as the one source.
 
                 Directory.CreateDirectory(Path.Combine(ProjectRoot, "Assets/Scenes"));
-                EditorSceneManager.SaveScene(scene, ScenePath);
+                if (!EditorSceneManager.SaveScene(scene, ScenePath))
+                    throw new System.InvalidOperationException("Unity did not save " + ScenePath + ".");
                 var list = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
                 bool has = false;
                 foreach (var e in list) if (e.path == ScenePath) has = true;
