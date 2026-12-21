@@ -5,7 +5,7 @@ assert len(e)==len(a),(len(e),len(a))
 worst={};bad=0
 for x,y in zip(e,a):
     assert x[0]==y[0] and x[1]==y[1],(x[:3],y[:3])
-    off={'H':4,'D':4,'V':4,'P':3}[x[0]]
+    off={'H':4,'D':4,'V':4,'P':3,'J':2}[x[0]]
     for i in range(off,len(x)):
         d=abs(float(x[i])-float(y[i])); k=(x[0],i-off)
         if d>worst.get(k,(0,))[0]: worst[k]=(d,x[1],x[2])
