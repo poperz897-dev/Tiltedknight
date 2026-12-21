@@ -210,8 +210,7 @@ namespace TiltedKnight.MapPreview
                     if (blackAndWhite && blackAndWhiteMaterial != null)
                     {
                         AddSolidQuad(vertices, uvs, colors, triangles, top0, top1, top2, top3, Color.black);
-                        float outlineWidth = PixelOutlineWidth(x + .5f, y, z + .5f);
-                        AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3, outlineWidth);
+                        AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3);
                     }
                     else
                     {
@@ -259,9 +258,7 @@ namespace TiltedKnight.MapPreview
                             if (blackAndWhite && blackAndWhiteMaterial != null)
                             {
                                 AddSolidQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, Color.black);
-                                float outlineWidth = PixelOutlineWidth((a.x + b.x) * .5f,
-                                    -k - .5f, (a.z + b.z) * .5f);
-                                AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3, outlineWidth);
+                                AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3);
                                 int monochromeOre = world.OreAt(x, z, k);
                                 if (monochromeOre > 0)
                                     AddSideNuggets(vertices, uvs, colors, triangles, a, b, k, side);
@@ -315,16 +312,42 @@ namespace TiltedKnight.MapPreview
             tri.Add(start); tri.Add(start + 2); tri.Add(start + 3);
         }
 
-        float PixelOutlineWidth(float x, float y, float z)
+        // WebPreview draws each edge as a one-device-pixel Canvas stroke.
+        // Derive a separate world-space width at each edge, perpendicular to that
+        // edge in its face plane; this accounts for perspective and the different
+        // screen scales of X- and Z-aligned edges.
+        void AddFaceBorder(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
-            if (rig == null) return .018f;
+            Vector3 centre = (a + b + c + d) * .25f;
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            if (normal.sqrMagnitude < .5f || rig == null) return;
             const float probe = .1f;
-            Vector3 a = rig.ProjectWorldToScreen(new Vector3(x, y, z), 0f);
-            Vector3 b = rig.ProjectWorldToScreen(new Vector3(x + probe, y, z), 0f);
-            float pixelsPerWorld = Vector2.Distance(new Vector2(a.x, a.y), new Vector2(b.x, b.y)) / probe;
-            if (pixelsPerWorld <= .0001f || float.IsNaN(pixelsPerWorld) || float.IsInfinity(pixelsPerWorld))
-                return .018f;
-            return Mathf.Clamp(1f / pixelsPerWorld, .001f, .15f);
+            Vector3[] points = { a, b, c, d };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p0 = points[i], p1 = points[(i + 1) & 3];
+                Vector3 direction = (p1 - p0).normalized;
+                Vector3 inward = Vector3.Cross(normal, direction).normalized;
+                if (Vector3.Dot(inward, centre - (p0 + p1) * .5f) < 0f) inward = -inward;
+
+                Vector3 midpoint = (p0 + p1) * .5f;
+                Vector3 screen0 = rig.ProjectWorldToScreen(midpoint, 0f);
+                Vector3 screen1 = rig.ProjectWorldToScreen(midpoint + inward * probe, 0f);
+                float pixelsPerWorld = Vector2.Distance(
+                    new Vector2(screen0.x, screen0.y),
+                    new Vector2(screen1.x, screen1.y)) / probe;
+                if (pixelsPerWorld <= .0001f || float.IsNaN(pixelsPerWorld) || float.IsInfinity(pixelsPerWorld))
+                    continue;
+
+                float halfWidth = Mathf.Clamp(1f / pixelsPerWorld, .001f, .15f) * .5f;
+                Vector3 offset = inward * halfWidth;
+                Vector3 lift = normal * .009f;
+                // Centre the stroke on the shared cell edge. Adjacent cells then
+                // draw the same strip instead of creating two parallel inset lines.
+                AddSolidQuad(v, uv, col, tri, p0 - offset + lift, p1 - offset + lift,
+                    p1 + offset + lift, p0 + offset + lift, Color.white);
+            }
         }
 
         // WebPreview's poly() outlines every visible floor cell in one screen pixel.
