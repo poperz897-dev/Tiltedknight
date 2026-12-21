@@ -38,7 +38,7 @@ namespace TiltedKnight.EditorTools
 
         const int GroundReferencePixelsPerTile = 2;
         const int GroundReferenceSize = 640 * GroundReferencePixelsPerTile;
-        const string GroundReferencePath = "Assets/Resources/TiltedKnight/WorldGroundReference.png";
+        const string GroundReferencePath = "Assets/Resources/TiltedKnight/WorldGroundReference_v2.png";
         const string GroundOverlayMaterialPath = "Assets/Resources/TiltedKnight/FullMapGroundOverlay.mat";
 
         /// <summary>

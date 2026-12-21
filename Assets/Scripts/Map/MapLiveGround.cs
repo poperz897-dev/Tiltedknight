@@ -303,13 +303,15 @@ namespace TiltedKnight.MapPreview
                 && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
                     || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
             bool snowChanged = !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp);
-            bool fullMapColourChanged = mapColorReady
-                ? (bakedMapSeed != BiomeWorld.Seed
-                    || bakedMapSettingsRevision != ForestGround.SettingsRevision
-                    || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp))
-                : (mapColorJob != null && (buildingMapSeed != BiomeWorld.Seed
+            bool fullMapColourChanged = false;
+            if (mapColorJob != null)
+                fullMapColourChanged = buildingMapSeed != BiomeWorld.Seed
                     || buildingMapSettingsRevision != ForestGround.SettingsRevision
-                    || !Mathf.Approximately(buildingMapSnow, (float)BiomeWorld.SnowUp)));
+                    || !Mathf.Approximately(buildingMapSnow, (float)BiomeWorld.SnowUp);
+            else if (mapColorReady)
+                fullMapColourChanged = bakedMapSeed != BiomeWorld.Seed
+                    || bakedMapSettingsRevision != ForestGround.SettingsRevision
+                    || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp);
             // Only refresh for actual map-colour inputs. renderedSnowUp belongs to the
             // optional L comparison patch and remains NaN while that patch is hidden.
             if (mapOverlayCached && (settingsChanged || seedChanged || fullMapColourChanged))
@@ -400,7 +402,7 @@ namespace TiltedKnight.MapPreview
             if (groundOverlayMaterial == null)
                 groundOverlayMaterial = Resources.Load<Material>("TiltedKnight/FullMapGroundOverlay");
             if (groundReferenceColor == null)
-                groundReferenceColor = Resources.Load<Texture2D>("TiltedKnight/WorldGroundReference");
+                groundReferenceColor = Resources.Load<Texture2D>("TiltedKnight/WorldGroundReference_v2");
             if (groundOverlayMaterial == null || groundReferenceColor == null)
             {
                 status = "Full-map palette overlay unavailable; baked ground remains unchanged.";
@@ -493,7 +495,13 @@ namespace TiltedKnight.MapPreview
                 {
                     double wx = BiomeWorld.X0 + (x + .5) / (double)perTile;
                     GroundRgb current = WorldGround.SampleColor(wx, wz);
-                    Color32 original = baseline[(z * 2 + 1) * baselineSize + (x * 2 + 1)];
+                    int k = (z * 2) * baselineSize + x * 2;
+                    Color32 a = baseline[k], b = baseline[k + 1];
+                    Color32 c = baseline[k + baselineSize], d = baseline[k + baselineSize + 1];
+                    Color32 original = new Color32(
+                        (byte)((a.r + b.r + c.r + d.r + 2) / 4),
+                        (byte)((a.g + b.g + c.g + d.g + 2) / 4),
+                        (byte)((a.b + b.b + c.b + d.b + 2) / 4), 255);
                     ratioPixels[z * size + x] = new Color32(
                         EncodeRatio(current.r, original.r),
                         EncodeRatio(current.g, original.g),
