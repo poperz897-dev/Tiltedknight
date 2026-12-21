@@ -29,12 +29,11 @@ namespace TiltedKnight.EditorTools
                 EnsureGroundReferenceResources();
 
                 // Existing local scenes are generated and intentionally not committed.
-                // Migrate the current generated scene once so it stops adding a second
-                // copy of the already-baked browser grass layer and removes the old
-                // whole-sprite tint approximation from baked props.
+                // Apply the current source-of-truth migration to old generated scenes,
+                // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v7_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v8_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
