@@ -102,8 +102,8 @@ namespace TiltedKnight.MapPreview
         List<GameObject> BuildChunk(Vector2Int chunk)
         {
             var output = new List<GameObject>();
-            BuildGrid(chunk, false, output);
-            BuildGrid(chunk, true, output);
+            BuildGrid(chunk, false, output, new RandomStream(MixSeed(chunk.x, chunk.y, 3)));
+            BuildGrid(chunk, true, output, new RandomStream(MixSeed(chunk.x, chunk.y, 4)));
             return output;
         }
 
@@ -112,7 +112,6 @@ namespace TiltedKnight.MapPreview
             float cell = isClump ? ClumpCell : MarkCell;
             int count = Mathf.RoundToInt(ChunkTiles / cell);
             float step = (float)ChunkTiles / count;
-            var random = new RandomStream(MixSeed(chunk.x, chunk.y, isClump ? 4 : 3));
             for (int j = 0; j < count; j++)
             for (int i = 0; i < count; i++)
             {
