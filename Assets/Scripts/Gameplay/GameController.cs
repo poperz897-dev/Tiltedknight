@@ -28,6 +28,7 @@ namespace TiltedKnight.Gameplay
         PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W; StoneFloorRenderer stoneFloor; GameObject bakedGround; bool lastCoverMode = true;
         MapLiveGround liveGround;
         WorldPropScatter worldScatter;
+        MapBushRenderer bushRenderer;
         public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
@@ -71,6 +72,7 @@ namespace TiltedKnight.Gameplay
             rig = FindObjectOfType<MapCameraRig>();
             liveGround = FindObjectOfType<MapLiveGround>();
             worldScatter = FindObjectOfType<WorldPropScatter>();
+            bushRenderer = FindObjectOfType<MapBushRenderer>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player != null ? player.World : new GameWorld();
             if (player == null && rig != null)
@@ -667,6 +669,14 @@ namespace TiltedKnight.Gameplay
                 if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.Space(6); GUILayout.Label("Painted ground");
+            if (bushRenderer != null)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Bush group", GUILayout.Width(90));
+                int bushGroup = GUILayout.Toolbar(bushRenderer.group, new[] { "A", "B" });
+                if (bushGroup != bushRenderer.group) bushRenderer.SetGroup(bushGroup);
+                GUILayout.EndHorizontal();
+            }
             if (!pgPaintBuffersReady)
             {
                 pgBaseBuffer = TiltedKnight.World.ForestGround.BaseColorHex;
