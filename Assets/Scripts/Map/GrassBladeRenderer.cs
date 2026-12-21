@@ -57,6 +57,16 @@ namespace TiltedKnight.MapPreview
 
         void Start()
         {
+            // The generated Unity MAP scene uses the browser-baked Ground PNGs.
+            // Those PNGs already include paintDecor() -> dBlades(). Never add a
+            // second live sprite population over that baked layer, including in
+            // older locally generated scenes that still serialize this component.
+            if (GameObject.Find("Ground") != null)
+            {
+                enabled = false;
+                return;
+            }
+
             rig = GetComponent<MapCameraRig>();
             try
             {
