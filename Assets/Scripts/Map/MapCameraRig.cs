@@ -31,6 +31,10 @@ namespace TiltedKnight.MapPreview
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Transform, Vector3> shadowBaseScales = new Dictionary<Transform, Vector3>();
         readonly Dictionary<Transform, Vector3> shadowBasePositions = new Dictionary<Transform, Vector3>();
+        // Browser propAt() ignores transparent PNG pixels (alpha <= 40). Cache a
+        // compact alpha mask per imported sprite texture so drag picking can do the same.
+        readonly Dictionary<Texture2D, byte[]> propAlphaMasks = new Dictionary<Texture2D, byte[]>();
+        readonly HashSet<Texture2D> unreadablePropTextures = new HashSet<Texture2D>();
         bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
@@ -194,15 +198,16 @@ namespace TiltedKnight.MapPreview
         public bool TryBeginPropDrag(Vector2 screenPosition, bool overUi)
         {
             if (overUi || propsLocked || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
+            if (cam == null) cam = GetComponent<Camera>();
             Ray ray = cam.ScreenPointToRay(screenPosition);
-            float best = float.MaxValue;
+            float best = float.PositiveInfinity;
             Transform chosen = null;
             foreach (Transform child in propsRoot)
             {
                 var sr = child.GetComponent<SpriteRenderer>();
-                if (sr == null || !sr.enabled) continue;
+                if (sr == null || !sr.enabled || sr.sprite == null) continue;
                 float distance;
-                if (sr.bounds.IntersectRay(ray, out distance) && distance < best)
+                if (TryHitPropAlpha(sr, ray, out distance) && distance < best)
                 { best = distance; chosen = child; }
             }
             if (chosen == null) return false;
@@ -212,6 +217,53 @@ namespace TiltedKnight.MapPreview
             propOffset = new Vector2(chosen.position.x - ground.x, chosen.position.z - ground.y);
             propDragging = true;
             return true;
+        }
+
+        bool TryHitPropAlpha(SpriteRenderer renderer,Ray ray,out float distance)
+        {
+            distance=float.PositiveInfinity;
+            Sprite sprite=renderer.sprite;
+            if(sprite==null)return false;
+            Plane spritePlane=new Plane(renderer.transform.forward,renderer.transform.position);
+            if(!spritePlane.Raycast(ray,out distance)||distance<0f)return false;
+
+            Vector3 local=renderer.transform.InverseTransformPoint(ray.GetPoint(distance));
+            Bounds bounds=sprite.bounds;
+            if(local.x<bounds.min.x||local.x>bounds.max.x||local.y<bounds.min.y||local.y>bounds.max.y)
+                return false;
+            if(renderer.flipX)local.x=bounds.min.x+bounds.max.x-local.x;
+            if(renderer.flipY)local.y=bounds.min.y+bounds.max.y-local.y;
+
+            Texture2D texture=sprite.texture;
+            if(texture==null)return true;
+            byte[] alpha;
+            if(!propAlphaMasks.TryGetValue(texture,out alpha))
+            {
+                if(unreadablePropTextures.Contains(texture))return true;
+                try
+                {
+                    Color32[] pixels=texture.GetPixels32();
+                    alpha=new byte[pixels.Length];
+                    for(int i=0;i<pixels.Length;i++)alpha[i]=pixels[i].a;
+                    propAlphaMasks.Add(texture,alpha);
+                }
+                catch(UnityException)
+                {
+                    // Match the browser's fallback when it cannot read image alpha:
+                    // the visible sprite rectangle remains draggable.
+                    unreadablePropTextures.Add(texture);
+                    return true;
+                }
+            }
+
+            Rect rect=sprite.textureRect;
+            int width=texture.width,height=texture.height;
+            if(width<=0||height<=0||alpha.Length!=width*height)return true;
+            float u=(local.x-bounds.min.x)/Mathf.Max(0.000001f,bounds.size.x);
+            float v=(local.y-bounds.min.y)/Mathf.Max(0.000001f,bounds.size.y);
+            int px=Mathf.Clamp(Mathf.FloorToInt(rect.x+u*rect.width),0,width-1);
+            int py=Mathf.Clamp(Mathf.FloorToInt(rect.y+v*rect.height),0,height-1);
+            return alpha[py*width+px]>40;
         }
 
         bool MoveDraggedProp()
@@ -307,6 +359,12 @@ namespace TiltedKnight.MapPreview
             }
             topDown = pitch >= 89.5f && wallPitch >= 89.5f;
             Apply();
+        }
+
+        void OnDestroy()
+        {
+            propAlphaMasks.Clear();
+            unreadablePropTextures.Clear();
         }
 
         void ToggleTopDown()
