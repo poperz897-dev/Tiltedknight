@@ -13,50 +13,50 @@ namespace TiltedKnight.MapPreview
         sealed class Choice
         {
             public string id, tint;
-            public float k, weight, radius;
-            public Choice(string id,float k,float weight,float radius,string tint=null)
+            public double k, weight, radius;
+            public Choice(string id,double k,double weight,double radius,string tint=null)
             {this.id=id;this.k=k;this.weight=weight;this.radius=radius;this.tint=tint;}
             public string VariantId { get { return string.IsNullOrEmpty(tint)?id:id+"__"+tint; } }
         }
         sealed class SceneItem
         {
             public string id,tint;
-            public float dx,dz,k;
-            public SceneItem(string id,float dx,float dz,float k,string tint=null)
+            public double dx,dz,k;
+            public SceneItem(string id,double dx,double dz,double k,string tint=null)
             {this.id=id;this.dx=dx;this.dz=dz;this.k=k;this.tint=tint;}
             public string VariantId { get { return string.IsNullOrEmpty(tint)?id:id+"__"+tint; } }
         }
-        sealed class Placement { public string id,baseId; public float x,z,k,radius; }
+        sealed class Placement { public string id,baseId; public double x,z,k,radius; }
         struct Site
         {
-            public float x,z,a,b,c;
-            public Site(float x,float z,float a,float b,float c){this.x=x;this.z=z;this.a=a;this.b=b;this.c=c;}
+            public double x,z,a,b,c;
+            public Site(double x,double z,double a,double b,double c){this.x=x;this.z=z;this.a=a;this.b=b;this.c=c;}
         }
         sealed class RandomStream
         {
             uint state;
             public RandomStream(int seed){state=unchecked((uint)seed);}
-            public float Next()
+            public double Next()
             {
                 unchecked
                 {
                     state+=0x6D2B79F5u;uint t=state;
                     t=(t^(t>>15))*(1u|t);
                     t=(t+((t^(t>>7))*(61u|t)))^t;
-                    return (t^(t>>14))/4294967296f;
+                    return (t^(t>>14))/4294967296.0;
                 }
             }
         }
 
-        static readonly float[] Density={.7f,1f,1f,1f,.9f};
-        const float TreeK=.0064f,CutoutScale=1.45f;
+        static readonly double[] Density={.7,1,1,1,.9};
+        const double TreeK=.0064,CutoutScale=1.45;
         const int Origin=-320,MapSize=640,GridCell=6,SiteCell=4;
-        const float ShowX=6f,ShowZ=-16f,ShowRadius=7.2f;
+        const double ShowX=6,ShowZ=-16,ShowRadius=7.2;
         static readonly HashSet<string> Cutouts=new HashSet<string>{
             "cactus_tall_branching","cactus_round_flowering","cactus_prickly_pear",
             "bones_horned_skull","bones_horned_skull_variant","bones_ribcage","bones_ribcage_skull","bones_ribcage_skull_variant","bones_ribcage_variant",
             "snow_bush","snow_ice_rocks","snow_ice_spires","mushroom_blue","mushrooms_pink_cluster","mushrooms_purple_orange_cluster",
-            "crystals_amber_blue","crystals_purple","crystals_turquoise_purple","mushroom_group_left","mushroom_group_right"
+            "crystals_amber_blue","crystals_purple","crystals_turquoise_purple"
         };
         static readonly Choice[][] Tables={
             new Choice[]{
@@ -67,7 +67,7 @@ namespace TiltedKnight.MapPreview
                 new Choice("special_bush_a_r3c3",.0038f,.9f,1),new Choice("special_bush_a_r4c4",.0038f,.8f,1),
                 new Choice("special_bush_b_r1c1",.0038f,.8f,1),new Choice("special_bush_b_r2c1",.0038f,.7f,1),
                 new Choice("special_bush_a_r2c4",.0038f,.6f,1),new Choice("special_bush_a_r3c1",.0038f,.6f,1),
-                new Choice("mushroom_group_left",.0021f,.45f,1.3f),new Choice("mushroom_group_right",.0023f,.4f,1.3f),
+                new Choice("mushroom_group_left",.0021f,.45f,1.3f),new Choice("mushroom_group_right",.0023,.4,1),
                 new Choice("stepstone_2",.0058f,.3f,.9f),new Choice("stepstone_4",.0045f,.3f,.9f),new Choice("terrain_rock_slab",.0011f,.35f,1.6f)
             },
             new Choice[]{
@@ -198,19 +198,19 @@ namespace TiltedKnight.MapPreview
         {
             int seedBits=unchecked((int)(unchecked((uint)(BiomeWorld.Seed+5))*2654435761u) ^ (int)(unchecked((uint)seed)*40503u));
             var random=new RandomStream(seedBits);
-            var camps=new List<Vector2>();
+            var camps=new List<double[]>();
             for(int biome=0;biome<BiomeWorld.NB;biome++)
             {
                 var scenes=Poi[biome];int made=0;
                 for(int attempt=0;attempt<400&&made<7;attempt++)
                 {
-                    float x=Origin+8f+random.Next()*(MapSize-16f),z=Origin+8f+random.Next()*(MapSize-16f);
+                    double x=Origin+8+random.Next()*(MapSize-16),z=Origin+8+random.Next()*(MapSize-16);
                     int scene=Mathf.Min(scenes.Length-1,(int)(random.Next()*scenes.Length));
                     if(BiomeWorld.BiomeW(x,z,biome)<.8||Blocked(x,z))continue;
                     bool far=true;
-                    for(int i=0;i<camps.Count;i++)if(Vector2.Distance(camps[i],new Vector2(x,z))<36f){far=false;break;}
+                    for(int i=0;i<camps.Count;i++)if(Distance(camps[i][0],camps[i][1],x,z)<36){far=false;break;}
                     if(!far)continue;
-                    camps.Add(new Vector2(x,z));made++;
+                    camps.Add(new[]{x,z});made++;
                     foreach(var item in scenes[scene])
                         Place(item.VariantId,item.id,x+item.dx,z+item.dz,item.k*(Cutouts.Contains(item.id)?CutoutScale:1f),.6f);
                 }
@@ -235,30 +235,30 @@ namespace TiltedKnight.MapPreview
                 if(site.a>density*(.15+1.7*Noise.SStep(.35,.7,cl)))continue;
                 if(Blocked(site.x,site.z))continue;
 
-                int pick=0;float accum=0;
+                int pick=0;double accum=0;
                 for(int b=0;b<BiomeWorld.NB;b++){accum+=(float)biomeWeights[b];if(site.c<=accum){pick=b;break;}}
-                var choices=Tables[pick];float total=0;
+                var choices=Tables[pick];double total=0;
                 var localCounts=new Dictionary<string,int>();
                 Near(site.x,site.z,16,p=>{if(Distance(site.x,site.z,p.x,p.z)<16){int n;localCounts.TryGetValue(p.id,out n);localCounts[p.id]=n+1;}});
-                var weights=new float[choices.Length];
+                var weights=new double[choices.Length];
                 for(int i=0;i<choices.Length;i++)
                 {
                     var ch=choices[i];int cap=(Caps.ContainsKey(ch.id)?Caps[ch.id]:20)*9,already;
                     used.TryGetValue(ch.id,out already);
                     int local;localCounts.TryGetValue(ch.VariantId,out local);
-                    float weight=already>=cap?0:ch.weight*(1f-.6f*already/cap)/(1f+2.2f*local);
+                    double weight=already>=cap?0:ch.weight*(1-.6*already/(double)cap)/(1+2.2*local);
                     if(ch.id.StartsWith("tree_",StringComparison.Ordinal)&&
-                       (Distance(site.x,site.z,(float)player.Position.x,(float)player.Position.y)<7||
+                       (Distance(site.x,site.z,player.Position.x,player.Position.y)<7||
                         Distance(site.x,site.z,ShowX,ShowZ)<ShowRadius+6||TreeTouchesPath(site.x,site.z)))weight=0;
                     weights[i]=weight;total+=weight;
                 }
                 if(total<=0)continue;
-                float q=site.b*total;Choice chosen=choices[0];
+                double q=site.b*total;Choice chosen=choices[0];
                 for(int i=0;i<choices.Length;i++){q-=weights[i];if(q<=0){chosen=choices[i];break;}}
                 bool ok=true;
-                Near(site.x,site.z,3.5f,p=>{
-                    float dx=p.x-site.x,dz=(p.z-site.z)*1.3f;
-                    if(Mathf.Sqrt(dx*dx+dz*dz)<(p.radius>0?p.radius:1f)+chosen.radius+.9f)ok=false;
+                Near(site.x,site.z,3.5,p=>{
+                    double dx=p.x-site.x,dz=(p.z-site.z)*1.3;
+                    if(Math.Sqrt(dx*dx+dz*dz)<(p.radius>0?p.radius:1)+chosen.radius+.9)ok=false;
                 });
                 if(!ok)continue;
                 Place(chosen.VariantId,chosen.id,site.x,site.z,chosen.k*(Cutouts.Contains(chosen.id)?CutoutScale:1f),chosen.radius*(Cutouts.Contains(chosen.id)?1.3f:1f));
@@ -269,38 +269,38 @@ namespace TiltedKnight.MapPreview
             return rendered;
         }
 
-        bool Blocked(float x,float z)
+        bool Blocked(double x,double z)
         {
-            if(Distance(x,z,(float)player.Position.x,(float)player.Position.y)<2.5f)return true;
-            if(Distance(x,z,ShowX,ShowZ)<ShowRadius+2.5f)return true;
+            if(Distance(x,z,player.Position.x,player.Position.y)<2.5)return true;
+            if(Distance(x,z,ShowX,ShowZ)<ShowRadius+2.5)return true;
             double soil,path,forest;ForestGround.VegetationSample(x,z,out soil,out path,out forest);
             return path>.12||soil>.25||BiomeWorld.BiomeW(x,z,BiomeWorld.Ice)>.12;
         }
 
-        bool TreeTouchesPath(float x,float z)
+        bool TreeTouchesPath(double x,double z)
         {return PathAt(x+1.7f,z)>.1||PathAt(x-1.7f,z)>.1||PathAt(x,z+1.3f)>.1||PathAt(x,z-1.3f)>.1;}
 
-        double PathAt(float x,float z)
+        double PathAt(double x,double z)
         {double soil,path,forest;ForestGround.VegetationSample(x,z,out soil,out path,out forest);return path;}
 
-        static float Distance(float x,float z,float px,float pz)
-        {float dx=x-px,dz=z-pz;return Mathf.Sqrt(dx*dx+dz*dz);}
+        static double Distance(double x,double z,double px,double pz)
+        {double dx=x-px,dz=z-pz;return Math.Sqrt(dx*dx+dz*dz);}
 
         static long CellKey(int x,int z){return ((long)x<<32)^(uint)z;}
 
         void Add(Placement p)
         {
             placements.Add(p);
-            int i=Mathf.FloorToInt((p.x-Origin)/GridCell),j=Mathf.FloorToInt((p.z-Origin)/GridCell);
+            int i=(int)Math.Floor((p.x-Origin)/GridCell),j=(int)Math.Floor((p.z-Origin)/GridCell);
             long key=CellKey(i,j);List<Placement> list;
             if(!spatial.TryGetValue(key,out list)){list=new List<Placement>();spatial.Add(key,list);}
             list.Add(p);
         }
 
-        void Near(float x,float z,float radius,Action<Placement> action)
+        void Near(double x,double z,double radius,Action<Placement> action)
         {
-            int i0=Mathf.FloorToInt((x-radius-Origin)/GridCell),i1=Mathf.FloorToInt((x+radius-Origin)/GridCell);
-            int j0=Mathf.FloorToInt((z-radius-Origin)/GridCell),j1=Mathf.FloorToInt((z+radius-Origin)/GridCell);
+            int i0=(int)Math.Floor((x-radius-Origin)/GridCell),i1=(int)Math.Floor((x+radius-Origin)/GridCell);
+            int j0=(int)Math.Floor((z-radius-Origin)/GridCell),j1=(int)Math.Floor((z+radius-Origin)/GridCell);
             for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++)
             {
                 List<Placement> list;
@@ -308,7 +308,7 @@ namespace TiltedKnight.MapPreview
             }
         }
 
-        void Place(string id,string baseId,float x,float z,float k,float radius)
+        void Place(string id,string baseId,double x,double z,double k,double radius)
         {
             if(!typeById.ContainsKey(id)||!spriteById.ContainsKey(id))return;
             Add(new Placement{id=id,baseId=baseId,x=x,z=z,k=k,radius=radius});
@@ -320,11 +320,11 @@ namespace TiltedKnight.MapPreview
             Sprite sprite;PropType type;
             if(!spriteById.TryGetValue(p.id,out sprite)||sprite==null||!typeById.TryGetValue(p.id,out type))return false;
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
-            go.transform.position=new Vector3(p.x,GroundElevation.YAt(p.x,p.z,true),p.z);
+            go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,true),(float)p.z);
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
-            float scale=p.k*100f;go.transform.localScale=new Vector3(scale,scale,1);
+            float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
-            sr.sortingOrder=Mathf.RoundToInt(-p.z*50f);
+            sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
             rig.RegisterPropScale(go.transform);spawned.Add(go.transform);
             return true;
         }
