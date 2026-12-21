@@ -8,7 +8,7 @@ namespace TiltedKnight.Gameplay
     /// z faces use colour 0 (wall x0.8 x jitter), x faces colour 1 (x0.6) and top colour 2 (x1.0); the bottom face is never drawn and a
     /// face with a standing neighbour is skipped. Debris pieces and turret bullets are cubes with their own three packed colours.
     /// The JS orders everything by hand (sortItems); here the depth buffer does it. Walls that were never hit stay boxes (WallRenderer).
-    /// Not drawn yet: the white 'hit' / 'all' pixel outline modes (cam.ol, key O).
+    /// The white hit/all voxel outlines are drawn by GameController's projected GL overlay so they share the exact picker/camera path.
     /// </summary>
     public class CrumbleRenderer : MonoBehaviour
     {
