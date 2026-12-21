@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the map scene builder rejects incomplete source data before replacing TK_Map."""
+"""Verify complete map-bake coverage and fail-fast Unity scene source validation."""
 from __future__ import annotations
 
 import json
@@ -11,12 +11,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main() -> None:
     data = json.loads((ROOT / "Assets/MapBake/WorldProps.json").read_text(encoding="utf-8"))
-    builder = (ROOT / "Assets/Editor/MapSceneBuilder.cs").read_text(encodin    errors: list[str] = []
+    builder = (ROOT / "Assets/Editor/MapSceneBuilder.cs").read_text(encoding="utf-8")
+    errors: list[str] = []
+
     map_data = data.get("map") or {}
     width, height = int(map_data.get("W", 0)), int(map_data.get("H", 0))
     x0, z0 = int(map_data.get("X0", 0)), int(map_data.get("Z0", 0))
     if width <= 0 or height <= 0:
         errors.append("WorldProps.json has invalid world dimensions.")
+
     covered_low = bytearray(width * height)
     covered_high = bytearray(width * height)
     tier_names: set[str] = set()
@@ -34,7 +37,9 @@ def main() -> None:
             size = float(tile.get("size", 0))
             px, pz = float(tile.get("x0", 0)), float(tile.get("z0", 0))
             ix, iz, side = round(px - x0), round(pz - z0), round(size)
-            if (abs(px - (x0 + ix)) > 1e-5 or abs(pz - (z0 + iz)) > 1e-5
+            if (not all(math.isfinite(v) for v in (size, px, pz))
+                    or abs(px - (x0 + ix)) > 1e-5
+                    or abs(pz - (z0 + iz)) > 1e-5
                     or abs(size - side) > 1e-5 or side <= 0
                     or ix < 0 or iz < 0 or ix + side > width or iz + side > height):
                 errors.append(f"{name} tile {tile.get('file')} is not aligned to the map grid.")
@@ -69,7 +74,8 @@ def main() -> None:
         errors.append("WorldProps.json must contain one low tier and one high tier.")
     if low_count != 25 or missing_low:
         errors.append(f"Low tier must contain 25 tiles and cover all map cells; found {low_count} tiles and {missing_low} uncovered cells.")
-    if high_count != 9 or high_bounds_area <= 0 or high_area != high_bounds_area or covered_hi != high_bounds_area:
+    if (high_count != 9 or high_bounds_area <= 0
+            or high_area != high_bounds_area or covered_hi != high_bounds_area):
         errors.append(f"High tier must be a complete, non-overlapping 3x3 region; found {high_count} tiles, area {high_area}, coverage {covered_hi}, bounds area {high_bounds_area}.")
 
     cam = data.get("cam") or {}
@@ -84,21 +90,20 @@ def main() -> None:
     if any(v is None or not isinstance(v, (int, float)) or not math.isfinite(v) for v in numeric_fields):
         errors.append("Camera, spawn or grove values contain non-finite numeric data.")
     if len(jumps) != 5 or any(
-            not j or not j.get("name") or not isinstance(j.get("x"), (int, float))
-            or not isinstance(j.get("z"), (int, float))
-            or not math.isfinite(j["x"]) or not math.isfinite(j["z"])
-            for j in jumps):
+        not j or not j.get("name")
+        or not isinstance(j.get("x"), (int, float))
+        or not isinstance(j.get("z"), (int, float))
+        or not math.isfinite(j["x"]) or not math.isfinite(j["z"])
+        for j in jumps
+    ):
         errors.append("WorldProps.json must contain five valid biome jump points.")
 
-nd tiles.")
-
-    # Verify the source code enforces the same checks before it opens a replacement scene.
-    validate_pos = builder.find("static Dictionary<string,Sprite> ValidateMapInputs")
+    # Verify that source validation happens before the editor destroys the current scene.
     build_pos = builder.find("static void Build(bool interactive)")
     parse_pos = builder.find("var data = JsonUtility.FromJson<MapData>")
     preflight_pos = builder.find("Dictionary<string,Sprite> sourceSprites = ValidateMapInputs(data);")
     new_scene_pos = builder.find("EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);")
-    if min(validate_pos, build_pos, parse_pos, preflight_pos, new_scene_pos) < 0:
+    if min(build_pos, parse_pos, preflight_pos, new_scene_pos) < 0:
         errors.append("MapSceneBuilder is missing the preflight or scene-build call.")
     elif not (build_pos < parse_pos < preflight_pos < new_scene_pos):
         errors.append("Map input preflight must run after JSON parsing and before NewScene().")
@@ -106,9 +111,13 @@ nd tiles.")
     required = (
         'AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json")',
         'AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json")',
+        'AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")',
+        'AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")',
+        'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader")',
     )
     if any(check not in builder for check in required):
-        errors.append("Both required forest-bake assets must be checked.")
+        errors.append("A required ground bake, texture sheet or shader asset is not preflighted.")
+
     for message in (
         "Required Assets/Data/ForestClearingBake.json is missing.",
         "Required Assets/Data/ForestRefBake.json is missing.",
@@ -117,38 +126,43 @@ nd tiles.")
         "Required Assets/Shaders/ProjectColor.shader is missing",
         "WorldProps.json must contain exactly two ground tiers",
         "WorldProps.json must contain one jump point for every biome",
-        "invalid spawn or grove coordinates",
+        "WorldProps.json contains invalid spawn or grove coordinates",
         "scatter footprint for prop type",
         "invalid coordinates, scale, shadow or tint data",
-        "High-detail ground tiles overlap at world tile",
-        "Ground detail tiles must contain 25 base chunks",
         "Missing browser cutout source image",
         "Ground image disappeared after preflight",
         "Validated prop source disappeared",
+        "High-detail ground tiles overlap at world tile",
+        "Ground detail tiles must contain 25 base chunks and a complete non-overlapping 3x3 high-detail region",
         'placed != data.props.Length',
     ):
         if message not in builder:
             errors.append(f"Scene builder is missing fail-fast validation: {message}")
+
     if "groundMissing > 0" in builder or "skipped > 0" in builder or "(SKIPPED " in builder:
         errors.append("Scene builder still contains silent missing-tile/prop skip reporting.")
     if "live.plateBake = plateBake;" not in builder or "live.refBake = refBake;" not in builder:
         errors.append("The live-ground component must receive the already validated forest bakes.")
     if "foreach (var cutout in BrowserCutouts)" not in builder:
         errors.append("Every optional biome cutout must be validated before the scene is replaced.")
+    if 'if(sprite==null)continue;' in builder:
+        errors.append("The extra browser cutout catalogue must not silently omit missing sprites.")
+
     auto_start = builder.find('string key = "TK_MapAutoBuild_v1_"')
     auto_end = builder.find("static bool MigrateExistingGeneratedScene()", auto_start)
     auto_block = builder[auto_start:auto_end] if auto_start >= 0 and auto_end > auto_start else ""
     if not auto_block or not (
-            auto_block.find("Build(false);") >= 0
-            and auto_block.find('if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))') > auto_block.find("Build(false);")
-            and "EditorPrefs.DeleteKey(key);" in auto_block):
+        auto_block.find("Build(false);") >= 0
+        and auto_block.find('if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))') > auto_block.find("Build(false);")
+        and "EditorPrefs.DeleteKey(key);" in auto_block
+    ):
         errors.append("Failed first-import scene generation must remain retryable after git lfs pull.")
     if 'if (!EditorSceneManager.SaveScene(scene, ScenePath))' not in builder:
         errors.append("The map builder must treat a failed scene save as a failed build.")
     if "float.IsNaN(data.cam.lookZ) || float.IsInfinity(data.cam.lookZ)" not in builder:
         errors.append("The full camera record must be checked for non-finite values.")
-    if 'if(sprite==null)continue;' in builder:
-        errors.append("The extra browser cutout catalogue must not silently omit missing sprites.")
+    if "TK_MapVisualFix_v12_" not in builder:
+        errors.append("Existing generated scenes must run the current source-reference migration.")
 
     print(f"Checked {low_count} low-tier tiles covering {width * height - missing_low}/{width * height} world cells "
           f"and {high_count} high-tier tiles covering {covered_hi}/{high_bounds_area} cells.")
