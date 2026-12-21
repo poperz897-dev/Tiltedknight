@@ -10,7 +10,7 @@ namespace TiltedKnight.MapPreview
     /// The web game's camera, in Unity: perspective, vertical FOV 22, floor angle 44 deg, distance 36, looking at a ground point.
     /// World axes are the game's: x = right, z = up the screen (north). One game tile = one Unity unit.
     /// Controls: WASD/arrows or drag (any mouse button) = move, wheel = zoom, T = top-down / tilted, 1-5 = jump to a biome,
-    /// 0 = spawn, G = berry grove, H = hide/show props, J = hide/show the high-detail hub ground.
+    /// 0 = spawn, G = berry grove, J = hide/show the high-detail hub ground.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public class MapCameraRig : MonoBehaviour
@@ -730,12 +730,6 @@ namespace TiltedKnight.MapPreview
             }
 
             if (Input.GetKeyDown(KeyCode.T)) ToggleTopDown();
-            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null)
-            {
-                bool show = !propsRoot.gameObject.activeSelf;
-                propsRoot.gameObject.SetActive(show);
-                if (shadowRoot != null) shadowRoot.gameObject.SetActive(show);
-            }
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
@@ -779,7 +773,7 @@ namespace TiltedKnight.MapPreview
             string jl = "";
             if (jumps != null) for (int i = 0; i < jumps.Length && i < 5; i++) jl += (i + 1) + " " + jumps[i].name + "   ";
             GUI.Label(new Rect(14, helpY + 42, 510, 20), jl);
-            GUI.Label(new Rect(14, helpY + 62, 510, 20), "0 spawn   G berry grove   H props on/off   J hub detail on/off   F1 hide");
+            GUI.Label(new Rect(14, helpY + 62, 510, 20), "0 spawn   G berry grove   J hub detail on/off   props in menu   F1 hide");
         }
     }
 }
