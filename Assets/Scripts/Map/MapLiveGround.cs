@@ -421,9 +421,22 @@ namespace TiltedKnight.MapPreview
             {
                 if (groundReferenceColor.width != 1280 || groundReferenceColor.height != 1280)
                     throw new System.InvalidOperationException("WorldGroundReference must be 1280 x 1280.");
-                groundReferencePixels = groundReferenceColor.GetPixels32(); // cache once; subsequent refreshes reuse the CPU copy
+                // The scene's Ground PNGs are already the browser's baked artwork at the
+                // default source settings. The reference texture was baked from the same
+                // default WorldGround.SampleColor() values, so building a 1280x1280 ratio
+                // texture on every launch only repeats the same colour field and stalls
+                // startup. Defer that expensive pass until a paint/seed/snow setting changes.
                 CacheGroundRenderers();
-                if (groundRenderers.Count > 0) RequestFullMapColourRefresh();
+                if (groundRenderers.Count > 0)
+                {
+                    bakedMapSeed = BiomeWorld.Seed;
+                    bakedMapSettingsRevision = ForestGround.SettingsRevision;
+                    bakedMapSnow = (float)BiomeWorld.SnowUp;
+                    bakedMapDipOn = ForestGround.DipOn;
+                    bakedMapDipAmount = (float)ForestGround.DipAmt;
+                    mapColorReady = true;
+                    status = "Using the baked browser ground; palette recalculation is deferred until settings change.";
+                }
             }
             catch (System.Exception e)
             {
