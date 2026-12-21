@@ -355,6 +355,9 @@ namespace TiltedKnight.Gameplay
 
         void OnGUI()
         {
+#if UNITY_EDITOR
+            HandleDroppedPropImages();
+#endif
             if (W == null) return;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             if (mono == null)
@@ -527,6 +530,7 @@ namespace TiltedKnight.Gameplay
                 if (!Mathf.Approximately(previewScale, rig.propsScale)) rig.SetPropsScale(previewScale);
                 rig.propsLocked = GUILayout.Toggle(rig.propsLocked, " Lock world props (clicks pass through)");
                 GUILayout.Label("Unlock props, then drag a prop with the left mouse button.");
+                GUILayout.Label("Drop multiple image files onto the Game view or use Add image…");
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Berry grove")) rig.JumpToGrove();
                 if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
@@ -661,30 +665,73 @@ namespace TiltedKnight.Gameplay
             }
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "Add image prop", "", new[] { "Image files", "png,jpg,jpeg,bmp,tga" });
-            if (string.IsNullOrEmpty(path)) return;
+            if (!string.IsNullOrEmpty(path)) AddUserPropImageFromPath(path);
+#endif
+        }
+
+#if UNITY_EDITOR
+        void HandleDroppedPropImages()
+        {
+            Event e = Event.current;
+            if (e == null || (e.type != EventType.DragUpdated && e.type != EventType.DragPerform)) return;
+            string[] paths = DragAndDrop.paths;
+            if (paths == null || paths.Length == 0) return;
+
+            bool hasImage = false;
+            for (int i = 0; i < paths.Length; i++)
+            {
+                string ext = Path.GetExtension(paths[i]).ToLowerInvariant();
+                if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")
+                { hasImage = true; break; }
+            }
+            if (!hasImage) return;
+
+            DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
+            if (e.type == EventType.DragPerform)
+            {
+                DragAndDrop.AcceptDrag();
+                int imported = 0;
+                foreach (string path in paths)
+                {
+                    string ext = Path.GetExtension(path).ToLowerInvariant();
+                    if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".bmp" && ext != ".tga") continue;
+                    if (AddUserPropImageFromPath(path)) imported++;
+                }
+                propMessage = imported > 0
+                    ? "Imported " + imported + " dropped image set(s)."
+                    : "No dropped images could be imported.";
+            }
+            e.Use();
+        }
+#endif
+
+        bool AddUserPropImageFromPath(string path)
+        {
+#if UNITY_EDITOR
+            if (rig == null || rig.propsRoot == null || string.IsNullOrEmpty(path)) return false;
             byte[] bytes;
             try { bytes = File.ReadAllBytes(path); }
-            catch (System.Exception e) { propMessage = "Could not read image: " + e.Message; return; }
+            catch (System.Exception e) { propMessage = "Could not read " + Path.GetFileName(path) + ": " + e.Message; return false; }
 
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
             if (!texture.LoadImage(bytes, false))
             {
                 Destroy(texture);
-                propMessage = "That file could not be decoded as an image.";
-                return;
+                propMessage = Path.GetFileName(path) + " is not a supported image.";
+                return false;
             }
             if (texture.width > 8192 || texture.height > 8192)
             {
                 Destroy(texture);
-                propMessage = "Image is too large (maximum 8192 × 8192 pixels).";
-                return;
+                propMessage = Path.GetFileName(path) + " exceeds 8192 × 8192 pixels.";
+                return false;
             }
             texture.name = Path.GetFileNameWithoutExtension(path) + "_UserProp";
             texture.filterMode = FilterMode.Bilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.hideFlags = HideFlags.DontSave;
 
-            // Browser defType() defaults: ay=.82. Unity uses 100 PPU, while the browser uses 150 px per tile.
+            // Browser defType() defaults: ay=.82. Unity uses 100 PPU, browser uses 150 px per tile.
             var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
                 new Vector2(.5f, .18f), 100f, 0, SpriteMeshType.FullRect);
             sprite.name = texture.name + "_Sprite";
@@ -698,8 +745,7 @@ namespace TiltedKnight.Gameplay
                 {
                     float left = Screen.width * .07f;
                     float right = menuOpen ? Mathf.Max(left + 1f, menuRect.x - 12f) : Screen.width * .93f;
-                    Vector2 sample = new Vector2(Random.Range(left, right),
-                        Random.Range(Screen.height * .10f, Screen.height * .80f));
+                    Vector2 sample = new Vector2(Random.Range(left, right), Random.Range(Screen.height * .10f, Screen.height * .80f));
                     Vector2 ground;
                     if (!rig.TryGetGroundPoint(sample, out ground)) continue;
                     int tx = Mathf.FloorToInt(ground.x), tz = Mathf.FloorToInt(ground.y);
@@ -736,13 +782,16 @@ namespace TiltedKnight.Gameplay
             {
                 Destroy(sprite);
                 Destroy(texture);
-                propMessage = "No safe visible placement was found. Move the view to open ground and try again.";
-                return;
+                propMessage = "No safe visible placement was found for " + Path.GetFileName(path) + ".";
+                return false;
             }
             addedPropSets.Add(set);
             rig.propsRoot.gameObject.SetActive(true);
             propMessage = "Added " + set.name + ": " + placed + " placed image(s).";
             Debug.Log("[TiltedKnight] " + propMessage);
+            return true;
+#else
+            return false;
 #endif
         }
 
