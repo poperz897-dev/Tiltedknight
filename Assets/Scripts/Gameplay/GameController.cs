@@ -40,6 +40,7 @@ namespace TiltedKnight.Gameplay
         Material playerMarkerBlack, playerMarkerWhite;
         Renderer[] playerMarkerRenderers;
         MaterialPropertyBlock playerMarkerBlock;
+        LineRenderer playerMarkerRingLine, playerMarkerPoleLine;
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
         Tool tool = Tool.Mine; OutlineMode outlineMode = OutlineMode.Off; bool hud = true, menuOpen = true;
@@ -182,6 +183,7 @@ namespace TiltedKnight.Gameplay
             var outline = new GameObject("PlayerRingOutline");
             outline.transform.SetParent(playerMarkerRoot.transform, false);
             var ringLine = outline.AddComponent<LineRenderer>();
+            playerMarkerRingLine = ringLine;
             ringLine.useWorldSpace = false;
             ringLine.loop = true;
             ringLine.positionCount = ringSegments;
@@ -199,6 +201,7 @@ namespace TiltedKnight.Gameplay
             var pole = new GameObject("PlayerPole");
             pole.transform.SetParent(playerMarkerRoot.transform, false);
             var poleLine = pole.AddComponent<LineRenderer>();
+            playerMarkerPoleLine = poleLine;
             poleLine.useWorldSpace = false;
             poleLine.positionCount = 2;
             poleLine.widthMultiplier = .03f;
@@ -223,8 +226,24 @@ namespace TiltedKnight.Gameplay
                 return;
             }
 
-            float groundY = GroundElevation.YAt(W.plX, W.plZ, W.COVER);
-            playerMarkerRoot.transform.position = new Vector3((float)W.plX, groundY, (float)W.plZ);
+            // Browser drawPlayer() projects its ring and pole from world Y=0,
+            // with a two-device-pixel white outline independent of camera zoom.
+            const float groundY = 0f;
+            Vector3 markerPosition = new Vector3((float)W.plX, groundY, (float)W.plZ);
+            playerMarkerRoot.transform.position = markerPosition;
+            if (rig != null)
+            {
+                const float probe = .1f;
+                Vector3 a = rig.ProjectWorldToScreen(markerPosition, groundY);
+                Vector3 b = rig.ProjectWorldToScreen(markerPosition + Vector3.right * probe, groundY);
+                float pixelsPerWorld = Vector2.Distance(new Vector2(a.x,a.y),new Vector2(b.x,b.y))/probe;
+                if (pixelsPerWorld > .0001f)
+                {
+                    float lineWidth = 2f/pixelsPerWorld;
+                    if (playerMarkerRingLine != null) playerMarkerRingLine.widthMultiplier = lineWidth;
+                    if (playerMarkerPoleLine != null) playerMarkerPoleLine.widthMultiplier = lineWidth;
+                }
+            }
             if (playerMarkerRenderers != null && playerMarkerBlock != null)
             {
                 foreach (var renderer in playerMarkerRenderers)
