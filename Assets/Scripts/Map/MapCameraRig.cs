@@ -27,6 +27,11 @@ namespace TiltedKnight.MapPreview
         [Tooltip("Enable only after the actual player is implemented and present in the scene.")]
         public bool enablePlayerFollow;
         Vector2 pan;
+        // The browser stores logical player position separately from camera pan.
+        // Keep those two states distinct even while the actual PlayerController
+        // has not yet been implemented in this Unity port.
+        Vector2 playerlessAnchor, playerlessPan;
+        bool playerlessNavigationInitialised;
         public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
         public bool propsLocked = true;
         public float propsScale { get; private set; } = 1f;
@@ -80,6 +85,12 @@ namespace TiltedKnight.MapPreview
 
         void Start()
         {
+            if (follow == null || !enablePlayerFollow)
+            {
+                playerlessAnchor = new Vector2(focus.x, focus.y - lookZ);
+                playerlessPan = Vector2.zero;
+                playerlessNavigationInitialised = true;
+            }
             // Renderer.bounds overrides are runtime-only in Unity scenes. Reapply
             // them after the generated scene has loaded, before the first camera draw.
             RefreshBrowserProjectionBounds();
@@ -427,17 +438,47 @@ namespace TiltedKnight.MapPreview
             foreach (Transform child in propsRoot) child.rotation = q;
         }
 
+        void EnsurePlayerlessNavigation()
+        {
+            if (playerlessNavigationInitialised) return;
+            playerlessAnchor = new Vector2(focus.x, focus.y - lookZ);
+            playerlessPan = Vector2.zero;
+            playerlessNavigationInitialised = true;
+        }
+
+        public Vector2 NavigationPosition
+        {
+            get
+            {
+                if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
+                    && follow.gameObject.activeInHierarchy)
+                    return follow.Position;
+                EnsurePlayerlessNavigation();
+                return playerlessAnchor;
+            }
+        }
+
+        void SetPlayerlessFocus()
+        {
+            EnsurePlayerlessNavigation();
+            focus = playerlessAnchor + playerlessPan + new Vector2(0f, lookZ);
+        }
+
         void JumpTo(float x, float z)
         {
-            if (follow != null)
+            if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
+                && follow.gameObject.activeInHierarchy)
             {
                 // WebPreview goTo() moves the logical player but deliberately
-                // preserves the user's current pan offset. C/Home is the explicit
-                // command that recentres the view.
+                // preserves the user's current pan offset.
                 follow.Teleport(new Vector2(x, z));
                 return;
             }
-            focus = new Vector2(x, z + lookZ);
+            // WebPreview's goTo() moves the logical anchor, not the camera pan.
+            // Preserve the user's offset; C/Home is the explicit recenter command.
+            EnsurePlayerlessNavigation();
+            playerlessAnchor = new Vector2(x, z);
+            SetPlayerlessFocus();
         }
 
         public void SetFloorPitch(float value)
@@ -610,17 +651,19 @@ namespace TiltedKnight.MapPreview
         // JS clampPan(): keep the camera target inside the map
         void ClampPan()
         {
-            if (!enablePlayerFollow || follow == null || !follow.isActiveAndEnabled
+            if (follow == null || !enablePlayerFollow || !follow.isActiveAndEnabled
                 || !follow.gameObject.activeInHierarchy)
             {
-                // In map/editor mode the camera itself is the navigation target.
-                // Keep it inside the same world bounds the browser applies to its player.
-                focus.x = Mathf.Clamp(focus.x, GameWorld.X0 + .5f, GameWorld.X0 + GameWorld.MAP_W - .5f);
-                // focus includes lookZ; the browser clamps the logical player
-                // position, which is focus.y - lookZ, to the map bounds.
-                focus.y = Mathf.Clamp(focus.y,
-                    GameWorld.Z0 + .5f + lookZ,
-                    GameWorld.Z0 + GameWorld.MAP_H - .5f + lookZ);
+                EnsurePlayerlessNavigation();
+                // Exact WebPreview clampPan(): pan is clamped relative to the
+                // logical player position, not to the camera's screen focus.
+                playerlessPan.x = Mathf.Clamp(playerlessPan.x,
+                    GameWorld.X0 - playerlessAnchor.x,
+                    GameWorld.X0 + GameWorld.MAP_W - playerlessAnchor.x);
+                playerlessPan.y = Mathf.Clamp(playerlessPan.y,
+                    GameWorld.Z0 - playerlessAnchor.y,
+                    GameWorld.Z0 + GameWorld.MAP_H - playerlessAnchor.y);
+                SetPlayerlessFocus();
                 return;
             }
             follow.EnsureWorld();
@@ -675,14 +718,17 @@ namespace TiltedKnight.MapPreview
 
             SyncPropElevations();
 
-            if (follow == null)
+            bool playerless = follow == null || !enablePlayerFollow
+                || !follow.isActiveAndEnabled || !follow.gameObject.activeInHierarchy;
+            if (playerless)
             {
-                // WebPreview's player movement uses SPEED=4 world units/second and
-                // normalizes diagonal input. In the playerless editor port this same
-                // input navigates the camera target, independent of zoom.
+                // WebPreview moves the logical player at SPEED=4. Move the
+                // playerless navigation anchor while leaving camera pan untouched.
+                EnsurePlayerlessNavigation();
                 Vector2 mv = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
                 if (mv.sqrMagnitude > 1f) mv.Normalize();
-                focus += mv * 4f * Time.unscaledDeltaTime;
+                playerlessAnchor += mv * 4f * Time.unscaledDeltaTime;
+                SetPlayerlessFocus();
             }
 
             bool overMapUi = liveGround != null && liveGround.PointerOverMinimap(Input.mousePosition);
@@ -730,8 +776,18 @@ namespace TiltedKnight.MapPreview
                     && TryGetGroundPoint(currentScreen, out currentHit))
                 {
                     Vector2 delta = previousHit - currentHit;
-                    if (follow != null) { pan += delta; ClampPan(); }
-                    else focus += delta;
+                    if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
+                        && follow.gameObject.activeInHierarchy)
+                    {
+                        pan += delta;
+                        ClampPan();
+                    }
+                    else
+                    {
+                        EnsurePlayerlessNavigation();
+                        playerlessPan += delta;
+                        ClampPan();
+                    }
                 }
                 lastDragScreen = currentScreen;
             }
@@ -758,8 +814,14 @@ namespace TiltedKnight.MapPreview
             }
             else
             {
+                EnsurePlayerlessNavigation();
                 if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home))
-                    focus = new Vector2(spawn.x, spawn.y + lookZ);
+                {
+                    // Browser C/Home clears pan only; it does not teleport the
+                    // logical player back to spawn.
+                    playerlessPan = Vector2.zero;
+                    SetPlayerlessFocus();
+                }
                 ClampPan();
             }
 
