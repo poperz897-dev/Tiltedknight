@@ -1019,9 +1019,8 @@ namespace TiltedKnight.EditorTools
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
-                live.plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
-                live.refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
-                if (live.plateBake == null || live.refBake == null) Debug.LogWarning("[TiltedKnight] Assets/Data/ForestClearingBake.json or ForestRefBake.json not found: the L-key live ground layer will not work.");
+                live.plateBake = plateBake;
+                live.refBake = refBake;
 
                 // Browser projection can bring geometry into the viewport even when
                 // its original 3D bounds lie outside Unity's camera frustum. Keep the
@@ -1043,12 +1042,12 @@ namespace TiltedKnight.EditorTools
                 if (!has) { list.Add(new EditorBuildSettingsScene(ScenePath, true)); EditorBuildSettings.scenes = list.ToArray(); }
                 AssetDatabase.SaveAssets();
 
-                string msg = "Map scene built: " + ScenePath + "\nGround tiles: " + groundCount + (groundMissing > 0 ? "  (MISSING " + groundMissing + ")" : "")
-                    + "\nProps placed: " + placed + " of " + data.props.Length + (skipped > 0 ? "  (SKIPPED " + skipped + ")" : "")
-                    + "\nContact shadows: " + shadows + "\n\nPress Play. WASD / drag to move, wheel to zoom, T top-down, 1-5 biomes.";
+                string msg = "Map scene built: " + ScenePath + "\\nGround tiles: " + groundCount
+                    + "\\nProps placed: " + placed + " of " + data.props.Length
+                    + "\\nContact shadows: " + shadows + "\\n\\nPress Play. WASD / drag to move, wheel to zoom, T top-down, 1-5 biomes.";
                 Debug.Log("[TiltedKnight] " + msg);
                 EditorUtility.ClearProgressBar();
-                if (interactive || skipped > 0 || groundMissing > 0) EditorUtility.DisplayDialog("Tilted Knight map", msg, "OK");
+                if (interactive) EditorUtility.DisplayDialog("Tilted Knight map", msg, "OK");
             }
             catch (System.Exception ex)
             {
