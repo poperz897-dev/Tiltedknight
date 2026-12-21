@@ -36,11 +36,16 @@ checks = {
     "playerless world draws the browser's hidden-by-default position marker":
         "BuildPlayerMarker();" in controller
         and "UpdatePlayerMarker();" in controller
-        and "GroundElevation.YAt(W.plX, W.plZ, W.COVER)" in controller
+        and "const float groundY = 0f;" in controller
         and "showPlayerMarker" in controller,
     "playerless marker retains the browser ring and pole dimensions":
         "const int ringSegments = 20;" in controller
         and "const float ringRadius = .25f, lift = .02f, poleHeight = .9f;" in controller,
+    "playerless marker's white outlines stay two screen pixels wide":
+        "2f/pixelsPerWorld" in controller
+        and "rig.ProjectWorldToScreen(markerPosition, groundY)" in controller
+        and "playerMarkerRingLine.widthMultiplier = lineWidth" in controller
+        and "playerMarkerPoleLine.widthMultiplier = lineWidth" in controller,
     "P and the Display panel control the playerless marker":
         "player == null && Input.GetKeyDown(KeyCode.P)" in controller
         and 'GUILayout.Toggle(showPlayerMarker, " Show player marker (P)")' in controller
