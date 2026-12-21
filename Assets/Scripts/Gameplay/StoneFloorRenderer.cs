@@ -1,0 +1,207 @@
+using System.Collections.Generic;
+using TiltedKnight.Core;
+using TiltedKnight.Gameplay;
+using UnityEngine;
+
+namespace TiltedKnight.MapPreview
+{
+    /// <summary>
+    /// Runtime visual port of WebPreview's old stone floor (drawCell/texQuad).
+    /// Uses the original 8x8 tile atlas and the browser's deterministic tile,
+    /// tint, ore and exposed-pit-wall rules. Only a camera-local window is meshed.
+    /// </summary>
+    public sealed class StoneFloorRenderer : MonoBehaviour
+    {
+        public GameWorld world;
+        public MapCameraRig rig;
+        public Texture2D atlas;
+
+        const int AtlasCells = 8, CellPx = 128, Gutter = 4, ArtPx = 120;
+        const int SeedOffset = 0;
+        static readonly int[] Plain = { 16, 17, 20, 5, 22, 24, 25, 10 };
+        static readonly int[] Mossy = { 0, 1, 3, 4, 6, 7, 8, 9, 11, 12, 14, 15 };
+        static readonly int[] Cracked = { 2, 19, 23, 27, 28, 13, 30, 31 };
+        static readonly Color[] FloorTint = {
+            Color.white, new Color(250/255f,232/255f,214/255f),
+            new Color(206/255f,192/255f,190/255f), new Color(156/255f,152/255f,168/255f)
+        };
+        static readonly Color[] WallTint = {
+            Color.white, new Color(236/255f,222/255f,208/255f),
+            new Color(190/255f,180/255f,180/255f), new Color(146/255f,142/255f,156/255f)
+        };
+        static readonly float[] WallShade = { .84f, .84f, .78f, 1f };
+        static readonly Color[] OreTint = {
+            Color.clear, new Color(84/255f,80/255f,96/255f),
+            new Color(176/255f,186/255f,206/255f), new Color(246/255f,206/255f,72/255f)
+        };
+
+        GameObject surface;
+        Mesh mesh;
+        Material material;
+        int lastX = int.MinValue, lastZ = int.MinValue, lastRadius = -1;
+        bool lastCover = true;
+        int lastDepthHash;
+
+        void Start()
+        {
+            if (atlas == null)
+            {
+                atlas = Resources.Load<Texture2D>("tile_atlas");
+#if UNITY_EDITOR
+                if (atlas == null) atlas = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
+#endif
+            }
+            if (atlas == null)
+            {
+                Debug.LogError("[TiltedKnight] Original tile_atlas.png not found; stone floor visuals cannot be rendered.");
+                enabled = false;
+                return;
+            }
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Unlit/Texture");
+            material = new Material(shader) { mainTexture = atlas, name = "Original Stone Floor Atlas" };
+            material.renderQueue = 2450;
+            surface = new GameObject("Original stone floor");
+            surface.transform.SetParent(transform, false);
+            var filter = surface.AddComponent<MeshFilter>();
+            mesh = new Mesh { name = "StoneFloorVisibleWindow" };
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            filter.sharedMesh = mesh;
+            var renderer = surface.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            Refresh(true);
+        }
+
+        void LateUpdate()
+        {
+            if (world == null || rig == null || mesh == null) return;
+            int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
+            int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
+            bool coverChanged = lastCover != world.COVER;
+            bool moved = Mathf.Abs(cx - lastX) >= 8 || Mathf.Abs(cz - lastZ) >= 8;
+            if (coverChanged || moved || radius != lastRadius) Refresh(true);
+        }
+
+        public void Refresh(bool force)
+        {
+            if (world == null || rig == null || mesh == null) return;
+            if (surface != null) surface.SetActive(!world.COVER);
+            if (world.COVER) { lastCover = true; return; }
+            int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
+            int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
+            int x0 = Mathf.Max(GameWorld.X0, cx - radius), x1 = Mathf.Min(GameWorld.X0 + GameWorld.MAP_W - 1, cx + radius);
+            int z0 = Mathf.Max(GameWorld.Z0, cz - radius), z1 = Mathf.Min(GameWorld.Z0 + GameWorld.MAP_H - 1, cz + radius);
+            var vertices = new List<Vector3>(Mathf.Max(1024, (x1-x0+1)*(z1-z0+1)*8));
+            var uvs = new List<Vector2>(vertices.Capacity);
+            var colors = new List<Color>(vertices.Capacity);
+            var triangles = new List<int>(vertices.Capacity * 2);
+            for (int z = z0; z <= z1; z++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int d = world.DepthAt(x, z);
+                    float y = -d;
+                    int floorCell = d == 0 ? FloorTile(x, z) : Mathf.Min(15, (int)(Noise.Hash(x, z, world.SEED + 11) * 16));
+                    Vector2[] topUv = d == 0 ? TopUv() : PitUv(x, z);
+                    AddQuad(vertices, uvs, colors, triangles,
+                        new Vector3(x, y + .018f, z), new Vector3(x, y + .018f, z + 1),
+                        new Vector3(x + 1, y + .018f, z + 1), new Vector3(x + 1, y + .018f, z),
+                        floorCell, d, topUv, FloorTint[Mathf.Clamp(d, 0, 3)]);
+
+                    int ore = world.OreAt(x, z, d);
+                    if (ore > 0)
+                    {
+                        AddQuad(vertices, uvs, colors, triangles,
+                            new Vector3(x + .15f, y + .035f, z + .15f), new Vector3(x + .15f, y + .035f, z + .85f),
+                            new Vector3(x + .85f, y + .035f, z + .85f), new Vector3(x + .85f, y + .035f, z + .15f),
+                            39, 20 + ore, TopUv(), OreTint[ore]);
+                    }
+
+                    int[] dx = { 1, -1, 0, 0 }, dz = { 0, 0, 1, -1 };
+                    for (int side = 0; side < 4; side++)
+                    {
+                        int nx = x + dx[side], nz = z + dz[side];
+                        int nd = world.WallDepth(nx, nz);
+                        if (nd <= d) continue;
+                        Vector3 a, b;
+                        if (side == 0) { a = new Vector3(x+1, 0, z); b = new Vector3(x+1, 0, z+1); }
+                        else if (side == 1) { a = new Vector3(x, 0, z); b = new Vector3(x, 0, z+1); }
+                        else if (side == 2) { a = new Vector3(x, 0, z+1); b = new Vector3(x+1, 0, z+1); }
+                        else { a = new Vector3(x, 0, z); b = new Vector3(x+1, 0, z); }
+
+                        for (int k = d; k < nd; k++)
+                        {
+                            Vector3 p0 = new Vector3(a.x, -k + .018f, a.z);
+                            Vector3 p1 = new Vector3(b.x, -k + .018f, b.z);
+                            Vector3 p2 = new Vector3(b.x, -k - 1 + .018f, b.z);
+                            Vector3 p3 = new Vector3(a.x, -k - 1 + .018f, a.z);
+                            int cell = k > 0
+                                ? 32 + (int)(Noise.Hash(x * 31 + side, z * 17 + k, world.SEED + 24) * 4)
+                                : ((((side < 2 ? z : x) & 1) == 0) ? 36 : 37);
+                            Vector2[] wallUv = (side == 0 || side == 3)
+                                ? new[] { new Vector2(0,1), new Vector2(1,1), new Vector2(1,0), new Vector2(0,0) }
+                                : new[] { new Vector2(1,1), new Vector2(0,1), new Vector2(0,0), new Vector2(1,0) };
+                            Color tint = WallTint[Mathf.Clamp(k, 0, 3)] * WallShade[side];
+                            AddQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, cell, 4 + Mathf.Min(k,3)*4 + side, wallUv, tint);
+                        }
+                    }
+                }
+
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0, true);
+            mesh.RecalculateBounds();
+            surface.SetActive(true);
+            lastX = cx; lastZ = cz; lastRadius = radius; lastCover = false;
+        }
+
+        int FloorTile(int x, int z)
+        {
+            double damp = Noise.VNoise(x * .11, z * .11, world.SEED + 30);
+            double t = Mathf.Clamp01((float)((damp - .45) / .25));
+            double moss = .04 + .56 * t * t * (3 - 2 * t);
+            int[] set = Noise.Hash(x, z, world.SEED + 21) < moss ? Mossy
+                : Noise.Hash(x, z, world.SEED + 22) < .16 ? Cracked : Plain;
+            return set[Mathf.Clamp((int)(Noise.Hash(x, z, world.SEED + 23) * set.Length), 0, set.Length - 1)];
+        }
+
+        Vector2[] TopUv() { return new[] { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) }; }
+
+        Vector2[] PitUv(int x, int z)
+        {
+            int rot = Mathf.Min(3, (int)(Noise.Hash(x, z, world.SEED + 12) * 4));
+            Vector2[] c = { new Vector2(0,0), new Vector2(0,1), new Vector2(1,1), new Vector2(1,0) };
+            Vector2[] r = { c[rot], c[(1+rot)&3], c[(2+rot)&3], c[(3+rot)&3] };
+            if (Noise.Hash(x, z, world.SEED + 13) < .5) { Vector2 swap = r[1]; r[1] = r[3]; r[3] = swap; }
+            return r;
+        }
+
+        void AddQuad(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d, int cell, int tint, Vector2[] localUv, Color color)
+        {
+            int start = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            for (int i = 0; i < 4; i++) uv.Add(AtlasUv(cell, localUv[i]));
+            for (int i = 0; i < 4; i++) col.Add(color);
+            tri.Add(start); tri.Add(start+1); tri.Add(start+2);
+            tri.Add(start); tri.Add(start+2); tri.Add(start+3);
+        }
+
+        Vector2 AtlasUv(int cell, Vector2 p)
+        {
+            int col = cell % AtlasCells, row = cell / AtlasCells;
+            float u = (col * CellPx + Gutter + p.x * ArtPx) / (AtlasCells * CellPx);
+            float v = ((AtlasCells - 1 - row) * CellPx + Gutter + p.y * ArtPx) / (AtlasCells * CellPx);
+            return new Vector2(u, v);
+        }
+
+        void OnDestroy()
+        {
+            if (mesh != null) Destroy(mesh);
+            if (material != null) Destroy(material);
+        }
+    }
+}
