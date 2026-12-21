@@ -33,6 +33,23 @@ checks = {
         "Vector2 logicalPosition = rig.NavigationPosition;" in controller
         and "W.plX = logicalPosition.x;" in controller
         and "W.plZ = logicalPosition.y;" in controller,
+    "playerless world draws the browser's hidden-by-default position marker":
+        "BuildPlayerMarker();" in controller
+        and "UpdatePlayerMarker();" in controller
+        and "GroundElevation.YAt(W.plX, W.plZ, W.COVER)" in controller
+        and "showPlayerMarker" in controller,
+    "playerless marker retains the browser ring and pole dimensions":
+        "const int ringSegments = 20;" in controller
+        and "const float ringRadius = .25f, lift = .02f, poleHeight = .9f;" in controller,
+    "P and the Display panel control the playerless marker":
+        "player == null && Input.GetKeyDown(KeyCode.P)" in controller
+        and 'GUILayout.Toggle(showPlayerMarker, " Show player marker (P)")' in controller
+        and "Player: not implemented yet" not in controller,
+    "playerless marker renderer releases its mesh and runtime materials":
+        "if (playerMarkerRoot != null) Destroy(playerMarkerRoot);" in controller
+        and "if (playerMarkerMesh != null) Destroy(playerMarkerMesh);" in controller
+        and "if (playerMarkerBlack != null) Destroy(playerMarkerBlack);" in controller
+        and "if (playerMarkerWhite != null) Destroy(playerMarkerWhite);" in controller,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
