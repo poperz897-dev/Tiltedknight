@@ -538,6 +538,7 @@ namespace TiltedKnight.Gameplay
                 return;
             }
 
+            W.ClearDebris();
             W.walls.Clear();
             sel = 0;
             foreach (var item in data.walls)
