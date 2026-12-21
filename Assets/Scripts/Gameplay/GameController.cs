@@ -17,6 +17,7 @@ namespace TiltedKnight.Gameplay
     public class GameController : MonoBehaviour
     {
         enum Tool { Mine, Walls, Hit, Turret }
+        enum OutlineMode { Off, Hit, All }
         // what the mouse is over: the ground cell, or the nearest thing in front of it (wall id, a pixel of a crumbled wall, a whole intact wall box, a debris cube, a turret)
         struct Pick { public bool cell; public int cx, cz; public int wall; public Wall body; public int vi; public bool vox, box; public Debris deb; public Turret tur; }
 
@@ -25,7 +26,7 @@ namespace TiltedKnight.Gameplay
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
-        Tool tool = Tool.Mine; bool hud = true, menuOpen = true;
+        Tool tool = Tool.Mine; OutlineMode outlineMode = OutlineMode.Off; bool hud = true, menuOpen = true;
         bool pillarType = false, sideFacing = false;
         int nwW = 3, nwD = 1, nwH = 3; string nwCol = "#c99b5e";
         int sel = 0;
@@ -188,6 +189,7 @@ namespace TiltedKnight.Gameplay
             if (Input.GetKeyDown(KeyCode.Tab)) menuOpen = !menuOpen;
             if (Input.GetKeyDown(KeyCode.H)) hud = !hud;
             if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
+            if (Input.GetKeyDown(KeyCode.O)) outlineMode = (OutlineMode)(((int)outlineMode + 1) % 3);
             if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
 
             if (Input.GetMouseButtonDown(0) && rig != null) rig.TryBeginPropDrag(m, over);
@@ -244,6 +246,36 @@ namespace TiltedKnight.Gameplay
                     int gx = ClampI(hover.cx, GameWorld.X0, GameWorld.X0 + GameWorld.MAP_W - 1), gz = ClampI(hover.cz, GameWorld.Z0, GameWorld.Z0 + GameWorld.MAP_H - 1);
                     int w, d, h; Dims(out w, out d, out h); Box(gx, gz, w, d, h, true);   // dashed placement preview
                 }
+            }
+            if (outlineMode == OutlineMode.All)
+            {
+                foreach (var wall in W.walls)
+                    foreach (var body in W.Bodies(wall))
+                        Box((float)body.x, (float)body.z, (float)body.w, (float)body.d, (float)body.h, false);
+            }
+            else if (outlineMode == OutlineMode.Hit)
+            {
+                foreach (var wall in W.walls)
+                    foreach (var body in W.Bodies(wall))
+                    {
+                        var vox = body.vox;
+                        if (vox == null || vox.hot == null) continue;
+                        int stride = vox.nx * vox.ny;
+                        for (int i = 0; i < vox.hot.Length; i++)
+                        {
+                            if (vox.hot[i] == 0 || vox.alive[i] == 0) continue;
+                            int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
+                            float size = 1f / vox.k;
+                            float x = (float)body.x + ix * size, y = iy * size, z = (float)body.z + iz * size;
+                            Vector3 a = new Vector3(x, y, z), b = new Vector3(x + size, y, z);
+                            Vector3 c = new Vector3(x + size, y, z + size), d = new Vector3(x, y, z + size);
+                            Vector3 e = a + Vector3.up * size, f = b + Vector3.up * size;
+                            Vector3 g = c + Vector3.up * size, h = d + Vector3.up * size;
+                            Seg(a, b, false); Seg(b, c, false); Seg(c, d, false); Seg(d, a, false);
+                            Seg(e, f, false); Seg(f, g, false); Seg(g, h, false); Seg(h, e, false);
+                            Seg(a, e, false); Seg(b, f, false); Seg(c, g, false); Seg(d, h, false);
+                        }
+                    }
             }
             var s = Sel();
             if (tool == Tool.Walls && s != null) Box((float)s.x, (float)s.z, (float)s.w, (float)s.d, (float)s.h, true);   // dashed selection box
@@ -386,6 +418,7 @@ namespace TiltedKnight.Gameplay
 
 
             GUILayout.Space(6); GUILayout.Label("Walls");
+            outlineMode = (OutlineMode)GUILayout.Toolbar((int)outlineMode, new[] { "Outlines off", "At hit", "All outlines (O)" });
             int ty = GUILayout.Toolbar(pillarType ? 1 : 0, new[] { "Standard (3)", "Pillar (5)" });
             if ((ty == 1) != pillarType) { pillarType = ty == 1; nwW = pillarType ? 5 : 3; roomL = nwW; }
             sideFacing = GUILayout.Toolbar(sideFacing ? 1 : 0, new[] { "Front-facing", "Side-facing (R)" }) == 1;
