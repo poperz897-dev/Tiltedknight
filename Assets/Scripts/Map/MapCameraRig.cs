@@ -111,8 +111,20 @@ namespace TiltedKnight.MapPreview
 
         void JumpTo(float x, float z)
         {
-            if (follow != null) { pan = new Vector2(x, z) - follow.Position; ClampPan(); return; }
+            if (follow != null)
+            {
+                follow.Teleport(new Vector2(x, z));
+                pan = Vector2.zero;
+                ClampPan();
+                return;
+            }
             focus = new Vector2(x, z + lookZ);
+        }
+
+        public void SetFloorPitch(float value)
+        {
+            SetPitch(value);
+            Apply();
         }
 
         /// <summary>Apply the browser preview-size control without moving props or changing their spacing.</summary>
