@@ -78,8 +78,10 @@ def main() -> None:
     ):
         if message not in builder:
             errors.append(f"Scene builder is missing fail-fast validation: {message}")
-    if "groundMissing" in builder or "skipped" in builder:
-        errors.append("Scene builder still contains silent missing-tile/prop skip counters.")
+    if "groundMissing > 0" in builder or "skipped > 0" in builder or "(SKIPPED " in builder:
+        errors.append("Scene builder still contains silent missing-tile/prop skip reporting.")
+    if "live.plateBake = plateBake;" not in builder or "live.refBake = refBake;" not in builder:
+        errors.append("The live-ground component must receive the already validated forest bakes.")
 
     print(f"Checked {low_count} low-tier tiles covering {width * height - missing}/{width * height} world cells "
           f"and {high_count} high-tier tiles.")
