@@ -40,7 +40,7 @@ namespace TiltedKnight.Gameplay
 
         [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
         [System.Serializable] sealed class CameraExport { public float floorAngle, wallAngle, fov, distance; public bool linked; }
-        [System.Serializable] sealed class WallExport { public string name, color; public double x, z, w, d, h; public bool pillars; }
+        [System.Serializable] sealed class WallExport { public string name, color; public double x, z, w, d, h; public bool pillars, axis, axisDefined; }
 
         void Start()
         {
@@ -548,7 +548,7 @@ namespace TiltedKnight.Gameplay
                 },
                 walls = W.walls.ConvertAll(w => new WallExport
                 {
-                    name = w.name, x = w.x, z = w.z, w = w.w, d = w.d, h = w.h, color = w.col, pillars = w.pil
+                    name = w.name, x = w.x, z = w.z, w = w.w, d = w.d, h = w.h, color = w.col, pillars = w.pil, axis = w.ax, axisDefined = true
                 }).ToArray()
             };
             GUIUtility.systemCopyBuffer = JsonUtility.ToJson(export, true);
@@ -591,7 +591,7 @@ namespace TiltedKnight.Gameplay
             foreach (var item in data.walls)
             {
                 var wall = W.AddWall(item.x, item.z, (int)item.w, (int)item.d, (int)item.h,
-                    string.IsNullOrEmpty(item.name) ? null : item.name, item.w >= item.d, item.pillars, item.color.ToLowerInvariant());
+                    string.IsNullOrEmpty(item.name) ? null : item.name, item.axisDefined ? item.axis : item.w >= item.d, item.pillars, item.color.ToLowerInvariant());
                 if (wall != null) sel = wall.id;
             }
             if (data.camera != null)
