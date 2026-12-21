@@ -12,3 +12,18 @@ for x,y in zip(e,a):
 for n,w in zip(names,worst):print(n,'max abs diff %.3g'%w[0],w[1])
 print('values differing by >1e-3 (of 255):',bad,'of',len(e)*6)
 sys.exit(1 if bad else 0)
+
+# The per-pixel prop shade field is normalised to [-1, 1].
+se=[l.split(',') for l in open('shade_expected.csv').read().splitlines() if l]
+sa=[l.split(',') for l in open('shade_actual.csv').read().splitlines() if l]
+assert len(se)==len(sa),(len(se),len(sa))
+shade_worst=(0,None)
+shade_bad=0
+for x,y in zip(se,sa):
+    assert x[1]==y[1] and x[2]==y[2]
+    d=abs(float(x[3])-float(y[3]))
+    if d>shade_worst[0]: shade_worst=(d,(x[1],x[2]))
+    if d>1e-6: shade_bad+=1
+print('prop ground shade max abs diff %.9g'%shade_worst[0],shade_worst[1])
+print('prop shade values differing by >1e-6:',shade_bad,'of',len(se))
+sys.exit(1 if bad or shade_bad else 0)
