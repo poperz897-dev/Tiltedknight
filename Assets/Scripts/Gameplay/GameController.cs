@@ -457,18 +457,23 @@ namespace TiltedKnight.Gameplay
                 if (GUILayout.Button("Reset to project values")) rig.ResetViewToProjectValues();
             }
             bool dipOn = GUILayout.Toggle(TiltedKnight.World.ForestGround.DipOn, " Lowered clearing and path edges");
-            if (dipOn != TiltedKnight.World.ForestGround.DipOn)
-                TiltedKnight.World.ForestGround.DipOn = dipOn;
+            bool dipChanged = dipOn != TiltedKnight.World.ForestGround.DipOn;
+            if (dipChanged) TiltedKnight.World.ForestGround.DipOn = dipOn;
             float oldDip = (float)TiltedKnight.World.ForestGround.DipAmt;
             float newDip = Sld("Edge drop (tiles)", oldDip, 0f, .4f, "0.00");
             if (!Mathf.Approximately(oldDip, newDip))
+            {
                 TiltedKnight.World.ForestGround.DipAmt = newDip;
+                dipChanged = true;
+            }
+            if (dipChanged && liveGround != null) liveGround.RequestRepaint();
             float oldSnowHeight = (float)TiltedKnight.World.BiomeWorld.SnowUp;
             float newSnowHeight = Sld("Snow height (tiles)", oldSnowHeight, 0f, .6f, "0.00");
             if (!Mathf.Approximately(oldSnowHeight, newSnowHeight))
             {
                 TiltedKnight.World.BiomeWorld.SnowUp = newSnowHeight;
                 TiltedKnight.World.BiomeWorld.SnowReset();
+                if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.Space(6); GUILayout.Label("Painted ground");
             var pgGround = TiltedKnight.World.ForestGround;

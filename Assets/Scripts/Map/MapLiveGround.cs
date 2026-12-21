@@ -257,7 +257,7 @@ namespace TiltedKnight.MapPreview
                 && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
                     || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
             bool snowChanged = !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp);
-            if (layer != null && layer.activeSelf && (settingsChanged || seedChanged || patchMoved || snowChanged))
+            if (layer != null && layer.activeSelf && (dipChanged || settingsChanged || seedChanged || patchMoved || snowChanged))
                 repaintPending = true;
             // Browser ground chunks stream around the current view. Keep the live patch
             // centred on the camera/player rather than at its original L-key position.

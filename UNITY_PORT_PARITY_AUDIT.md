@@ -30,7 +30,7 @@ This is a working audit, not a claim that the port is complete. â€œImplementedâ€
 - **Old stone floor:** Unity's current stone renderer uses the original 8x8 atlas, deterministic tile variants, depth tinting, exposed pit rims/walls and ore overlays; exact perspective and complete parity still require visual comparison. The optional black-and-white browser design mode is intentionally out of scope.
 - **Wall outlines:** Off/At hit/All modes exist. Intact walls outline only camera-facing faces; All mode adds the browser's face subdivision grid. Damaged walls now outline exposed camera-facing faces of every live voxel in All mode, while At hit limits outlines to hot voxels. Neighbour masks suppress internal faces as in browser `drawVox()`.
 - **Menu presentation:** Unity uses an IMGUI menu; it is functional but not styled like the browser's responsive HTML menu.
-- **Snow repaint:** changing snow height updates actor/prop elevation. When the optional L live-ground comparison window is visible, it now repaints its 64x64 colour sample to reflect the new snow slabs; the complete 640x640 baked ground colour/detail layer is still not regenerated in place.
+- **Snow repaint:** changing snow height updates actor/prop elevation and automatically refreshes the 64x64 visible-ground colour sample to reflect the new snow slabs. Changing the clearing dip also refreshes the preview mesh. The complete 640x640 baked ground colour/detail layer is still not regenerated in place.
 - **Persistence:** Unity now supports copying a layout as JSON and importing a pasted layout. Unlinked floor/wall camera-angle imports are rejected because independent wall-angle rendering is not implemented; disk-based save slots are also not implemented.
 
 ## Required verification
