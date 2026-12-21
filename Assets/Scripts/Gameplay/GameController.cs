@@ -34,6 +34,12 @@ namespace TiltedKnight.Gameplay
         public Texture2D tileAtlas;  // Explicit scene reference: Assets/Art/Extracted/Sheets/tile_atlas.png
         public Shader projectColorShader; // Explicit scene reference so Unity includes the dynamic wall/turret/crumble shader.
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
+        bool showPlayerMarker;
+        GameObject playerMarkerRoot;
+        Mesh playerMarkerMesh;
+        Material playerMarkerBlack, playerMarkerWhite;
+        Renderer[] playerMarkerRenderers;
+        MaterialPropertyBlock playerMarkerBlock;
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
         Tool tool = Tool.Mine; OutlineMode outlineMode = OutlineMode.Off; bool hud = true, menuOpen = true;
@@ -99,10 +105,11 @@ namespace TiltedKnight.Gameplay
             W = player != null ? player.World : new GameWorld();
             if (player == null && rig != null)
             {
-                // Until gameplay adds a player, editor actions and world simulation use
-                // the map's authored spawn as their logical origin.
+                // Until gameplay adds a playable character, GameWorld and the camera's
+                // playerless navigation anchor still carry the browser's logical player.
                 W.plX = rig.spawn.x;
                 W.plZ = rig.spawn.y;
+                BuildPlayerMarker();
             }
             bakedGround = GameObject.Find("Ground");
             var floorGo = new GameObject("Stone floor runtime");
@@ -128,6 +135,115 @@ namespace TiltedKnight.Gameplay
             var keys = new List<string>(); var names = new List<string>();
             foreach (var kv in GameWorld.PRESETS) { keys.Add(kv.Key); names.Add(kv.Value.name); }
             presetKeys = keys.ToArray(); presetNames = names.ToArray();
+        }
+
+        // Browser drawPlayer(): this is a logical position marker, not a playable sprite.
+        // The map scene currently runs without PlayerController, so bind the marker
+        // directly to the same GameWorld point used by WASD and camera navigation.
+        void BuildPlayerMarker()
+        {
+            if (playerMarkerRoot != null || W == null) return;
+            Shader shader = projectColorShader != null
+                ? projectColorShader : Shader.Find("TiltedKnight/ProjectColor");
+            if (shader == null) shader = Shader.Find("Unlit/Color");
+            if (shader == null)
+            {
+                Debug.LogError("[TiltedKnight] Player marker could not find a colour shader.");
+                return;
+            }
+
+            playerMarkerBlack = new Material(shader) { color = Color.black, renderQueue = 3000, name = "Player marker black" };
+            playerMarkerWhite = new Material(shader) { color = Color.white, renderQueue = 3001, name = "Player marker white" };
+            playerMarkerRoot = new GameObject("Player marker");
+            const int ringSegments = 20;
+            const float ringRadius = .25f, lift = .02f, poleHeight = .9f;
+            var vertices = new Vector3[ringSegments + 1];
+            var triangles = new int[ringSegments * 3];
+            vertices[0] = new Vector3(0, lift, 0);
+            for (int i = 0; i < ringSegments; i++)
+            {
+                float angle = i / (float)ringSegments * 6.2832f;
+                vertices[i + 1] = new Vector3(Mathf.Cos(angle) * ringRadius, lift, Mathf.Sin(angle) * ringRadius);
+                triangles[i * 3] = 0;
+                triangles[i * 3 + 1] = (i + 1) % ringSegments + 1;
+                triangles[i * 3 + 2] = i + 1;
+            }
+            playerMarkerMesh = new Mesh { name = "Player marker ring" };
+            playerMarkerMesh.vertices = vertices;
+            playerMarkerMesh.triangles = triangles;
+            playerMarkerMesh.RecalculateNormals();
+            playerMarkerMesh.RecalculateBounds();
+
+            var fill = new GameObject("PlayerRingFill");
+            fill.transform.SetParent(playerMarkerRoot.transform, false);
+            fill.AddComponent<MeshFilter>().sharedMesh = playerMarkerMesh;
+            fill.AddComponent<MeshRenderer>().sharedMaterial = playerMarkerBlack;
+
+            var outline = new GameObject("PlayerRingOutline");
+            outline.transform.SetParent(playerMarkerRoot.transform, false);
+            var ringLine = outline.AddComponent<LineRenderer>();
+            ringLine.useWorldSpace = false;
+            ringLine.loop = true;
+            ringLine.positionCount = ringSegments;
+            ringLine.widthMultiplier = .03f;
+            ringLine.sharedMaterial = playerMarkerWhite;
+            ringLine.startColor = Color.white;
+            ringLine.endColor = Color.white;
+            for (int i = 0; i < ringSegments; i++)
+            {
+                float angle = i / (float)ringSegments * 6.2832f;
+                ringLine.SetPosition(i, new Vector3(Mathf.Cos(angle) * ringRadius, lift + .001f,
+                    Mathf.Sin(angle) * ringRadius));
+            }
+
+            var pole = new GameObject("PlayerPole");
+            pole.transform.SetParent(playerMarkerRoot.transform, false);
+            var poleLine = pole.AddComponent<LineRenderer>();
+            poleLine.useWorldSpace = false;
+            poleLine.positionCount = 2;
+            poleLine.widthMultiplier = .03f;
+            poleLine.sharedMaterial = playerMarkerWhite;
+            poleLine.startColor = Color.white;
+            poleLine.endColor = Color.white;
+            poleLine.SetPosition(0, new Vector3(0, lift, 0));
+            poleLine.SetPosition(1, new Vector3(0, poleHeight, 0));
+
+            playerMarkerRenderers = playerMarkerRoot.GetComponentsInChildren<Renderer>(true);
+            playerMarkerBlock = new MaterialPropertyBlock();
+            playerMarkerRoot.SetActive(showPlayerMarker);
+            UpdatePlayerMarker();
+        }
+
+        void UpdatePlayerMarker()
+        {
+            if (playerMarkerRoot == null || W == null) return;
+            if (player != null)
+            {
+                playerMarkerRoot.SetActive(false);
+                return;
+            }
+
+            float groundY = GroundElevation.YAt(W.plX, W.plZ, W.COVER);
+            playerMarkerRoot.transform.position = new Vector3((float)W.plX, groundY, (float)W.plZ);
+            if (playerMarkerRenderers != null && playerMarkerBlock != null)
+            {
+                foreach (var renderer in playerMarkerRenderers)
+                {
+                    if (renderer == null) continue;
+                    renderer.GetPropertyBlock(playerMarkerBlock);
+                    playerMarkerBlock.SetFloat("_TKGroundY", groundY);
+                    renderer.SetPropertyBlock(playerMarkerBlock);
+                }
+            }
+            if (playerMarkerRoot.activeSelf != showPlayerMarker)
+                playerMarkerRoot.SetActive(showPlayerMarker);
+        }
+
+        void OnDestroy()
+        {
+            if (playerMarkerMesh != null) Destroy(playerMarkerMesh);
+            if (playerMarkerBlack != null) Destroy(playerMarkerBlack);
+            if (playerMarkerWhite != null) Destroy(playerMarkerWhite);
         }
 
         // ---------- helpers ----------
@@ -432,6 +548,7 @@ namespace TiltedKnight.Gameplay
                 rig.SetNavigationPosition(new Vector2((float)W.plX, (float)W.plZ));
             }
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
+            UpdatePlayerMarker();
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
             if (pendOn) { pendOn = false; var ph = PickAt(pendPos); if (ph.vox || ph.deb != null) HitAct(pendBtn, ph); }   // processPend()
             Vector2 m = Input.mousePosition;
@@ -442,6 +559,11 @@ namespace TiltedKnight.Gameplay
             {
                 if (Input.GetKeyDown(KeyCode.Tab)) menuOpen = !menuOpen;
                 if (Input.GetKeyDown(KeyCode.H)) hud = !hud;
+                if (player == null && Input.GetKeyDown(KeyCode.P))
+                {
+                    showPlayerMarker = !showPlayerMarker;
+                    if (playerMarkerRoot != null) playerMarkerRoot.SetActive(showPlayerMarker);
+                }
                 if (Input.GetKeyDown(KeyCode.R)) sideFacing = !sideFacing;
                 if (Input.GetKeyDown(KeyCode.O)) outlineMode = (OutlineMode)(((int)outlineMode + 1) % 3);
                 if ((Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.Backspace)) && sel != 0) DelWall(sel);
@@ -795,7 +917,14 @@ namespace TiltedKnight.Gameplay
             if (player != null)
                 player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             else
-                GUILayout.Label("Player: not implemented yet");
+            {
+                bool nextMarker = GUILayout.Toggle(showPlayerMarker, " Show player marker (P)");
+                if (nextMarker != showPlayerMarker)
+                {
+                    showPlayerMarker = nextMarker;
+                    if (playerMarkerRoot != null) playerMarkerRoot.SetActive(showPlayerMarker);
+                }
+            }
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
             if (rig != null && rig.propsRoot != null)
             {
