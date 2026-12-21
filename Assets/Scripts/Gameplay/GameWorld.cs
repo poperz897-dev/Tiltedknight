@@ -31,6 +31,9 @@ namespace TiltedKnight.Gameplay
         public readonly byte[] depths = new byte[MAP_W * MAP_H];
         public readonly byte[] depthBak = new byte[MAP_W * MAP_H];
         public bool COVER = true; // painted ground on (default): pits filled, digging paused
+        /// <summary>Increments whenever the depth map is regenerated, covered, flattened, mined or filled.</summary>
+        public long DepthVersion { get; private set; }
+        void MarkDepthsChanged() { unchecked { DepthVersion++; } }
         public readonly Dictionary<string, int> inv = new Dictionary<string, int>();
         public List<Wall> walls = new List<Wall>();
         public int nid = 1;
@@ -73,6 +76,7 @@ namespace TiltedKnight.Gameplay
             for (int x = X0; x < X0 + MAP_W; x++) for (int z = Z0; z < Z0 + MAP_H; z++) depths[Idx(x, z)] = (byte)DemoDepth(x, z);
             Array.Copy(depths, depthBak, depths.Length);
             if (COVER) Array.Clear(depths, 0, depths.Length);
+            MarkDepthsChanged();
         }
 
         public void SetCover(bool on)
@@ -80,11 +84,19 @@ namespace TiltedKnight.Gameplay
             if (on == COVER) return; COVER = on;
             if (on) { Array.Copy(depths, depthBak, depths.Length); Array.Clear(depths, 0, depths.Length); }
             else { Array.Copy(depthBak, depths, depths.Length); foreach (var w in walls) Flatten(w); }
+            MarkDepthsChanged();
         }
         public void Regenerate() { GenDepths(); foreach (var w in walls) Flatten(w); }
 
         // ---- walls ----
-        public void Flatten(Wall w) { for (int x = (int)w.x; x < w.x + w.w; x++) for (int z = (int)w.z; z < w.z + w.d; z++) if (InMap(x, z)) depths[Idx(x, z)] = 0; ForestGround.FlattenDip(w.x, w.z, w.w, w.d); }
+        public void Flatten(Wall w)
+        {
+            for (int x = (int)w.x; x < w.x + w.w; x++)
+                for (int z = (int)w.z; z < w.z + w.d; z++)
+                    if (InMap(x, z)) depths[Idx(x, z)] = 0;
+            ForestGround.FlattenDip(w.x, w.z, w.w, w.d);
+            MarkDepthsChanged();
+        }
         static int ClampI(double v, int a, int b) { int r = (int)Math.Floor(v + 0.5); /* JS Math.round */ return Math.Max(a, Math.Min(b, r)); }
 
         public Wall AddWall(double x, double z, int w, int d, int h, string name, bool ax, bool pillar = false, string col = "#c99b5e")
@@ -170,8 +182,8 @@ namespace TiltedKnight.Gameplay
             if ((plX - nx) * (plX - nx) + (plZ - nz) * (plZ - nz) < 0.09) return false;
             if (WallAt(cx, cz)) return false;
             int d = DepthAt(cx, cz);
-            if (btn == 0) { if (d >= MAXD) return false; int o = OreAt(cx, cz, d); inv[o != 0 ? ORE[o] : LAYER[d]]++; depths[Idx(cx, cz)] = (byte)(d + 1); return true; }
-            if (btn == 2) { if (d <= 0) return false; string it = LAYER[Math.Min(d - 1, MAXD)]; if (inv[it] <= 0) return false; inv[it]--; depths[Idx(cx, cz)] = (byte)(d - 1); return true; }
+            if (btn == 0) { if (d >= MAXD) return false; int o = OreAt(cx, cz, d); inv[o != 0 ? ORE[o] : LAYER[d]]++; depths[Idx(cx, cz)] = (byte)(d + 1); MarkDepthsChanged(); return true; }
+            if (btn == 2) { if (d <= 0) return false; string it = LAYER[Math.Min(d - 1, MAXD)]; if (inv[it] <= 0) return false; inv[it]--; depths[Idx(cx, cz)] = (byte)(d - 1); MarkDepthsChanged(); return true; }
             return false;
         }
 
