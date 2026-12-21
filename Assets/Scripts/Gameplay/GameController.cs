@@ -131,8 +131,165 @@ namespace TiltedKnight.Gameplay
         }
 
         // JS pickHit() takes the topmost polygon it drew; here: the nearest thing along the mouse ray.
+        bool ProjectedTriangleHit(Vector2 point, Vector3 a, Vector3 b, Vector3 c, out float depth)
+        {
+            depth = 0f;
+            Vector3 pa = rig.ProjectWorldToScreen(a), pb = rig.ProjectWorldToScreen(b), pc = rig.ProjectWorldToScreen(c);
+            if (pa.z <= 0f || pb.z <= 0f || pc.z <= 0f) return false;
+            Vector2 v0 = new Vector2(pb.x - pa.x, pb.y - pa.y);
+            Vector2 v1 = new Vector2(pc.x - pa.x, pc.y - pa.y);
+            Vector2 v2 = point - new Vector2(pa.x, pa.y);
+            float d00 = Vector2.Dot(v0, v0), d01 = Vector2.Dot(v0, v1), d11 = Vector2.Dot(v1, v1);
+            float d20 = Vector2.Dot(v2, v0), d21 = Vector2.Dot(v2, v1);
+            float denom = d00 * d11 - d01 * d01;
+            if (Mathf.Abs(denom) < 0.00001f) return false;
+            float v = (d11 * d20 - d01 * d21) / denom;
+            float w = (d00 * d21 - d01 * d20) / denom;
+            float u = 1f - v - w;
+            if (u < -0.001f || v < -0.001f || w < -0.001f) return false;
+            depth = u * pa.z + v * pb.z + w * pc.z;
+            return depth > 0f;
+        }
+
+        static bool HitProjectedTriangle(Vector2 point, Vector3 a, Vector3 b, Vector3 c, Vector3 pa, Vector3 pb, Vector3 pc, out float depth)
+        {
+            depth = 0f;
+            if (pa.z <= 0f || pb.z <= 0f || pc.z <= 0f) return false;
+            Vector2 v0 = new Vector2(pb.x - pa.x, pb.y - pa.y);
+            Vector2 v1 = new Vector2(pc.x - pa.x, pc.y - pa.y);
+            Vector2 v2 = point - new Vector2(pa.x, pa.y);
+            float d00 = Vector2.Dot(v0, v0), d01 = Vector2.Dot(v0, v1), d11 = Vector2.Dot(v1, v1);
+            float d20 = Vector2.Dot(v2, v0), d21 = Vector2.Dot(v2, v1);
+            float denom = d00 * d11 - d01 * d01;
+            if (Mathf.Abs(denom) < 0.00001f) return false;
+            float v = (d11 * d20 - d01 * d21) / denom;
+            float w = (d00 * d21 - d01 * d20) / denom;
+            float u = 1f - v - w;
+            if (u < -0.001f || v < -0.001f || w < -0.001f) return false;
+            depth = u * pa.z + v * pb.z + w * pc.z;
+            return depth > 0f;
+        }
+
+        bool ProjectedQuadHit(Vector2 point, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
+            Vector3 pa, Vector3 pb, Vector3 pc, Vector3 pd, ref float bestDepth)
+        {
+            bool hit = false;
+            float depth;
+            if (HitProjectedTriangle(point, a, b, c, pa, pb, pc, out depth) && depth < bestDepth)
+            { bestDepth = depth; hit = true; }
+            if (HitProjectedTriangle(point, a, c, d, pa, pc, pd, out depth) && depth < bestDepth)
+            { bestDepth = depth; hit = true; }
+            return hit;
+        }
+
+        bool ProjectedBoxHit(Vector2 point, float x0, float y0, float z0,
+            float x1, float y1, float z1, out float depth)
+        {
+            depth = float.PositiveInfinity;
+            Vector3 p000 = new Vector3(x0, y0, z0), p100 = new Vector3(x1, y0, z0);
+            Vector3 p010 = new Vector3(x0, y1, z0), p110 = new Vector3(x1, y1, z0);
+            Vector3 p001 = new Vector3(x0, y0, z1), p101 = new Vector3(x1, y0, z1);
+            Vector3 p011 = new Vector3(x0, y1, z1), p111 = new Vector3(x1, y1, z1);
+            Vector3 s000 = rig.ProjectWorldToScreen(p000), s100 = rig.ProjectWorldToScreen(p100);
+            Vector3 s010 = rig.ProjectWorldToScreen(p010), s110 = rig.ProjectWorldToScreen(p110);
+            Vector3 s001 = rig.ProjectWorldToScreen(p001), s101 = rig.ProjectWorldToScreen(p101);
+            Vector3 s011 = rig.ProjectWorldToScreen(p011), s111 = rig.ProjectWorldToScreen(p111);
+            float minX = Mathf.Min(s000.x, s100.x, s010.x, s110.x, s001.x, s101.x, s011.x, s111.x);
+            float maxX = Mathf.Max(s000.x, s100.x, s010.x, s110.x, s001.x, s101.x, s011.x, s111.x);
+            float minY = Mathf.Min(s000.y, s100.y, s010.y, s110.y, s001.y, s101.y, s011.y, s111.y);
+            float maxY = Mathf.Max(s000.y, s100.y, s010.y, s110.y, s001.y, s101.y, s011.y, s111.y);
+            if (point.x < minX - 1f || point.x > maxX + 1f || point.y < minY - 1f || point.y > maxY + 1f)
+                return false;
+
+            bool hit = false;
+            hit |= ProjectedQuadHit(point, p000, p100, p110, p010, s000, s100, s110, s010, ref depth);
+            hit |= ProjectedQuadHit(point, p001, p101, p111, p011, s001, s101, s111, s011, ref depth);
+            hit |= ProjectedQuadHit(point, p000, p001, p011, p010, s000, s001, s011, s010, ref depth);
+            hit |= ProjectedQuadHit(point, p100, p101, p111, p110, s100, s101, s111, s110, ref depth);
+            hit |= ProjectedQuadHit(point, p000, p100, p101, p001, s000, s100, s101, s001, ref depth);
+            hit |= ProjectedQuadHit(point, p010, p110, p111, p011, s010, s110, s111, s011, ref depth);
+            return hit;
+        }
+
+        bool ProjectedVoxHit(Wall body, Vector2 point, out int index, out float depth)
+        {
+            index = -1;
+            depth = float.PositiveInfinity;
+            Vox vox = body.vox;
+            if (vox == null) return false;
+            float size = 1f / vox.k;
+            bool hit = false;
+            for (int iz = 0; iz < vox.nz; iz++)
+                for (int iy = 0; iy < vox.ny; iy++)
+                    for (int ix = 0; ix < vox.nx; ix++)
+                    {
+                        int i = ix + vox.nx * (iy + vox.ny * iz);
+                        if (vox.alive[i] == 0) continue;
+                        float x = (float)body.x + ix * size;
+                        float y = iy * size;
+                        float z = (float)body.z + iz * size;
+                        float candidate;
+                        if (ProjectedBoxHit(point, x, y, z, x + size, y + size, z + size, out candidate)
+                            && candidate < depth)
+                        { hit = true; index = i; depth = candidate; }
+                    }
+            return hit;
+        }
+
+        Pick PickAtProjected(Vector2 m)
+        {
+            var p = new Pick();
+            float bestDepth = float.PositiveInfinity;
+            Vector2 ground;
+            if (rig.TryGetGroundPoint(m, out ground))
+            {
+                Vector3 hit = new Vector3(ground.x, TiltedKnight.World.GroundElevation.YAt(ground.x, ground.y, W.COVER), ground.y);
+                float depth = cam.WorldToScreenPoint(hit).z;
+                if (depth > 0f)
+                {
+                    bestDepth = depth;
+                    p.cell = true;
+                    p.cx = Mathf.FloorToInt(ground.x);
+                    p.cz = Mathf.FloorToInt(ground.y);
+                }
+            }
+
+            foreach (var body in W.All())
+            {
+                float depth;
+                if (body.vox != null)
+                {
+                    int vi;
+                    if (ProjectedVoxHit(body, m, out vi, out depth) && depth < bestDepth)
+                    { p = new Pick { wall = body.id, body = body, vox = true, vi = vi }; bestDepth = depth; }
+                }
+                else if (ProjectedBoxHit(m, (float)body.x, 0f, (float)body.z,
+                    (float)(body.x + body.w), (float)body.h, (float)(body.z + body.d), out depth) && depth < bestDepth)
+                { p = new Pick { wall = body.id, body = body, box = true }; bestDepth = depth; }
+            }
+
+            foreach (var debris in W.debris)
+            {
+                float half = (float)(debris.s * 0.5), depth;
+                if (ProjectedBoxHit(m, (float)debris.x - half, (float)debris.y - half, (float)debris.z - half,
+                    (float)debris.x + half, (float)debris.y + half, (float)debris.z + half, out depth) && depth < bestDepth)
+                { p = new Pick { deb = debris }; bestDepth = depth; }
+            }
+            foreach (var turret in W.turrets)
+            {
+                float depth;
+                if (ProjectedBoxHit(m, (float)turret.x - .46f, 0f, (float)turret.z - .46f,
+                    (float)turret.x + .46f, .98f + (float)GameWorld.TL + .27f, (float)turret.z + .46f, out depth)
+                    && depth < bestDepth)
+                { p = new Pick { tur = turret }; bestDepth = depth; }
+            }
+            return p;
+        }
+
         Pick PickAt(Vector2 m)
         {
+            if (rig != null && !rig.linkFloorWall && Mathf.Abs(rig.wallPitch - rig.pitch) > 0.001f)
+                return PickAtProjected(m);
             var p = new Pick();
             Ray ray = cam.ScreenPointToRay(m);
             double ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z, dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z, best = double.MaxValue, t, t1;
