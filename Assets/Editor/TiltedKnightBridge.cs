@@ -205,7 +205,9 @@ namespace TiltedKnight.EditorTools
             return new Hierarchy { scene = scene.path, roots = roots };
         }
 
-        static Node MakeNode(Transform t)
+        const int MaxHierarchyDepth = 5;
+
+        static Node MakeNode(Transform t, int depth = 0)
         {
             var node = new Node
             {
@@ -218,8 +220,11 @@ namespace TiltedKnight.EditorTools
             var componentNames = new string[components.Length];
             for (int i = 0; i < components.Length; i++) componentNames[i] = components[i] ? components[i].GetType().Name : "Missing Script";
             node.components = componentNames;
-            node.children = new Node[t.childCount];
-            for (int i = 0; i < t.childCount; i++) node.children[i] = MakeNode(t.GetChild(i));
+            // JsonUtility has a hard nesting limit of 10. The full Unity scene tree can be
+            // deeper than that, so cap the diagnostic snapshot rather than throwing in OnGUI.
+            int childCount = depth >= MaxHierarchyDepth ? 0 : t.childCount;
+            node.children = new Node[childCount];
+            for (int i = 0; i < childCount; i++) node.children[i] = MakeNode(t.GetChild(i), depth + 1);
             return node;
         }
 
