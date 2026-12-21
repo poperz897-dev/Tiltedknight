@@ -198,7 +198,7 @@ namespace TiltedKnight.MapPreview
                 float scale;
                 if (isClump)
                 {
-                    double density = .2 + .18 * Smooth(.3, .75, Noise(wx * .17 + 9, wz * .17 - 3, 722)) + .5 * rim;
+                    double density = .2 + .18 * Smooth(.3, .75, Noise(wx * .17 + 9, wz * .17 - 3, 711)) + .5 * rim;
                     if (k0 > density || clumps == null || clumps.Length == 0) continue;
                     sprite = clumps[Mathf.Min(clumps.Length - 1, (int)(k3 * clumps.Length))];
                     float t = (float)Smooth(70, 165, lum), lift = 1 + .1f * (1 - t);
