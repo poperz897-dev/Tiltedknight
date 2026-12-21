@@ -652,8 +652,8 @@ namespace TiltedKnight.EditorTools
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
-                worldScatter.Initialize(rig, player, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
                 worldScatter.tintMaterial=propTintMaterial;
+                worldScatter.Initialize(rig, player, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
