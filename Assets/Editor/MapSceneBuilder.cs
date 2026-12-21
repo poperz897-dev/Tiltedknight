@@ -576,7 +576,7 @@ namespace TiltedKnight.EditorTools
                 var sprites = new Dictionary<string, Sprite>();
                 var propsRoot = new GameObject("Props").transform;
                 var shadowRoot = new GameObject("ContactShadows").transform;
-                var shadowMat = GetMat(Root + "/Materials/ShadowBlob.mat", ShadowTexture(), "Unlit/Transparent");
+                var shadowMat = GetMat(Root + "/Materials/ShadowBlob.mat", ShadowTexture(), "TiltedKnight/ProjectTransparentTexture");
                 int placed = 0, skipped = 0, shadows = 0;
                 foreach (var p in data.props)
                 {
@@ -640,6 +640,7 @@ namespace TiltedKnight.EditorTools
                 cam.backgroundColor = new Color(0.06f, 0.07f, 0.09f);
                 cam.fieldOfView = data.cam.fov;
                 cam.farClipPlane = 2500f;
+                cam.useOcclusionCulling = false;
                 cam.transparencySortMode = TransparencySortMode.Default;
                 camGo.AddComponent<AudioListener>();
                 var rig = camGo.AddComponent<MapCameraRig>();
@@ -672,6 +673,13 @@ namespace TiltedKnight.EditorTools
                 live.plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
                 live.refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
                 if (live.plateBake == null || live.refBake == null) Debug.LogWarning("[TiltedKnight] Assets/Data/ForestClearingBake.json or ForestRefBake.json not found: the L-key live ground layer will not work.");
+
+                // Browser projection can bring geometry into the viewport even when
+                // its original 3D bounds lie outside Unity's camera frustum. Keep the
+                // generated world renderers alive until the shader projects them.
+                foreach (var rootObject in scene.GetRootGameObjects())
+                    foreach (var renderer in rootObject.GetComponentsInChildren<Renderer>(true))
+                        MapCameraRig.ApplyBrowserProjectionBounds(renderer);
 
                 // Do not add a second dBlades population here. The baked Ground PNGs already contain
                 // WebPreview's seeded dBlades layer, composited by paintDecor() into each ground chunk.
