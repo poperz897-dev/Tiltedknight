@@ -33,16 +33,17 @@ namespace TiltedKnight.World
             double qx = wx + (V(wx * .008 + 3.1, wz * .008 - 8.2, s) - .5) * 210 + (V(wx * .03 - 2, wz * .03 + 6, s + 1) - .5) * 46 + (V(wx * .1 - 2, wz * .1 + 6, s + 1) - .5) * 8;
             double qz = wz + (V(wx * .008 - 9.4, wz * .008 + 1.7, s + 2) - .5) * 210 + (V(wx * .03 + 4, wz * .03 - 1, s + 3) - .5) * 46 + (V(wx * .1 + 4, wz * .1 - 1, s + 3) - .5) * 8;
             double dm = 1e9; int best = 0;
-            var d = new double[NB];
+            // Reuse the caller's output buffer for the temporary distance field.
+            // This removes one heap allocation from every ground-colour sample.
             for (int i = 0; i < NB; i++)
             {
-                double dx = qx - BioCen[i][0], dz = qz - BioCen[i][1];
+                double dx = qx - BioCen[i][0], dz = wz - BioCen[i][1];
                 double dd = Math.Sqrt(dx * dx + dz * dz) * BioScale[i] + (V(wx * .01 + i * 7.3, wz * .01 - i * 3.1, s + 10 + i) - .5) * 150;
-                d[i] = dd;
+                bw[i] = dd;
                 if (dd < dm) { dm = dd; best = i; }
             }
             double sum = 0;
-            for (int i = 0; i < NB; i++) { double w = 1 - SStep(0, BioBlend, d[i] - dm); bw[i] = w; sum += w; }
+            for (int i = 0; i < NB; i++) { double w = 1 - SStep(0, BioBlend, bw[i] - dm); bw[i] = w; sum += w; }
             for (int i = 0; i < NB; i++) bw[i] /= sum;
             return best;
         }

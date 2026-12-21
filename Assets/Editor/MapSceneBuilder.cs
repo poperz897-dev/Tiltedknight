@@ -104,11 +104,11 @@ namespace TiltedKnight.EditorTools
                         {
                             double wx = TiltedKnight.World.BiomeWorld.X0
                                 + (x + .5) / (double)GroundReferencePixelsPerTile;
-                            double[] c = TiltedKnight.World.WorldGround.Color(wx, wz);
+                            TiltedKnight.World.GroundRgb c = TiltedKnight.World.WorldGround.SampleColor(wx, wz);
                             pixels[z * GroundReferenceSize + x] = new Color32(
-                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[0]), 0, 255),
-                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[1]), 0, 255),
-                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c[2]), 0, 255), 255);
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c.r), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c.g), 0, 255),
+                                (byte)Mathf.Clamp(Mathf.RoundToInt((float)c.b), 0, 255), 255);
                         }
                         if ((z & 15) == 0)
                         {

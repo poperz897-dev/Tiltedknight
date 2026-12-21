@@ -29,6 +29,7 @@ namespace TiltedKnight.MapPreview
         bool inited, failed, mapOverlayResourcesChecked, mapOverlayCached, mapColorPending;
         bool mapColorReady;
         Texture2D mapRatioTexture;
+        Color32[] groundReferencePixels, mapRatioPixels;
         int bakedMapSeed = int.MinValue, bakedMapSettingsRevision = -1;
         float bakedMapSnow = float.NaN;
         sealed class GroundRendererState
@@ -303,7 +304,9 @@ namespace TiltedKnight.MapPreview
             bool fullMapColourChanged = mapColorReady && (bakedMapSeed != BiomeWorld.Seed
                 || bakedMapSettingsRevision != ForestGround.SettingsRevision
                 || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp));
-            if (mapOverlayCached && (settingsChanged || seedChanged || snowChanged || fullMapColourChanged))
+            // Only refresh for actual map-colour inputs. renderedSnowUp belongs to the
+            // optional L comparison patch and remains NaN while that patch is hidden.
+            if (mapOverlayCached && (settingsChanged || seedChanged || fullMapColourChanged))
                 RequestFullMapColourRefresh();
             if (layer != null && layer.activeSelf && (dipChanged || settingsChanged || seedChanged || patchMoved || snowChanged))
                 repaintPending = true;
@@ -446,24 +449,36 @@ namespace TiltedKnight.MapPreview
 
         IEnumerator BuildFullMapRatioTexture()
         {
-            const int size = 1280;
-            const int perTile = 2;
-            Color32[] baseline;
-            try { baseline = groundReferenceColor.GetPixels32(); }
+            const int baselineSize = 1280;
+            const int perTile = 1;
+            const int size = 640;
+            if (groundReferencePixels == null)
+            {
+                try { groundReferencePixels = groundReferenceColor.GetPixels32(); }
+                catch (System.Exception e)
+                {
+                    status = "Ground reference texture is not readable: " + e.Message;
+                    mapColorJob = null;
+                    yield break;
+                }
+            }
+            Color32[] baseline = groundReferencePixels;
             catch (System.Exception e)
             {
                 status = "Ground reference texture is not readable: " + e.Message;
                 mapColorJob = null;
                 yield break;
             }
-            if (baseline == null || baseline.Length != size * size)
+            if (baseline == null || baseline.Length != baselineSize * baselineSize)
             {
                 status = "Ground reference texture has the wrong dimensions.";
                 mapColorJob = null;
                 yield break;
             }
 
-            var ratioPixels = new Color32[size * size];
+            if (mapRatioPixels == null || mapRatioPixels.Length != size * size)
+                mapRatioPixels = new Color32[size * size];
+            var ratioPixels = mapRatioPixels;
             float slice = Time.realtimeSinceStartup;
             for (int z = 0; z < size; z++)
             {
@@ -471,12 +486,12 @@ namespace TiltedKnight.MapPreview
                 for (int x = 0; x < size; x++)
                 {
                     double wx = BiomeWorld.X0 + (x + .5) / (double)perTile;
-                    double[] current = WorldGround.Color(wx, wz);
-                    Color32 original = baseline[z * size + x];
+                    GroundRgb current = WorldGround.SampleColor(wx, wz);
+                    Color32 original = baseline[(z * 2 + 1) * baselineSize + (x * 2 + 1)];
                     ratioPixels[z * size + x] = new Color32(
-                        EncodeRatio(current[0], original.r),
-                        EncodeRatio(current[1], original.g),
-                        EncodeRatio(current[2], original.b), 255);
+                        EncodeRatio(current.r, original.r),
+                        EncodeRatio(current.g, original.g),
+                        EncodeRatio(current.b, original.b), 255);
                 }
                 if (Time.realtimeSinceStartup - slice > .01f)
                 {
