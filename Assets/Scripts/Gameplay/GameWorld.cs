@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TiltedKnight.Core;
+using TiltedKnight.World;
 
 namespace TiltedKnight.Gameplay
 {
@@ -83,7 +84,7 @@ namespace TiltedKnight.Gameplay
         public void Regenerate() { GenDepths(); foreach (var w in walls) Flatten(w); }
 
         // ---- walls ----
-        public void Flatten(Wall w) { for (int x = (int)w.x; x < w.x + w.w; x++) for (int z = (int)w.z; z < w.z + w.d; z++) if (InMap(x, z)) depths[Idx(x, z)] = 0; }
+        public void Flatten(Wall w) { for (int x = (int)w.x; x < w.x + w.w; x++) for (int z = (int)w.z; z < w.z + w.d; z++) if (InMap(x, z)) depths[Idx(x, z)] = 0; ForestGround.FlattenDip(w.x, w.z, w.w, w.d); }
         static int ClampI(double v, int a, int b) { int r = (int)Math.Floor(v + 0.5); /* JS Math.round */ return Math.Max(a, Math.Min(b, r)); }
 
         public Wall AddWall(double x, double z, int w, int d, int h, string name, bool ax, bool pillar = false, string col = "#c99b5e")
