@@ -104,6 +104,11 @@ checks = {
         "ScreenOutline(q,mortar,1f)" in turret
         and "ScreenOutline(wedge,Rgba(40,24,10,.75),1f)" in turret
         and "Glow(F,(float)(.3+.06*pulse),.28f+.16f*(float)pulse)" in turret,
+    "turret alpha shadows and crystal glow are not double-blended":
+        "second reversed triangle" in turret
+        and "t.Add(b); t.Add(b + i); t.Add(b + i + 1); }" in turret
+        and "at_.Add(first);at_.Add(a);at_.Add(b);" in turret
+        and "at_.Add(first);at_.Add(b);at_.Add(a);" not in turret,
     "player pole/ring projection is anchored to local ground height":
         'Shader.Find("TiltedKnight/ProjectColor")' in player
         and 'projectionBlock.SetFloat("_TKGroundY", groundY)' in player,
