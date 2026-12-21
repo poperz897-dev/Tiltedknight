@@ -33,6 +33,7 @@ namespace TiltedKnight.MapPreview
         Vector2 playerlessAnchor, playerlessPan;
         bool playerlessNavigationInitialised;
         public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
+        public bool keyboardBlocked;   // set while a browser-equivalent text field has focus
         public bool propsLocked = true;
         public float propsScale { get; private set; } = 1f;
         readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
@@ -791,30 +792,33 @@ namespace TiltedKnight.MapPreview
                 lastDragScreen = currentScreen;
             }
 
-            if (Input.GetKeyDown(KeyCode.T)) ToggleTopDown();
-            if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
-            if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
-            if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
-            if (Input.GetKeyDown(KeyCode.G)) JumpToGrove();
-            for (int i = 0; i < BiomeWorld.NB; i++)
+            if (!keyboardBlocked)
             {
-                if (!Input.GetKeyDown(KeyCode.Alpha1 + i)) continue;
-                double x, z;
-                BiomeWorld.BiomeJumpPoint(i, out x, out z);
-                JumpTo((float)(x + .5), (float)(z + .5));
+                if (Input.GetKeyDown(KeyCode.T)) ToggleTopDown();
+                if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
+                if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
+                if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
+                if (Input.GetKeyDown(KeyCode.G)) JumpToGrove();
+                for (int i = 0; i < BiomeWorld.NB; i++)
+                {
+                    if (!Input.GetKeyDown(KeyCode.Alpha1 + i)) continue;
+                    double x, z;
+                    BiomeWorld.BiomeJumpPoint(i, out x, out z);
+                    JumpTo((float)(x + .5), (float)(z + .5));
+                }
             }
 
             if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
                 && follow.gameObject.activeInHierarchy)
             {
-                if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home)) pan = Vector2.zero;   // JS: C / Home recentre
+                if (!keyboardBlocked && (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home))) pan = Vector2.zero;   // JS: C / Home recentre
                 ClampPan();
                 focus = follow.Position + pan + new Vector2(0f, lookZ);
             }
             else
             {
                 EnsurePlayerlessNavigation();
-                if (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home))
+                if (!keyboardBlocked && (Input.GetKeyDown(KeyCode.C) || Input.GetKeyDown(KeyCode.Home)))
                 {
                     // Browser C/Home clears pan only; it does not teleport the
                     // logical player back to spawn.
