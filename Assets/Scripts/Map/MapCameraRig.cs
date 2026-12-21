@@ -43,6 +43,7 @@ namespace TiltedKnight.MapPreview
         MapLiveGround liveGround;
         float lastSnowUp = float.NaN, lastDipAmount = float.NaN;
         bool lastDipOn, lastCover;
+        int lastGroundRevision = -1;
 
         struct PropStartState
         {
@@ -311,9 +312,11 @@ namespace TiltedKnight.MapPreview
             float snow = (float)BiomeWorld.SnowUp;
             float dip = (float)ForestGround.DipAmt;
             bool dipOn = ForestGround.DipOn;
+            int groundRevision = ForestGround.SettingsRevision;
             if (cover == lastCover && dipOn == lastDipOn
                 && Mathf.Approximately(snow, lastSnowUp)
-                && Mathf.Approximately(dip, lastDipAmount)) return;
+                && Mathf.Approximately(dip, lastDipAmount)
+                && groundRevision == lastGroundRevision) return;
             if (propsRoot != null)
             {
                 foreach (Transform child in propsRoot)
@@ -323,10 +326,23 @@ namespace TiltedKnight.MapPreview
                     child.position = p;
                 }
             }
+            if (shadowRoot != null)
+            {
+                foreach (Transform shadow in shadowRoot)
+                {
+                    if (shadow == null) continue;
+                    Vector3 p = shadow.position;
+                    float anchorX = p.x + shadow.localScale.x * .5f;
+                    float anchorZ = p.z + shadow.localScale.z * .5f;
+                    p.y = GroundElevation.YAt(anchorX, anchorZ, cover) + .02f;
+                    shadow.position = p;
+                }
+            }
             lastCover = cover;
             lastDipOn = dipOn;
             lastSnowUp = snow;
             lastDipAmount = dip;
+            lastGroundRevision = groundRevision;
         }
 
         void Update()
