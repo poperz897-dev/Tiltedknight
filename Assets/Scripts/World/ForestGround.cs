@@ -44,6 +44,15 @@ namespace TiltedKnight.World
         static byte[] rSoil, rSand, rValid, rGr, rSo, rSa;
         static int rW, rH; static double rX0, rZ0, rCs;
         static bool ready;
+        static bool HasBakeArrays
+        {
+            get
+            {
+                return plRgb != null && plValid != null && plSoil != null && plPath != null
+                    && rSoil != null && rSand != null && rValid != null
+                    && rGr != null && rSo != null && rSa != null;
+            }
+        }
         public static bool IsReady { get { return ready; } }
 
         // ---- dip (clearing is lifted), see buildDip() in the JS ----
@@ -173,7 +182,9 @@ namespace TiltedKnight.World
         {
             // Reference masks are unavailable until Init() has loaded both bake assets.
             // Use the same procedural soil field as the alternate looks during startup.
-            if (LookPreset == 0 && ready) return RefSoilAt(wx,wz);
+            // BuildDip runs before ready is published, but after every validated bake
+            // array has been assigned. Use the reference mask as soon as it is complete.
+            if (LookPreset == 0 && HasBakeArrays) return RefSoilAt(wx,wz);
             int seed = Seed;
             double n = .7*V(wx*.17+61,wz*.17-23,seed+11)
                 + .3*V(wx*.6,wz*.6,seed+12)
@@ -200,6 +211,8 @@ namespace TiltedKnight.World
             // a successfully initialized current world.
             ready = false;
             dipFine = null;
+            plRgb = plValid = plSoil = plPath = null;
+            rSoil = rSand = rValid = rGr = rSo = rSa = null;
             propShadeRangeSeed = int.MinValue;
 
             if (plb == null) throw new ArgumentNullException("plb", "ForestClearingBake.json was not assigned or could not be parsed.");
@@ -642,7 +655,7 @@ namespace TiltedKnight.World
         static double DirtAtFast(double wx,double wz)
         {
             // RefSoilAtFast reads the bake arrays; only use it after a complete Init().
-            if(LookPreset==0 && ready)return RefSoilAtFast(wx,wz);
+            if(LookPreset==0 && HasBakeArrays)return RefSoilAtFast(wx,wz);
             int seed=Seed;
             double n=.7*V(wx*.17+61,wz*.17-23,seed+11)
                 +.3*V(wx*.6,wz*.6,seed+12)
