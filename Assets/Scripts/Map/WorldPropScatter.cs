@@ -191,21 +191,28 @@ namespace TiltedKnight.MapPreview
             type=null;sprite=null;usedBaseFallback=false;return false;
         }
 
-        void ApplyTint(SpriteRenderer renderer,string variantId,string baseId)
+        void ApplyTint(SpriteRenderer renderer,string variantId,string baseId,float groundY)
         {
-            if(renderer==null || string.IsNullOrEmpty(variantId) || variantId==baseId || tintMaterial==null)return;
-            string marker="__";
-            int split=variantId.LastIndexOf(marker,StringComparison.Ordinal);
-            if(split<0 || split+marker.Length>=variantId.Length)return;
-            string recipeName=variantId.Substring(split+marker.Length);
-            TintOp[] recipe;
-            if(!TintRecipes.TryGetValue(recipeName,out recipe))return;
-            renderer.sharedMaterial=tintMaterial;
+            if(renderer==null)return;
+            if(tintMaterial!=null)renderer.sharedMaterial=tintMaterial;
+
+            TintOp[] recipe=null;
+            if(!string.IsNullOrEmpty(variantId) && variantId!=baseId)
+            {
+                int split=variantId.LastIndexOf("__",StringComparison.Ordinal);
+                if(split>=0 && split+2<variantId.Length)
+                {
+                    string recipeName=variantId.Substring(split+2);
+                    TintRecipes.TryGetValue(recipeName,out recipe);
+                }
+            }
+
             tintBlock.Clear();
-            tintBlock.SetFloat("_TintCount",recipe.Length);
+            tintBlock.SetFloat("_TKGroundY",groundY);
+            tintBlock.SetFloat("_TintCount",recipe==null?0:recipe.Length);
             for(int i=0;i<3;i++)
             {
-                if(i<recipe.Length)
+                if(recipe!=null && i<recipe.Length)
                 {
                     tintBlock.SetFloat("_TintMode"+i,recipe[i].mode);
                     tintBlock.SetVector("_TintColor"+i,new Vector4(
@@ -446,10 +453,10 @@ namespace TiltedKnight.MapPreview
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
             bool cover = player == null || player.World == null || player.World.COVER;
             go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,cover),(float)p.z);
-            go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
+            go.transform.rotation=Quaternion.Euler(rig.wallPitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
-            if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId);
+            ApplyTint(sr,usedBaseFallback?p.id:p.baseId,p.baseId,go.transform.position.y);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
             rig.RegisterPropScale(go.transform);spawned.Add(go.transform);
 
