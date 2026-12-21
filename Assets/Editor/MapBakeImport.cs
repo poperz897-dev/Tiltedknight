@@ -10,7 +10,7 @@ namespace TiltedKnight.EditorTools
     public class MapBakeImport : AssetPostprocessor
     {
         // Bump this when import settings change so Unity reimports existing baked textures.
-        public override uint GetVersion() { return 4; }
+        public override uint GetVersion() { return 5; }
 
         static Dictionary<string, float> ay;
 
@@ -47,28 +47,29 @@ namespace TiltedKnight.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 ti.isReadable = false;
             }
-            else if (assetPath.StartsWith("Assets/MapBake/Props/"))
+            else if (assetPath.StartsWith("Assets/MapBake/Props/")
+                || assetPath.StartsWith("Assets/Art/world/cutouts/"))
             {
                 var ti = (TextureImporter)assetImporter;
                 ti.textureType = TextureImporterType.Sprite;
                 ti.spriteImportMode = SpriteImportMode.Single;
                 ti.spritePixelsPerUnit = 100f;
+                ti.npotScale = TextureImporterNPOTScale.None;
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.filterMode = FilterMode.Bilinear;
                 ti.anisoLevel = 8;
                 ti.maxTextureSize = 8192;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
-                // The runtime prop picker samples the original sprite alpha, like browser propAt().
+                // The runtime prop picker samples original sprite alpha, like browser propAt().
                 ti.isReadable = true;
                 var s = new TextureImporterSettings();
                 ti.ReadTextureSettings(s);
                 s.spriteAlignment = (int)SpriteAlignment.Custom;
                 s.spritePivot = new Vector2(0.5f, 1f - AyOf(Path.GetFileNameWithoutExtension(assetPath)));
-                // Preserve the complete source canvas. Tight sprite meshes can discard
-                // low-alpha antialiased pixels and complex shrub/tree contours,
-                // visibly shaving off foliage and the bottom contact pixels.
-                // Transparent pixels remain invisible with the normal sprite material.
+                // Preserve the entire source canvas. In particular, do not use Tight:
+                // Unity's generated polygon can shave semi-transparent foliage pixels
+                // and narrow tree/shrub roots even when the PNG itself is complete.
                 s.spriteMeshType = SpriteMeshType.FullRect;
                 ti.SetTextureSettings(s);
             }
