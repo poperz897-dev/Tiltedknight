@@ -27,5 +27,15 @@ static class GroundParity
             sb.AppendLine("G," + t[1] + "," + t[2] + "," + F(f[0]) + "," + F(f[1]) + "," + F(f[2]) + "," + F(w[0]) + "," + F(w[1]) + "," + F(w[2]));
         }
         File.WriteAllText(a[3], sb.ToString());
+
+        var shade = new StringBuilder();
+        foreach (var line in File.ReadAllLines(a[4]))
+        {
+            if (line.Length == 0) continue;
+            var t = line.Split(',');
+            double x = double.Parse(t[1], CultureInfo.InvariantCulture), z = double.Parse(t[2], CultureInfo.InvariantCulture);
+            shade.AppendLine("S," + t[1] + "," + t[2] + "," + F(ForestGround.PropGroundShade(x, z)));
+        }
+        File.WriteAllText(a[5], shade.ToString());
     }
 }
