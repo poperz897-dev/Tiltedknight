@@ -22,7 +22,7 @@ namespace TiltedKnight.EditorTools
         const int Port = 47831;
         const string TokenFile = "Library/TiltedKnightBridge.token";
 
-        [Serializable] sealed class Status
+        [Serializable] internal sealed class Status
         {
             public string project;
             public string unityVersion;
@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
             public string bridgeVersion;
         }
 
-        [Serializable] sealed class Node
+        [Serializable] internal sealed class Node
         {
             public string name;
             public string type;
@@ -44,13 +44,13 @@ namespace TiltedKnight.EditorTools
             public Node[] children;
         }
 
-        [Serializable] sealed class Hierarchy
+        [Serializable] internal sealed class Hierarchy
         {
             public string scene;
             public Node[] roots;
         }
 
-        [Serializable] sealed class LogEntry
+        [Serializable] internal sealed class LogEntry
         {
             public string time;
             public string type;
@@ -58,12 +58,12 @@ namespace TiltedKnight.EditorTools
             public string stack;
         }
 
-        [Serializable] sealed class LogResult
+        [Serializable] internal sealed class LogResult
         {
             public LogEntry[] entries;
         }
 
-        [Serializable] sealed class Diagnostics
+        [Serializable] internal sealed class Diagnostics
         {
             public Status status;
             public Hierarchy hierarchy;
@@ -179,7 +179,7 @@ namespace TiltedKnight.EditorTools
 
         [Serializable] sealed class Error { public string error; }
 
-        static Status GetStatus()
+        internal static Status GetStatus()
         {
             Scene scene = SceneManager.GetActiveScene();
             var roots = scene.IsValid() ? scene.GetRootGameObjects() : Array.Empty<GameObject>();
@@ -196,7 +196,7 @@ namespace TiltedKnight.EditorTools
             };
         }
 
-        static Hierarchy GetHierarchy()
+        internal static Hierarchy GetHierarchy()
         {
             Scene scene = SceneManager.GetActiveScene();
             var objects = scene.IsValid() ? scene.GetRootGameObjects() : Array.Empty<GameObject>();
@@ -223,7 +223,7 @@ namespace TiltedKnight.EditorTools
             return node;
         }
 
-        static LogResult GetLogs()
+        internal static LogResult GetLogs()
         {
             var list = logs.ToArray();
             return new LogResult { entries = list };
