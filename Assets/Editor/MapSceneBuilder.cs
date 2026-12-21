@@ -276,6 +276,7 @@ namespace TiltedKnight.EditorTools
                 rig.lookZ = data.cam.lookZ;
                 rig.focus = new Vector2(data.spawn.x, data.spawn.z + data.cam.lookZ);
                 rig.propsRoot = propsRoot;
+                rig.shadowRoot = shadowRoot;
                 rig.CaptureInitialProps(); // Awake ran when the camera component was added, before propsRoot was assigned.
                 rig.SetFloorPitch(pitch);
                 rig.hiRoot = hiRoot;
@@ -291,7 +292,7 @@ namespace TiltedKnight.EditorTools
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
-                worldScatter.Initialize(rig, player, propsRoot, data.types, propCatalog);
+                worldScatter.Initialize(rig, player, propsRoot, data.types, propCatalog, shadowRoot, shadowMat, quad);
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();

@@ -518,7 +518,11 @@ namespace TiltedKnight.Gameplay
             if (rig != null && rig.propsRoot != null)
             {
                 bool propsOn = GUILayout.Toggle(rig.propsRoot.gameObject.activeSelf, " Preview world props");
-                if (propsOn != rig.propsRoot.gameObject.activeSelf) rig.propsRoot.gameObject.SetActive(propsOn);
+                if (propsOn != rig.propsRoot.gameObject.activeSelf)
+                {
+                    rig.propsRoot.gameObject.SetActive(propsOn);
+                    if (rig.shadowRoot != null) rig.shadowRoot.gameObject.SetActive(propsOn);
+                }
                 float previewScale = Sld("Preview size", rig.propsScale, 0.4f, 2.5f, "0.0");
                 if (!Mathf.Approximately(previewScale, rig.propsScale)) rig.SetPropsScale(previewScale);
                 rig.propsLocked = GUILayout.Toggle(rig.propsLocked, " Lock world props (clicks pass through)");

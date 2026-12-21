@@ -17,7 +17,7 @@ namespace TiltedKnight.MapPreview
     {
         public float pitch = 44f, dist = 36f;
         public Vector2 focus = new Vector2(0.5f, 3.5f);   // ground point at the centre of the screen (x, z)
-        public Transform propsRoot, hiRoot;
+        public Transform propsRoot, shadowRoot, hiRoot;
         public JumpPoint[] jumps;
         public Vector2 spawn, grove;
         public float lookZ = 3f;
@@ -340,7 +340,12 @@ namespace TiltedKnight.MapPreview
             }
 
             if (Input.GetKeyDown(KeyCode.T)) SetPitch(pitch > 80f ? tiltedPitch : 90f);
-            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
+            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null)
+            {
+                bool show = !propsRoot.gameObject.activeSelf;
+                propsRoot.gameObject.SetActive(show);
+                if (shadowRoot != null) shadowRoot.gameObject.SetActive(show);
+            }
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
