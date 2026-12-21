@@ -303,9 +303,22 @@ namespace TiltedKnight.MapPreview
         /// This deliberately runs over multiple frames so a full-world seed change does
         /// not freeze the editor/game while thousands of sprites are updated.
         /// </summary>
+        void Start()
+        {
+            // Initialize() is also called by MapSceneBuilder while creating the
+            // scene in the Editor. Runtime-only dictionaries and flags are not
+            // serialized, so rebuild them from the serialized references on load.
+            if (!initialized)
+                Initialize(rig, player, propsRoot, propTypes, propSprites,
+                    shadowRoot, shadowMaterial, shadowMesh);
+        }
+
         public void RefreshGroundShading()
         {
-            if (!initialized || !ForestGround.IsReady || propsRoot == null || tintMaterial == null) return;
+            // Scene generation calls Initialize() outside Play mode. Coroutines
+            // are only valid at runtime; Start() will schedule this after loading.
+            if (!Application.isPlaying || !initialized || !ForestGround.IsReady
+                || propsRoot == null || tintMaterial == null) return;
             if (groundShadeRefresh != null) StopCoroutine(groundShadeRefresh);
             groundShadeRefresh = StartCoroutine(RefreshGroundShadingRoutine());
         }
