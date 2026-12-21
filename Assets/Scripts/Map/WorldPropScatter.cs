@@ -798,7 +798,7 @@ namespace TiltedKnight.MapPreview
                 if(Blocked(site.x,site.z))continue;
 
                 int pick=0;double accum=0;
-                for(int b=0;b<BiomeWorld.NB;b++){accum+=(float)biomeWeights[b];if(site.c<=accum){pick=b;break;}}
+                for(int b=0;b<BiomeWorld.NB;b++){accum+=biomeWeights[b];if(site.c<=accum){pick=b;break;}}
                 var choices=Tables[pick];double total=0;
                 var localCounts=new Dictionary<string,int>();
                 Near(site.x,site.z,16,p=>{if(Distance(site.x,site.z,p.x,p.z)<16){int n;localCounts.TryGetValue(p.id,out n);localCounts[p.id]=n+1;}});
