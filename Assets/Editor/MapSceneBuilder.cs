@@ -982,6 +982,12 @@ namespace TiltedKnight.EditorTools
                 throw new InvalidOperationException("Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing; slime animations cannot render.");
             if (AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader") == null)
                 throw new InvalidOperationException("Required Assets/Shaders/ProjectColor.shader is missing; dynamic walls, debris and turrets cannot render.");
+            if (AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectTexture.shader") == null)
+                throw new InvalidOperationException("Required Assets/Shaders/ProjectTexture.shader is missing; baked ground and the stone atlas cannot use the browser camera projection.");
+            if (AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectTransparentTexture.shader") == null)
+                throw new InvalidOperationException("Required Assets/Shaders/ProjectTransparentTexture.shader is missing; browser-style contact shadows cannot render.");
+            if (AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/WorldPropTint.shader") == null)
+                throw new InvalidOperationException("Required Assets/Shaders/WorldPropTint.shader is missing; tinted biome props cannot match the browser.");
 
             var sprites = new Dictionary<string,Sprite>(data.types.Length);
             var types = new Dictionary<string,PropType>(data.types.Length);
