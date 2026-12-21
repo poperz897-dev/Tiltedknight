@@ -327,9 +327,10 @@ namespace TiltedKnight.MapPreview
         {
             if (follow != null)
             {
+                // WebPreview goTo() moves the logical player but deliberately
+                // preserves the user's current pan offset. C/Home is the explicit
+                // command that recentres the view.
                 follow.Teleport(new Vector2(x, z));
-                pan = Vector2.zero;
-                ClampPan();
                 return;
             }
             focus = new Vector2(x, z + lookZ);
