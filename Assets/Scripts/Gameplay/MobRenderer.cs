@@ -16,10 +16,12 @@ namespace TiltedKnight.Gameplay
     {
         public GameWorld world; public Camera cam; public Texture2D sheet;
 
-        Mesh body, flash, bars, shadows; Material matBody, matFlash;
+        Mesh body, flash, bars, shadows; Material matBody, matFlash, matBars, matShadows;
         Texture2D white;
+        MapCameraRig rig;
         readonly List<Vector3> bv = new List<Vector3>(), fv = new List<Vector3>(), sv = new List<Vector3>(), hv = new List<Vector3>();
         readonly List<Vector2> bu = new List<Vector2>(), fu = new List<Vector2>();
+        readonly List<Vector2> bgy = new List<Vector2>(), fgy = new List<Vector2>(), sgy = new List<Vector2>(), hgy = new List<Vector2>();
         readonly List<Color32> bc = new List<Color32>(), fc = new List<Color32>(), sc = new List<Color32>(), hc = new List<Color32>();
         readonly List<int> bt = new List<int>(), ft = new List<int>(), st = new List<int>(), ht = new List<int>();
 
@@ -28,18 +30,46 @@ namespace TiltedKnight.Gameplay
             var g = new GameObject(name); g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = m; g.AddComponent<MeshRenderer>().sharedMaterial = mat; return g;
         }
 
+        static void ConfigureTransparent(Material material,int queue)
+        {
+            material.SetInt("_SrcBlend",(int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetInt("_DstBlend",(int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetInt("_ZWrite",0);
+            material.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.LessEqual);
+            material.SetFloat("_TKUseVertexBaseY",1f);
+            material.renderQueue=queue;
+        }
+
+        static Material MakeProjectedTexture(int queue)
+        {
+            Shader shader=Shader.Find("TiltedKnight/ProjectTexture");
+            if(shader==null)shader=Shader.Find("Sprites/Default");
+            var material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+            ConfigureTransparent(material,queue);
+            return material;
+        }
+
+        static Material MakeProjectedColor(int queue)
+        {
+            Shader shader=Shader.Find("TiltedKnight/ProjectColor");
+            if(shader==null)shader=Shader.Find("Hidden/Internal-Colored");
+            var material=new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+            ConfigureTransparent(material,queue);
+            return material;
+        }
+
         void Awake()
         {
             body = new Mesh { name = "MobBodies" }; flash = new Mesh { name = "MobFlash" }; bars = new Mesh { name = "MobBars" }; shadows = new Mesh { name = "MobShadows" };
             foreach (var m in new[] { body, flash, bars, shadows }) m.MarkDynamic();
-            Child(transform, "Mob shadows", shadows, TKMaterials.Alpha());
-            // bodies: Sprites/Default samples the sheet and multiplies by the vertex colour (alpha = born / fade)
-            matBody = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.HideAndDontSave };
-            matFlash = new Material(Shader.Find("Sprites/Default")) { hideFlags = HideFlags.HideAndDontSave };
-            matBody.renderQueue = 3010; matFlash.renderQueue = 3011;
+            rig=cam!=null?cam.GetComponent<MapCameraRig>():null;
+            matShadows=MakeProjectedColor(3000);
+            matBody=MakeProjectedTexture(3010);
+            matFlash=MakeProjectedTexture(3011);
+            matBars=MakeProjectedColor(3020);
+            Child(transform, "Mob shadows", shadows, matShadows);
             Child(transform, "Mob bodies", body, matBody); Child(transform, "Mob flash", flash, matFlash);
-            var barMat = new Material(TKMaterials.Alpha()) { hideFlags = HideFlags.HideAndDontSave }; barMat.renderQueue = 3020;
-            Child(transform, "Mob health bars", bars, barMat);
+            Child(transform, "Mob health bars", bars, matBars);
         }
 
         void EnsureTextures()
@@ -71,7 +101,7 @@ namespace TiltedKnight.Gameplay
             // ground shadows remain on the floor plane.
             Quaternion wallRotation = rig != null ? Quaternion.Euler(rig.wallPitch, 0f, 0f) : cam.transform.rotation;
             Vector3 cr = Vector3.right, cu = wallRotation * Vector3.up, cf = wallRotation * Vector3.forward;
-            bv.Clear(); fv.Clear(); sv.Clear(); hv.Clear(); bu.Clear(); fu.Clear(); bc.Clear(); fc.Clear(); sc.Clear(); hc.Clear(); bt.Clear(); ft.Clear(); st.Clear(); ht.Clear();
+            bv.Clear(); fv.Clear(); sv.Clear(); hv.Clear(); bu.Clear(); fu.Clear(); bgy.Clear(); fgy.Clear(); sgy.Clear(); hgy.Clear(); bc.Clear(); fc.Clear(); sc.Clear(); hc.Clear(); bt.Clear(); ft.Clear(); st.Clear(); ht.Clear();
 
             // far to near, so overlapping slimes stack the way drawScene() paints them
             var order = new List<Mob>(world.mobs);
@@ -94,6 +124,7 @@ namespace TiltedKnight.Gameplay
                 {
                     double rr = s[6] * k * .5 * .95; int b0 = sv.Count; sv.Add(baseP + Vector3.up * .004f);
                     for (int i = 0; i < 20; i++) { double a = i / 20.0 * 6.2832; sv.Add(new Vector3((float)(m.x + Math.Cos(a) * rr), baseP.y + .004f, (float)(m.z + Math.Sin(a) * rr))); }
+                    BaseYs(sgy,baseP.y,21);
                     var shc = new Color32(0, 0, 0, (byte)Math.Round(.26 * al * 255)); Cols(sc, shc, 21);
                     for (int i = 0; i < 20; i++) { st.Add(b0); st.Add(b0 + 1 + i); st.Add(b0 + 1 + (i + 1) % 20); st.Add(b0); st.Add(b0 + 1 + (i + 1) % 20); st.Add(b0 + 1 + i); }
                 }
@@ -108,11 +139,11 @@ namespace TiltedKnight.Gameplay
                     float W = sheet.width, H = sheet.height, u0 = (float)s[0] / W, u1 = (float)(s[0] + s[2]) / W, v0 = 1f - (float)(s[1] + s[3]) / H, v1 = 1f - (float)s[1] / H;
                     Vector2 uA = new Vector2(u0, v0), uB = new Vector2(u1, v0), uC = new Vector2(u1, v1), uD = new Vector2(u0, v1);
                     // unmirrored geometry has p0 = left; when mirrored the quad's x range is reversed, which is the mirror image already (u runs the same way)
-                    Q(bv, bt, p0, p1, p2, p3); bu.Add(uA); bu.Add(uB); bu.Add(uC); bu.Add(uD); Cols(bc, new Color32(255, 255, 255, a8), 4);
+                    Q(bv, bt, p0, p1, p2, p3); bu.Add(uA); bu.Add(uB); bu.Add(uC); bu.Add(uD); BaseYs(bgy,baseP.y,4); Cols(bc, new Color32(255, 255, 255, a8), 4);
                     if (m.flash > .05)
                     {
                         byte fa = (byte)Mathf.Clamp((float)(Math.Min(.75, m.flash) * al * 255), 0, 255);
-                        Q(fv, ft, p0, p1, p2, p3); fu.Add(uA); fu.Add(uB); fu.Add(uC); fu.Add(uD); Cols(fc, new Color32(255, 255, 255, fa), 4);
+                        Q(fv, ft, p0, p1, p2, p3); fu.Add(uA); fu.Add(uB); fu.Add(uC); fu.Add(uD); BaseYs(fgy,baseP.y,4); Cols(fc, new Color32(255, 255, 255, fa), 4);
                     }
                 }
 
@@ -121,18 +152,27 @@ namespace TiltedKnight.Gameplay
                 {
                     float w = .6f, hh = .07f, e = .012f; Vector3 top = o + cu * (yt + .08f) - cf * .02f;
                     Vector3 l = top - cr * (w / 2f);
-                    Q(hv, ht, l - cr * e - cu * e, l + cr * (w + e) - cu * e, l + cr * (w + e) + cu * (hh + e), l - cr * e + cu * (hh + e)); Cols(hc, new Color32(0, 0, 0, 255), 4);
+                    Q(hv, ht, l - cr * e - cu * e, l + cr * (w + e) - cu * e, l + cr * (w + e) + cu * (hh + e), l - cr * e + cu * (hh + e)); BaseYs(hgy,baseP.y,4); Cols(hc, new Color32(0, 0, 0, 255), 4);
                     float fw = w * Mathf.Max(0f, (float)(m.hp / m.max)); Vector3 l2 = l - cf * .005f;
-                    Q(hv, ht, l2, l2 + cr * fw, l2 + cr * fw + cu * hh, l2 + cu * hh); Cols(hc, new Color32(0xe0, 0x46, 0x46, 255), 4);
+                    Q(hv, ht, l2, l2 + cr * fw, l2 + cr * fw + cu * hh, l2 + cu * hh); BaseYs(hgy,baseP.y,4); Cols(hc, new Color32(0xe0, 0x46, 0x46, 255), 4);
                 }
             }
-            Up(body, bv, bt, bc, bu); Up(flash, fv, ft, fc, fu); Up(bars, hv, ht, hc, null); Up(shadows, sv, st, sc, null);
+            Up(body, bv, bt, bc, bu, bgy); Up(flash, fv, ft, fc, fu, fgy); Up(bars, hv, ht, hc, null, hgy); Up(shadows, sv, st, sc, null, sgy);
         }
 
-        static void Up(Mesh m, List<Vector3> v, List<int> t, List<Color32> c, List<Vector2> uv)
+        static void BaseYs(List<Vector2> values,float groundY,int count)
+        {
+            var anchor=new Vector2(groundY,0f);
+            for(int i=0;i<count;i++)values.Add(anchor);
+        }
+
+        static void Up(Mesh m, List<Vector3> v, List<int> t, List<Color32> c, List<Vector2> uv, List<Vector2> baseY)
         {
             m.Clear(); if (v.Count == 0) return;
-            m.SetVertices(v); m.SetColors(c); if (uv != null) m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds();
+            m.SetVertices(v); m.SetColors(c);
+            if (uv != null) m.SetUVs(0, uv);
+            m.SetUVs(1,baseY);
+            m.SetTriangles(t, 0); m.RecalculateBounds();
         }
     }
 }
