@@ -219,6 +219,14 @@ namespace TiltedKnight.MapPreview
             return true;
         }
 
+        /// <summary>Release cached alpha data when a temporary imported image is removed.</summary>
+        public void ForgetPropAlpha(Texture2D texture)
+        {
+            if(texture==null)return;
+            propAlphaMasks.Remove(texture);
+            unreadablePropTextures.Remove(texture);
+        }
+
         bool TryHitPropAlpha(SpriteRenderer renderer,Ray ray,out float distance)
         {
             distance=float.PositiveInfinity;
