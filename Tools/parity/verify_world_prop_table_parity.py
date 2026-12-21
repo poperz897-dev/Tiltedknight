@@ -89,7 +89,7 @@ if js_tint_block:
         ops = re.findall(r"\['([^']+)','(#[0-9a-fA-F]{6})',([0-9.]+)\]", m.group(2))
         js_recipes[m.group(1)] = [(mode_ids.get(mode, -1), colour.lower(), number(alpha)) for mode, colour, alpha in ops]
 cs_recipes = {}
-for m in re.finditer(r'\{"([^"]+)",new\{\{?([^}]+)\}\}?\}', cs_tint_block):
+for m in re.finditer(r'\{"([^"]+)",new\[\]\{(.*?)\}\}', cs_tint_block, re.S):
     ops = re.findall(r'new TintOp\((\d+),"([#0-9a-fA-F]+)",([0-9.]+)f?\)', m.group(2))
     cs_recipes[m.group(1)] = [(int(mode), colour.lower(), number(alpha)) for mode, colour, alpha in ops]
 if js_recipes != cs_recipes:
