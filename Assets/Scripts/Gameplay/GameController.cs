@@ -232,6 +232,43 @@ namespace TiltedKnight.Gameplay
                 Seg(new Vector3(p.x, 0.01f, p.y), new Vector3(p.x, h, p.y), dashed);
         }
 
+        // Match WebPreview's face() outline: only camera-facing faces are outlined.
+        // In All mode, each visible face also receives its original tile/voxel subdivision grid.
+        static void FaceGrid(Vector3 origin, Vector3 u, Vector3 v, int across, int high)
+        {
+            Vector3 a = origin, b = origin + u * across, c = b + v * high, d = origin + v * high;
+            Seg(a, b, false); Seg(b, c, false); Seg(c, d, false); Seg(d, a, false);
+            for (int i = 1; i < across; i++) Seg(origin + u * i, origin + u * i + v * high, false);
+            for (int j = 1; j < high; j++) Seg(origin + v * j, origin + u * across + v * j, false);
+        }
+
+        void DrawVisibleBodyFaces(Wall body, Vector3 eye)
+        {
+            float x0 = (float)body.x, x1 = (float)(body.x + body.w);
+            float z0 = (float)body.z, z1 = (float)(body.z + body.d), h = (float)body.h;
+            int w = Mathf.Max(1, (int)body.w), d = Mathf.Max(1, (int)body.d), height = Mathf.Max(1, (int)body.h);
+            if (eye.z < z0) FaceGrid(new Vector3(x0, 0.01f, z0), Vector3.right, Vector3.up, w, height);
+            if (eye.z > z1) FaceGrid(new Vector3(x0, 0.01f, z1), Vector3.right, Vector3.up, w, height);
+            if (eye.x < x0) FaceGrid(new Vector3(x0, 0.01f, z0), Vector3.forward, Vector3.up, d, height);
+            if (eye.x > x1) FaceGrid(new Vector3(x1, 0.01f, z0), Vector3.forward, Vector3.up, d, height);
+            if (eye.y > h) FaceGrid(new Vector3(x0, h + 0.01f, z0), Vector3.right, Vector3.forward, w, d);
+        }
+
+        void DrawVisibleHotVoxel(Wall body, int ix, int iy, int iz, float size, Vector3 eye)
+        {
+            float x = (float)body.x + ix * size, y = iy * size, z = (float)body.z + iz * size;
+            float x1 = x + size, y1 = y + size, z1 = z + size;
+            Vector3 a = new Vector3(x, y, z), b = new Vector3(x1, y, z);
+            Vector3 c = new Vector3(x1, y, z1), d = new Vector3(x, y, z1);
+            Vector3 e = a + Vector3.up * size, f = b + Vector3.up * size;
+            Vector3 g = c + Vector3.up * size, h = d + Vector3.up * size;
+            if (eye.z < z) { Seg(a, b, false); Seg(b, f, false); Seg(f, e, false); Seg(e, a, false); }
+            if (eye.z > z1) { Seg(d, c, false); Seg(c, g, false); Seg(g, h, false); Seg(h, d, false); }
+            if (eye.x < x) { Seg(a, d, false); Seg(d, h, false); Seg(h, e, false); Seg(e, a, false); }
+            if (eye.x > x1) { Seg(b, c, false); Seg(c, g, false); Seg(g, f, false); Seg(f, b, false); }
+            if (eye.y > y1) { Seg(e, f, false); Seg(f, g, false); Seg(g, h, false); Seg(h, e, false); }
+        }
+
         void OnRenderObject()
         {
             if (W == null || cam == null || Camera.current != cam) return;
@@ -247,11 +284,23 @@ namespace TiltedKnight.Gameplay
                     int w, d, h; Dims(out w, out d, out h); Box(gx, gz, w, d, h, true);   // dashed placement preview
                 }
             }
+            Vector3 outlineEye = cam.transform.position;
             if (outlineMode == OutlineMode.All)
             {
                 foreach (var wall in W.walls)
                     foreach (var body in W.Bodies(wall))
-                        Box((float)body.x, (float)body.z, (float)body.w, (float)body.d, (float)body.h, false);
+                        if (body.vox == null) DrawVisibleBodyFaces(body, outlineEye);
+                        else
+                        {
+                            var vox = body.vox;
+                            int stride = vox.nx * vox.ny;
+                            for (int i = 0; i < vox.hot.Length; i++)
+                            {
+                                if (vox.hot[i] == 0 || vox.alive[i] == 0) continue;
+                                int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
+                                DrawVisibleHotVoxel(body, ix, iy, iz, 1f / vox.k, outlineEye);
+                            }
+                        }
             }
             else if (outlineMode == OutlineMode.Hit)
             {
@@ -265,15 +314,7 @@ namespace TiltedKnight.Gameplay
                         {
                             if (vox.hot[i] == 0 || vox.alive[i] == 0) continue;
                             int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
-                            float size = 1f / vox.k;
-                            float x = (float)body.x + ix * size, y = iy * size, z = (float)body.z + iz * size;
-                            Vector3 a = new Vector3(x, y, z), b = new Vector3(x + size, y, z);
-                            Vector3 c = new Vector3(x + size, y, z + size), d = new Vector3(x, y, z + size);
-                            Vector3 e = a + Vector3.up * size, f = b + Vector3.up * size;
-                            Vector3 g = c + Vector3.up * size, h = d + Vector3.up * size;
-                            Seg(a, b, false); Seg(b, c, false); Seg(c, d, false); Seg(d, a, false);
-                            Seg(e, f, false); Seg(f, g, false); Seg(g, h, false); Seg(h, e, false);
-                            Seg(a, e, false); Seg(b, f, false); Seg(c, g, false); Seg(d, h, false);
+                            DrawVisibleHotVoxel(body, ix, iy, iz, 1f / vox.k, outlineEye);
                         }
                     }
             }
