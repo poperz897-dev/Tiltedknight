@@ -17,13 +17,14 @@ static class GroundParity
         // forest bake TextAssets have been loaded. These public samplers must remain
         // usable during that window rather than throwing "Init has not been called".
         GroundRgb startupColour = ForestGround.SampleColor(0.5, 0.5);
+        GroundRgb startupWorld = WorldGround.SampleColor(0.5, 0.5);
         GroundRgb startupMeadow = ForestGround.SampleMeadowColor(0.5, 0.5);
         double startupSoil, startupPath, startupForest;
         ForestGround.VegetationSample(0.5, 0.5, out startupSoil, out startupPath, out startupForest);
         double startupShade = ForestGround.PropGroundShade(0.5, 0.5);
         if (ForestGround.IsReady) throw new Exception("ForestGround unexpectedly reported ready before Init().");
-        if (double.IsNaN(startupColour.r) || double.IsNaN(startupMeadow.g)
-            || double.IsNaN(startupSoil) || double.IsNaN(startupPath)
+        if (double.IsNaN(startupColour.r) || double.IsNaN(startupWorld.g)
+            || double.IsNaN(startupMeadow.g) || double.IsNaN(startupSoil) || double.IsNaN(startupPath)
             || double.IsNaN(startupForest) || double.IsNaN(startupShade))
             throw new Exception("Pre-init forest sampling returned NaN.");
 
