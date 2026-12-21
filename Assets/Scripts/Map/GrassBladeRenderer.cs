@@ -235,6 +235,10 @@ namespace TiltedKnight.MapPreview
                 var go = new GameObject(isClump ? "GrassBlade_Clump" : "GrassBlade_Mark");
                 go.transform.SetParent(transform, false);
                 go.transform.position = new Vector3(wx, .035f, wz);
+                // Browser bladeDraw paints the cut-outs onto the ground plane. These objects
+                // are children of the tilted camera, so set a world-space ground orientation
+                // instead of inheriting the camera-facing SpriteRenderer orientation.
+                go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
                 float flip = k4 < .5f ? -1f : 1f;
                 go.transform.localScale = new Vector3(flip * scale, scale, 1);
                 var sr = go.AddComponent<SpriteRenderer>();
