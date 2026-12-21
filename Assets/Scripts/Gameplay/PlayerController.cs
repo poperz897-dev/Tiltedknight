@@ -30,6 +30,8 @@ namespace TiltedKnight.Gameplay
         const int RING = 20;                     // JS: 20-point ring
         const float RING_R = 0.25f, POLE_H = 0.9f;
         GameObject disc, outline, pole;
+        Mesh markerMesh;
+        Material markerBlackMaterial, markerWhiteMaterial;
         Renderer[] projectionRenderers;
         MaterialPropertyBlock projectionBlock;
 
@@ -100,11 +102,18 @@ namespace TiltedKnight.Gameplay
         }
         void ApplyVisibility() { disc.SetActive(showMarker); outline.SetActive(showMarker); pole.SetActive(showMarker); }
 
+        void OnDestroy()
+        {
+            if (markerMesh != null) Destroy(markerMesh);
+            if (markerBlackMaterial != null) Destroy(markerBlackMaterial);
+            if (markerWhiteMaterial != null) Destroy(markerWhiteMaterial);
+        }
+
         void BuildMarker()
         {
             Shader sh = Shader.Find("Sprites/Default");
-            var matBlack = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.black, renderQueue = 3000 };
-            var matWhite = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.white, renderQueue = 3001 };
+            markerBlackMaterial = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.black, renderQueue = 3000 };
+            markerWhiteMaterial = new Material(Shader.Find("TiltedKnight/ProjectColor") ?? sh) { color = Color.white, renderQueue = 3001 };
             const float lift = 0.02f;            // keeps the ring off the ground quads (no z-fight)
 
             // filled ring (black)
@@ -116,17 +125,17 @@ namespace TiltedKnight.Gameplay
                 verts[i + 1] = new Vector3(Mathf.Cos(t) * RING_R, lift, Mathf.Sin(t) * RING_R);
                 tris[i * 3] = 0; tris[i * 3 + 1] = (i + 1) % RING + 1; tris[i * 3 + 2] = i + 1;   // clockwise seen from above = faces up
             }
-            var mesh = new Mesh { name = "PlayerRing", vertices = verts, triangles = tris };
-            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            markerMesh = new Mesh { name = "PlayerRing", vertices = verts, triangles = tris };
+            markerMesh.RecalculateNormals(); markerMesh.RecalculateBounds();
             disc = new GameObject("PlayerRingFill"); disc.transform.SetParent(transform, false);
-            disc.AddComponent<MeshFilter>().sharedMesh = mesh;
-            disc.AddComponent<MeshRenderer>().sharedMaterial = matBlack;
+            disc.AddComponent<MeshFilter>().sharedMesh = markerMesh;
+            disc.AddComponent<MeshRenderer>().sharedMaterial = markerBlackMaterial;
 
             // white outline
             outline = new GameObject("PlayerRingOutline"); outline.transform.SetParent(transform, false);
             var lr = outline.AddComponent<LineRenderer>();
             lr.useWorldSpace = false; lr.loop = true; lr.positionCount = RING;
-            lr.widthMultiplier = 0.03f; lr.sharedMaterial = matWhite;
+            lr.widthMultiplier = 0.03f; lr.sharedMaterial = markerWhiteMaterial;
             for (int i = 0; i < RING; i++)
             {
                 float t = i / (float)RING * 6.2832f;
@@ -136,7 +145,7 @@ namespace TiltedKnight.Gameplay
             // white pole, ground to .9 up
             pole = new GameObject("PlayerPole"); pole.transform.SetParent(transform, false);
             var pl = pole.AddComponent<LineRenderer>();
-            pl.useWorldSpace = false; pl.positionCount = 2; pl.widthMultiplier = 0.03f; pl.sharedMaterial = matWhite;
+            pl.useWorldSpace = false; pl.positionCount = 2; pl.widthMultiplier = 0.03f; pl.sharedMaterial = markerWhiteMaterial;
             pl.SetPosition(0, new Vector3(0, lift, 0)); pl.SetPosition(1, new Vector3(0, POLE_H, 0));
         }
     }
