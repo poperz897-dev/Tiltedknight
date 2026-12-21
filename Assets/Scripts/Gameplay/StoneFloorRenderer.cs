@@ -15,6 +15,7 @@ namespace TiltedKnight.MapPreview
         public GameWorld world;
         public MapCameraRig rig;
         public Texture2D atlas;
+        public bool blackAndWhite;
 
         const int AtlasCells = 8, CellPx = 128, Gutter = 4, ArtPx = 120;
         static readonly int[] Plain = { 16, 17, 20, 5, 22, 24, 25, 10 };
@@ -40,11 +41,12 @@ namespace TiltedKnight.MapPreview
 
         GameObject surface;
         Mesh mesh;
-        Material material;
+        Material material, blackAndWhiteMaterial;
+        MeshRenderer surfaceRenderer;
         Camera sceneCamera;
         int lastX = int.MinValue, lastZ = int.MinValue, lastRadius = -1;
         int lastScreenWidth = -1, lastScreenHeight = -1;
-        bool lastCover = true;
+        bool lastCover = true, lastBlackAndWhite;
         float lastWallPitch = float.NaN, lastFloorPitch = float.NaN;
         float lastFieldOfView = float.NaN, lastDistance = float.NaN;
         long lastDepthVersion = -1;
@@ -75,16 +77,26 @@ namespace TiltedKnight.MapPreview
             material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             material.SetInt("_ZWrite", 0);
             material.renderQueue = 2450;
+            Shader colourShader = Shader.Find("TiltedKnight/ProjectColor");
+            if (colourShader == null) colourShader = Shader.Find("Unlit/Color");
+            if (colourShader != null)
+            {
+                blackAndWhiteMaterial = new Material(colourShader) { name = "Black and white floor", renderQueue = 2450 };
+                blackAndWhiteMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                blackAndWhiteMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                blackAndWhiteMaterial.SetInt("_ZWrite", 0);
+            }
             surface = new GameObject("Original stone floor");
             surface.transform.SetParent(transform, false);
             var filter = surface.AddComponent<MeshFilter>();
             mesh = new Mesh { name = "StoneFloorVisibleWindow" };
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             filter.sharedMesh = mesh;
-            var renderer = surface.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
+            surfaceRenderer = surface.AddComponent<MeshRenderer>();
+            surfaceRenderer.sharedMaterial = blackAndWhite && blackAndWhiteMaterial != null
+                ? blackAndWhiteMaterial : material;
+            surfaceRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            surfaceRenderer.receiveShadows = false;
             Refresh(true);
         }
 
@@ -127,6 +139,7 @@ namespace TiltedKnight.MapPreview
         void RememberView(int cx,int cz,int radius)
         {
             lastX=cx;lastZ=cz;lastRadius=radius;lastCover=world.COVER;
+            lastBlackAndWhite=blackAndWhite;
             lastDepthVersion=world.DepthVersion;lastWallPitch=rig.wallPitch;
             lastFloorPitch=rig.pitch;lastDistance=rig.dist;
             lastFieldOfView=sceneCamera!=null?sceneCamera.fieldOfView:float.NaN;
@@ -139,6 +152,7 @@ namespace TiltedKnight.MapPreview
             int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
             int radius = FallbackRadius();
             bool coverChanged = lastCover != world.COVER;
+            bool styleChanged = lastBlackAndWhite != blackAndWhite;
             bool moved = StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ);
             bool cameraChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch)
                 || !Mathf.Approximately(lastFloorPitch, rig.pitch)
@@ -146,13 +160,16 @@ namespace TiltedKnight.MapPreview
                 || (sceneCamera!=null&&!Mathf.Approximately(lastFieldOfView,sceneCamera.fieldOfView))
                 || lastScreenWidth!=Screen.width || lastScreenHeight!=Screen.height;
             bool depthChanged = lastDepthVersion != world.DepthVersion;
-            if (coverChanged || moved || radius != lastRadius || cameraChanged || depthChanged) Refresh(true);
+            if (coverChanged || styleChanged || moved || radius != lastRadius || cameraChanged || depthChanged) Refresh(true);
         }
 
         public void Refresh(bool force)
         {
             if (world == null || rig == null || mesh == null) return;
             if (surface != null) surface.SetActive(!world.COVER);
+            if (surfaceRenderer != null)
+                surfaceRenderer.sharedMaterial = blackAndWhite && blackAndWhiteMaterial != null
+                    ? blackAndWhiteMaterial : material;
             int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
             int radius = FallbackRadius();
             if (world.COVER)
@@ -185,18 +202,31 @@ namespace TiltedKnight.MapPreview
                     int floorCell = d == 0 ? FloorTile(x, z) : Mathf.Min(15, (int)(Noise.Hash(x, z, world.SEED + 11) * 16));
                     Vector2[] topUv = UvTop;
                     if (d != 0) { PitUv(x, z, pitUv); topUv = pitUv; }
-                    AddQuad(vertices, uvs, colors, triangles,
-                        new Vector3(x, y + .018f, z), new Vector3(x, y + .018f, z + 1),
-                        new Vector3(x + 1, y + .018f, z + 1), new Vector3(x + 1, y + .018f, z),
-                        floorCell, d, topUv, FloorTint[Mathf.Clamp(d, 0, 3)]);
+                    Vector3 top0 = new Vector3(x, y + .018f, z);
+                    Vector3 top1 = new Vector3(x, y + .018f, z + 1);
+                    Vector3 top2 = new Vector3(x + 1, y + .018f, z + 1);
+                    Vector3 top3 = new Vector3(x + 1, y + .018f, z);
+                    if (blackAndWhite && blackAndWhiteMaterial != null)
+                    {
+                        AddSolidQuad(vertices, uvs, colors, triangles, top0, top1, top2, top3, Color.black);
+                        AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3, .018f);
+                    }
+                    else
+                    {
+                        AddQuad(vertices, uvs, colors, triangles, top0, top1, top2, top3,
+                            floorCell, d, topUv, FloorTint[Mathf.Clamp(d, 0, 3)]);
+                    }
 
                     int ore = world.OreAt(x, z, d);
                     if (ore > 0)
                     {
-                        AddQuad(vertices, uvs, colors, triangles,
-                            new Vector3(x + .15f, y + .035f, z + .15f), new Vector3(x + .15f, y + .035f, z + .85f),
-                            new Vector3(x + .85f, y + .035f, z + .85f), new Vector3(x + .85f, y + .035f, z + .15f),
-                            39, 20 + ore, UvTop, OreTint[ore]);
+                        if (blackAndWhite && blackAndWhiteMaterial != null)
+                            AddTopNuggets(vertices, uvs, colors, triangles, x, y + .036f, z);
+                        else
+                            AddQuad(vertices, uvs, colors, triangles,
+                                new Vector3(x + .15f, y + .035f, z + .15f), new Vector3(x + .15f, y + .035f, z + .85f),
+                                new Vector3(x + .85f, y + .035f, z + .85f), new Vector3(x + .85f, y + .035f, z + .15f),
+                                39, 20 + ore, UvTop, OreTint[ore]);
                     }
 
                     for (int side = 0; side < 4; side++)
@@ -224,6 +254,16 @@ namespace TiltedKnight.MapPreview
                                 ? 32 + (int)(Noise.Hash(x * 31 + side, z * 17 + k, world.SEED + 24) * 4)
                                 : ((((side < 2 ? z : x) & 1) == 0) ? 36 : 37);
                             Vector2[] wallUv = (side == 0 || side == 3) ? UvWallA : UvWallB;
+                            if (blackAndWhite && blackAndWhiteMaterial != null)
+                            {
+                                AddSolidQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, Color.black);
+                                AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3, .018f);
+                                int monochromeOre = world.OreAt(x, z, k);
+                                if (monochromeOre > 0)
+                                    AddSideNuggets(vertices, uvs, colors, triangles, a, b, k, side);
+                                continue;
+                            }
+
                             Color tint = WallTint[Mathf.Clamp(k, 0, 3)] * WallShade[side];
                             AddQuadGradient(vertices, uvs, colors, triangles, p0, p1, p2, p3,
                                 cell, 4 + Mathf.Min(k,3)*4 + side, wallUv, tint, tint * .8f);
@@ -252,6 +292,79 @@ namespace TiltedKnight.MapPreview
             mesh.RecalculateBounds();
             surface.SetActive(true);
             RememberView(cx,cz,radius);
+        }
+
+        public void SetBlackAndWhite(bool enabled)
+        {
+            if (blackAndWhite == enabled) return;
+            blackAndWhite = enabled;
+            Refresh(true);
+        }
+
+        static void AddSolidQuad(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour)
+        {
+            int start = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            for (int i = 0; i < 4; i++) { uv.Add(Vector2.zero); col.Add(colour); }
+            tri.Add(start); tri.Add(start + 1); tri.Add(start + 2);
+            tri.Add(start); tri.Add(start + 2); tri.Add(start + 3);
+        }
+
+        // WebPreview's poly() outlines every visible floor cell in one screen pixel.
+        // Build a narrow inset strip on each face edge; this is projected with the
+        // same camera shader as the cell, so it remains glued to the cell while panning.
+        static void AddFaceBorder(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d, float width)
+        {
+            Vector3 centre = (a + b + c + d) * .25f;
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            if (normal.sqrMagnitude < .5f) return;
+            Vector3[] points = { a, b, c, d };
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p0 = points[i], p1 = points[(i + 1) & 3];
+                Vector3 direction = (p1 - p0).normalized;
+                Vector3 inset = Vector3.Cross(normal, direction).normalized * width;
+                if (Vector3.Dot(inset, centre - (p0 + p1) * .5f) < 0f) inset = -inset;
+                Vector3 lift = normal * .009f;
+                AddSolidQuad(v, uv, col, tri, p0 + lift, p1 + lift,
+                    p1 + inset + lift, p0 + inset + lift, Color.white);
+            }
+        }
+
+        static void AddTopNuggets(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            float x, float y, float z)
+        {
+            float[,] marks = { { .26f, .28f }, { .60f, .24f }, { .42f, .60f } };
+            const float size = .17f * .7f;
+            for (int i = 0; i < marks.GetLength(0); i++)
+            {
+                float x0 = x + .15f + marks[i, 0] * .7f;
+                float z0 = z + .15f + marks[i, 1] * .7f;
+                AddSolidQuad(v, uv, col, tri, new Vector3(x0, y, z0),
+                    new Vector3(x0, y, z0 + size), new Vector3(x0 + size, y, z0 + size),
+                    new Vector3(x0 + size, y, z0), Color.white);
+            }
+        }
+
+        static void AddSideNuggets(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, int depth, int side)
+        {
+            float[,] marks = { { .26f, .28f }, { .60f, .24f }, { .42f, .60f } };
+            const float size = .17f * .7f, offset = .014f;
+            Vector3 push = new Vector3(SideX[side] * offset, 0f, SideZ[side] * offset);
+            for (int i = 0; i < marks.GetLength(0); i++)
+            {
+                float t0 = .15f + marks[i, 0] * .7f;
+                float t1 = t0 + size;
+                float y0 = -depth - .15f - marks[i, 1] * .7f;
+                Vector3 p0 = Vector3.Lerp(a, b, t0) + push + Vector3.up * y0;
+                Vector3 p1 = Vector3.Lerp(a, b, t1) + push + Vector3.up * y0;
+                Vector3 p2 = p1 + Vector3.down * size;
+                Vector3 p3 = p0 + Vector3.down * size;
+                AddSolidQuad(v, uv, col, tri, p0, p1, p2, p3, Color.white);
+            }
         }
 
         int FloorTile(int x, int z)
@@ -307,6 +420,7 @@ namespace TiltedKnight.MapPreview
         {
             if (mesh != null) Destroy(mesh);
             if (material != null) Destroy(material);
+            if (blackAndWhiteMaterial != null) Destroy(blackAndWhiteMaterial);
         }
     }
 }
