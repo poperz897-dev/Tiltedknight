@@ -86,7 +86,7 @@ namespace TiltedKnight.MapPreview
         {
             // Catch renderers created later by walls, mobs, debris and live ground.
             // Only newly discovered renderers are changed; this scan runs twice a second.
-            if (Time.frameCount % 30 == 0)
+            if (Time.frameCount < 120 || Time.frameCount % 30 == 0)
                 RefreshBrowserProjectionBounds();
         }
 
@@ -94,8 +94,9 @@ namespace TiltedKnight.MapPreview
         {
             foreach (var renderer in FindObjectsOfType<Renderer>())
             {
-                if (renderer != null && projectionBoundsRenderers.Add(renderer))
-                    ApplyBrowserProjectionBounds(renderer);
+                if (renderer != null && !projectionBoundsRenderers.Contains(renderer)
+                    && ApplyBrowserProjectionBounds(renderer))
+                    projectionBoundsRenderers.Add(renderer);
             }
             projectionBoundsRenderers.RemoveWhere(renderer => renderer == null);
         }
@@ -209,9 +210,9 @@ namespace TiltedKnight.MapPreview
                 new Vector4(gpuProjection.m22, gpuProjection.m23, 0f, 0f));
         }
 
-        public static void ApplyBrowserProjectionBounds(Renderer renderer)
+        public static bool ApplyBrowserProjectionBounds(Renderer renderer)
         {
-            if (renderer == null) return;
+            if (renderer == null) return false;
             // Only shaders that replace clip-space XY need this override. Ordinary
             // SpriteRenderers remain normally culled and keep their real sort bounds.
             bool projected = false;
@@ -229,13 +230,14 @@ namespace TiltedKnight.MapPreview
                     break;
                 }
             }
-            if (!projected) return;
+            if (!projected) return false;
 
             // WebPreview clips projected pixels at the canvas edge. Unity performs
             // CPU frustum culling before the custom vertex shader, so keep these
             // projected renderers alive until their vertices reach the GPU.
             renderer.bounds = new Bounds(Vector3.zero,
                 new Vector3(10000f, 10000f, 10000f));
+            return true;
         }
 
         void OnPreCull()
