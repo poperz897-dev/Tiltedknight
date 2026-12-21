@@ -31,9 +31,11 @@ namespace TiltedKnight.MapPreview
         Texture2D mapRatioTexture;
         Color32[] groundReferencePixels, mapRatioPixels;
         int bakedMapSeed = int.MinValue, bakedMapSettingsRevision = -1;
-        float bakedMapSnow = float.NaN;
+        float bakedMapSnow = float.NaN, bakedMapDipAmount = float.NaN;
+        bool bakedMapDipOn;
         int buildingMapSeed = int.MinValue, buildingMapSettingsRevision = -1;
-        float buildingMapSnow = float.NaN;
+        float buildingMapSnow = float.NaN, buildingMapDipAmount = float.NaN;
+        bool buildingMapDipOn;
         sealed class GroundRendererState
         {
             public Renderer renderer;
@@ -307,11 +309,15 @@ namespace TiltedKnight.MapPreview
             if (mapColorJob != null)
                 fullMapColourChanged = buildingMapSeed != BiomeWorld.Seed
                     || buildingMapSettingsRevision != ForestGround.SettingsRevision
-                    || !Mathf.Approximately(buildingMapSnow, (float)BiomeWorld.SnowUp);
+                    || !Mathf.Approximately(buildingMapSnow, (float)BiomeWorld.SnowUp)
+                    || buildingMapDipOn != ForestGround.DipOn
+                    || !Mathf.Approximately(buildingMapDipAmount, (float)ForestGround.DipAmt);
             else if (mapColorReady)
                 fullMapColourChanged = bakedMapSeed != BiomeWorld.Seed
                     || bakedMapSettingsRevision != ForestGround.SettingsRevision
-                    || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp);
+                    || !Mathf.Approximately(bakedMapSnow, (float)BiomeWorld.SnowUp)
+                    || bakedMapDipOn != ForestGround.DipOn
+                    || !Mathf.Approximately(bakedMapDipAmount, (float)ForestGround.DipAmt);
             // Only refresh for actual map-colour inputs. renderedSnowUp belongs to the
             // optional L comparison patch and remains NaN while that patch is hidden.
             if (mapOverlayCached && (settingsChanged || seedChanged || fullMapColourChanged))
@@ -463,6 +469,8 @@ namespace TiltedKnight.MapPreview
             buildingMapSeed = renderSeed;
             buildingMapSettingsRevision = renderSettingsRevision;
             buildingMapSnow = renderSnow;
+            buildingMapDipOn = ForestGround.DipOn;
+            buildingMapDipAmount = (float)ForestGround.DipAmt;
             const int baselineSize = 1280;
             const int perTile = 1;
             const int size = 640;
@@ -528,6 +536,8 @@ namespace TiltedKnight.MapPreview
             bakedMapSeed = renderSeed;
             bakedMapSettingsRevision = renderSettingsRevision;
             bakedMapSnow = renderSnow;
+            bakedMapDipOn = buildingMapDipOn;
+            bakedMapDipAmount = buildingMapDipAmount;
             mapColorReady = true;
             status = "Full-map palette applied (seed " + bakedMapSeed + ").";
             mapColorJob = null;
