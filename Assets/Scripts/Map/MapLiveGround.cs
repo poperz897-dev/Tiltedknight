@@ -31,6 +31,8 @@ namespace TiltedKnight.MapPreview
         bool lastDipOn;
         float lastDipAmount;
         readonly List<MeshFilter> dipMeshes = new List<MeshFilter>();
+        struct FlatGroundTile { public Transform transform; public float x, z, tierY; }
+        readonly List<FlatGroundTile> flatGroundTiles = new List<FlatGroundTile>();
         GrassBladeRenderer bladeRenderer;
         int lastSettingsRevision = -1;
         int lastSeed = int.MinValue;
@@ -168,19 +170,45 @@ namespace TiltedKnight.MapPreview
         void CacheDipMeshes()
         {
             dipMeshes.Clear();
-            foreach (var filter in FindObjectsOfType<MeshFilter>())
+            flatGroundTiles.Clear();
+            GameObject groundRoot = GameObject.Find("Ground");
+            if (groundRoot == null) return;
+            foreach (var filter in groundRoot.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (filter == null || filter.sharedMesh == null
-                    || !filter.sharedMesh.name.StartsWith("GroundDip_")) continue;
-                var copy = Instantiate(filter.sharedMesh);
-                copy.name = filter.sharedMesh.name + "_Runtime";
-                filter.sharedMesh = copy;
-                dipMeshes.Add(filter);
+                if (filter == null || filter.sharedMesh == null) continue;
+                if (filter.sharedMesh.name.StartsWith("GroundDip_"))
+                {
+                    var copy = Instantiate(filter.sharedMesh);
+                    copy.name = filter.sharedMesh.name + "_Runtime";
+                    filter.sharedMesh = copy;
+                    dipMeshes.Add(filter);
+                }
+                else if (filter.sharedMesh.name == "UnitQuad")
+                {
+                    // Non-detailed tiles are kept as quads at tierY - DipAt(tile centre).
+                    // Cache tierY so they can follow DipOn/DipAmt and PG seed changes too.
+                    float x = filter.transform.position.x + filter.transform.localScale.x * .5f;
+                    float z = filter.transform.position.z + filter.transform.localScale.z * .5f;
+                    float currentDip = (float)ForestGround.DipAt(x, z);
+                    flatGroundTiles.Add(new FlatGroundTile
+                    {
+                        transform = filter.transform, x = x, z = z,
+                        tierY = filter.transform.position.y + currentDip
+                    });
+                }
             }
         }
 
         void RefreshDipMeshes()
         {
+            for (int i = 0; i < flatGroundTiles.Count; i++)
+            {
+                var tile = flatGroundTiles[i];
+                if (tile.transform == null) continue;
+                Vector3 p = tile.transform.position;
+                p.y = tile.tierY - (float)ForestGround.DipAt(tile.x, tile.z);
+                tile.transform.position = p;
+            }
             foreach (var filter in dipMeshes)
             {
                 if (filter == null || filter.sharedMesh == null) continue;
