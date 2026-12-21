@@ -1021,7 +1021,11 @@ namespace TiltedKnight.Gameplay
                     removed++;
                 }
                 if (set.sprite != null) Destroy(set.sprite);
-                if (set.texture != null) Destroy(set.texture);
+                if (set.texture != null)
+                {
+                    if (rig != null) rig.ForgetPropAlpha(set.texture);
+                    Destroy(set.texture);
+                }
             }
             addedPropSets.Clear();
             propMessage = removed > 0 ? "Removed " + removed + " added image prop(s)." : "No added image props to remove.";
@@ -1032,7 +1036,11 @@ namespace TiltedKnight.Gameplay
             foreach (var set in addedPropSets)
             {
                 if (set.sprite != null) Destroy(set.sprite);
-                if (set.texture != null) Destroy(set.texture);
+                if (set.texture != null)
+                {
+                    if (rig != null) rig.ForgetPropAlpha(set.texture);
+                    Destroy(set.texture);
+                }
             }
         }
 
