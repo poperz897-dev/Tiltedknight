@@ -325,11 +325,14 @@ namespace TiltedKnight.MapPreview
                 Vector3 p0 = i == 0 ? a : i == 1 ? b : i == 2 ? c : d;
                 Vector3 p1 = i == 0 ? b : i == 1 ? c : i == 2 ? d : a;
                 Vector3 direction = (p1 - p0).normalized;
-                Vector3 inset = Vector3.Cross(normal, direction).normalized * width;
-                if (Vector3.Dot(inset, centre - (p0 + p1) * .5f) < 0f) inset = -inset;
+                Vector3 inward = Vector3.Cross(normal, direction).normalized;
+                if (Vector3.Dot(inward, centre - (p0 + p1) * .5f) < 0f) inward = -inward;
+                Vector3 offset = inward * (width * .5f);
                 Vector3 lift = normal * .009f;
-                AddSolidQuad(v, uv, col, tri, p0 + lift, p1 + lift,
-                    p1 + inset + lift, p0 + inset + lift, Color.white);
+                // Centre the stroke on the shared cell edge. Adjacent cells then
+                // draw the same strip instead of creating two parallel inset lines.
+                AddSolidQuad(v, uv, col, tri, p0 - offset + lift, p1 - offset + lift,
+                    p1 + offset + lift, p0 + offset + lift, Color.white);
             }
         }
 
