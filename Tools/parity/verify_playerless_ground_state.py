@@ -12,8 +12,17 @@ def read(path: str) -> str:
 controller = read("Assets/Scripts/Gameplay/GameController.cs")
 rig = read("Assets/Scripts/Map/MapCameraRig.cs")
 scatter = read("Assets/Scripts/Map/WorldPropScatter.cs")
+player = read("Assets/Scripts/Gameplay/PlayerController.cs")
 
 checks = {
+    "PlayerController.Position cannot read an uninitialised GameWorld":
+        "EnsureWorld();\n                GameWorld current = World;" in player
+        and "if (world == null) world = new GameWorld();" in player,
+    "MapCameraRig only reads PlayerController.Position after checking the component is active":
+        "follow.isActiveAndEnabled" in rig
+        and "follow.gameObject.activeInHierarchy" in rig
+        and "return follow.Position;" in rig
+        and "public Vector2 NavigationPosition" in rig,
     "GameController exposes the active GameWorld without manufacturing a Player":
         "public GameWorld WorldState { get { return W; } }" in controller,
     "MapCameraRig resolves GameController world state before optional player fallback":
