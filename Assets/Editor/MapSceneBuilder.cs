@@ -344,8 +344,7 @@ namespace TiltedKnight.EditorTools
                         var shadowRootObject = new GameObject("ContactShadows");
                         // Additive migration can run while another scene is active.
                         // Ensure a newly created root is saved into TK_Map itself.
-                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(
-                            shadowRootObject, scene);
+                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(shadowRootObject, scene);
                         sceneShadowRoot = shadowRootObject.transform;
                         changed = true;
                     }
