@@ -68,6 +68,25 @@ namespace TiltedKnight.EditorTools
                     return false;
                 }
 
+                // Run the same full source validation used by a fresh map build.
+                // A legacy scene must not be marked migrated if its LFS payload,
+                // forest bakes, sprite sheets, shader or any canonical prop source
+                // is missing; otherwise it would remain half-working permanently.
+                string missing = MapBakeExtractor.EnsureExtracted();
+                if (missing != null)
+                {
+                    Debug.LogWarning("[TiltedKnight] Generated-scene migration is waiting for map art: " + missing);
+                    return false;
+                }
+                string sourceMapPath = Path.Combine(ProjectRoot, Root + "/WorldProps.json");
+                if (!File.Exists(sourceMapPath))
+                {
+                    Debug.LogWarning("[TiltedKnight] Generated-scene migration cannot find " + Root + "/WorldProps.json.");
+                    return false;
+                }
+                MapData sourceMapData = JsonUtility.FromJson<MapData>(File.ReadAllText(sourceMapPath));
+                ValidateMapInputs(sourceMapData);
+
                 bool changed = false;
 
                 // Existing generated scenes keep their material assets. Upgrade the
@@ -165,10 +184,11 @@ namespace TiltedKnight.EditorTools
                     { sceneController.projectColorShader = runtimeProjectColorShader; changed = true; }
                 }
 
-                MapData sourceMapData = null;
-                string sourceMapPath = Path.Combine(ProjectRoot, Root + "/WorldProps.json");
-                if (File.Exists(sourceMapPath))
-                    sourceMapData = JsonUtility.FromJson<MapData>(File.ReadAllText(sourceMapPath));
+                if (sceneRig == null)
+                {
+                    Debug.LogWarning("[TiltedKnight] Generated TK_Map has no MapCameraRig; migration was not marked complete.");
+                    return false;
+                }
 
                 if (sceneRig != null)
                 {
