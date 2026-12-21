@@ -18,8 +18,8 @@ This is a working audit, not a claim that the port is complete. “Implemented�
 - Slime state machine, animations, spawning, sleeper rule and turret interactions. Slime sprite planes remain floor-camera billboards, while painter-depth ordering follows the browser's wall-camera eye; foot shadows follow ground elevation.
 - Grass blade sprites with deterministic placement, local tint, mushroom/path/soil exclusions and forest-boundary fade.
 - Stone-floor renderer first pass, including pit surfaces, exposed sides and ore overlays. Its mesh uses the independent wall projection for the exposed vertical geometry.
-- Independent floor/wall camera angles (20°–90°), linked toggle, lens/FOV, distance, top-down restore and reset-to-project-values. The shared pure C# projection math follows the browser's `P(x,y,z)` ground-anchor rule; 6,000 browser-generated camera cases are checked in CI.
-- Baked, scattered and user-imported world-prop sprites remain floor-camera billboards anchored to their local ground height, matching the browser's `drawProp()`. The independent wall camera is reserved for genuinely 3D geometry; prop dragging uses the floor-camera renderer bounds. Sprite-alpha hit parity remains unverified.
+- Independent floor/wall camera angles (floor 20°–90°, wall 10°–90°), linked toggle, lens/FOV, distance, top-down restore and reset-to-project-values. Wall-angle limits match the browser in the menu, camera rig and JSON import. The shared pure C# projection math follows the browser's `P(x,y,z)` ground-anchor rule; 6,000 browser-generated camera cases are checked in CI.
+- Baked, scattered and user-imported world-prop sprites remain floor-camera billboards anchored to their local ground height, matching the browser's `drawProp()`. The independent wall camera is reserved for genuinely 3D geometry. Drag selection intersects the actual sprite plane and samples the original PNG alpha mask using the browser's `alpha > 40` threshold; cached masks are released when temporary user images are removed. Prop textures are imported readably for this purpose, with rectangular fallback for unreadable textures.
 - Browser-smoothed snow elevation (6 samples per tile, 8x8-tile cache, 1.8-tile actor smoothing) lifts the player, mobs, turrets and world props in the active map scene while painted ground is enabled; the Display menu exposes the browser's 0–0.6 tile snow-height control. Forest dip/path/vegetation bakes are initialised when the map scene starts, before gameplay queries them.
 - Unity menu controls for mob spawning/removal and wall outline modes; wall outlines follow camera-facing faces and show the browser-style face subdivision grid in All mode.
 
@@ -31,6 +31,7 @@ This is a working audit, not a claim that the port is complete. “Implemented�
 - **Old stone floor:** Unity's current stone renderer uses the original 8x8 atlas, deterministic tile variants, depth tinting, exposed pit rims/walls and ore overlays; exact perspective and complete parity still require screenshot comparison in Unity. The optional black-and-white browser design mode is intentionally out of scope.
 - **Menu presentation:** Unity uses an IMGUI menu; it is functional but not styled like the browser's responsive HTML menu.
 - **Persistence:** the browser source has no localStorage save system. Unity supports copying a layout as JSON and importing a pasted layout; separate disk save slots are not part of the browser source and have not been invented.
+- **Visual/runtime verification:** alpha-mask picking, the standalone Windows file picker and floor/wall separation have source-level/static checks, but still need in-Unity Play-mode tests and screenshot comparisons on the target machine.
 
 ## Automated parity coverage
 
@@ -47,7 +48,7 @@ The GitHub Actions workflow compares original browser output with the C# port fo
 ## Suggested completion order
 
 1. Fix any discrepancies found by the now-independent biome, gameplay, crumble, mob/turret, ground and camera-projection CI jobs.
-2. Open Unity 2022.3.62f1 and compare independent-angle rendering, projected sprite picking, stone floor, snow slab, wall outlines and object ordering against the browser at matching coordinates.
+2. Open Unity 2022.3.62f1 and compare independent-angle rendering, alpha-aware sprite picking, stone floor, snow slab, wall outlines and object ordering against the browser at matching coordinates.
 3. Design a genuine separate base-ground/decor bake so speckles, brush strokes and bush-group variations can be edited without drawing duplicate copies over the existing detailed bake.
 4. Compare the remaining menu controls and user-image placement behaviour against the browser, including the native Windows picker in a real standalone player.
 5. Run Unity Play-mode, performance and standalone-build verification.
