@@ -177,5 +177,6 @@ jobs:
           grep -F 'StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
           grep -F 'StoneFloorViewTracking.TryGetCellBounds(' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
           grep -F 'rig.TryGetGroundPoint(screen,out hit)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
+          grep -F 'sceneCamera = rig != null ? rig.GetComponent<Camera>() : Camera.main;' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
           grep -F 'lastFieldOfView' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
           grep -F 'lastFloorPitch' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
