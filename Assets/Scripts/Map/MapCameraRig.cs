@@ -43,7 +43,7 @@ namespace TiltedKnight.MapPreview
 
         Camera cam;
         bool dragging;
-        Vector2 anchor;
+        Vector2 lastDragScreen;
         float tiltedPitch = 44f, tiltedWallPitch = 44f;
         bool topDown;
         bool showHelp = true;
@@ -581,19 +581,29 @@ namespace TiltedKnight.MapPreview
             if (!down) dragging = false;
             else
             {
-                Vector2 hit;
-                if (GroundUnderMouse(out hit))
+                Vector2 currentScreen = Input.mousePosition;
+                if (!dragging)
                 {
-                    if (!dragging) { dragging = true; anchor = hit; }
-                    else
-                    {
-                        // Match WebPreview: apply only the movement since the previous pointer sample.
-                        Vector2 delta = anchor - hit;
-                        if (follow != null) { pan += delta; ClampPan(); }
-                        else focus += delta;
-                        anchor = hit;
-                    }
+                    dragging = true;
+                    // In follow mode a left drag begins only after the browser's 6px
+                    // threshold, but its previous pointer sample is still the original
+                    // mouse-down position. Middle-button panning starts immediately.
+                    lastDragScreen = follow != null && leftMoved && !Input.GetMouseButton(2)
+                        ? downPx : currentScreen;
                 }
+
+                // WebPreview recomputes groundAt(pd.last) and groundAt(mouse) using
+                // the current camera every frame. Storing a world-space anchor is not
+                // equivalent after the camera itself has moved and causes drag drift.
+                Vector2 previousHit, currentHit;
+                if (TryGetGroundPoint(lastDragScreen, out previousHit)
+                    && TryGetGroundPoint(currentScreen, out currentHit))
+                {
+                    Vector2 delta = previousHit - currentHit;
+                    if (follow != null) { pan += delta; ClampPan(); }
+                    else focus += delta;
+                }
+                lastDragScreen = currentScreen;
             }
 
             if (Input.GetKeyDown(KeyCode.T)) ToggleTopDown();
