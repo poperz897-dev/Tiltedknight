@@ -20,13 +20,8 @@ namespace TiltedKnight.Demo
         float height = 0.26f;
         Coroutine baking;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Boot()
-        {
-            if (FindObjectOfType<SnowDemo>() != null) return;
-            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name.StartsWith("TK_")) return; // gallery scenes made by the preview builder
-            new GameObject("SnowDemo").AddComponent<SnowDemo>();
-        }
+        // This is an optional isolated biome test. It is deliberately NOT auto-started:
+        // the project should run the generated TK_Map scene, never a demo injected into an empty scene.
 
         void Start()
         {
