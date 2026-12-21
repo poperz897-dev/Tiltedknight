@@ -1276,6 +1276,8 @@ namespace TiltedKnight.Gameplay
                     go.transform.localScale = Vector3.one * (2f / 3f);
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = sprite;
+                    var dragPolicy = go.AddComponent<BrowserPropDragPolicy>();
+                    dragPolicy.fixedWorldProp = false; // Browser addPropFiles() creates props without fixed=true.
                     sr.sortingOrder = Mathf.RoundToInt(-ground.y * 50f);
                     rig.RegisterPropScale(go.transform);
                     set.instances.Add(go.transform);
