@@ -664,7 +664,6 @@ namespace TiltedKnight.MapPreview
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
-            MapCameraRig.ApplyBrowserProjectionBounds(sr);
             if (tintMaterial != null) sr.sharedMaterial = tintMaterial;
             if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
@@ -689,8 +688,8 @@ namespace TiltedKnight.MapPreview
                     rig.RegisterShadowScale(shadow.transform);
                     shadow.AddComponent<MeshFilter>().sharedMesh = shadowMesh;
                     var mr = shadow.AddComponent<MeshRenderer>();
-                    MapCameraRig.ApplyBrowserProjectionBounds(mr);
                     mr.sharedMaterial = shadowMaterial;
+                    MapCameraRig.ApplyBrowserProjectionBounds(mr);
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     mr.receiveShadows = false;
                     mr.sortingOrder = -32000;
