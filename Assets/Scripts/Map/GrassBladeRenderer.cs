@@ -51,6 +51,7 @@ namespace TiltedKnight.MapPreview
 
         readonly Dictionary<Vector2Int, List<GameObject>> live = new Dictionary<Vector2Int, List<GameObject>>();
         MapCameraRig rig;
+        Transform bladeRoot;
         bool initialized;
         Vector2Int centerChunk;
 
@@ -62,6 +63,11 @@ namespace TiltedKnight.MapPreview
                 if (plateBake == null || refBake == null) throw new InvalidOperationException("Forest bake TextAssets are not assigned.");
                 ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
                 LoadBladeMetadata();
+                var root = new GameObject("Grass blades");
+                bladeRoot = root.transform;
+                bladeRoot.position = Vector3.zero;
+                bladeRoot.rotation = Quaternion.identity;
+                bladeRoot.localScale = Vector3.one;
                 initialized = true;
                 Refresh(true);
             }
@@ -233,7 +239,9 @@ namespace TiltedKnight.MapPreview
                 }
                 if (sprite == null) continue;
                 var go = new GameObject(isClump ? "GrassBlade_Clump" : "GrassBlade_Mark");
-                go.transform.SetParent(transform, false);
+                // Grass belongs to world space, not the camera. Parenting it to the
+                // moving camera makes every blade drift as the camera pans/zooms.
+                go.transform.SetParent(bladeRoot, false);
                 go.transform.position = new Vector3(wx, .035f, wz);
                 // Browser bladeDraw paints the cut-outs onto the ground plane. These objects
                 // are children of the tilted camera, so set a world-space ground orientation
@@ -246,6 +254,11 @@ namespace TiltedKnight.MapPreview
                 sr.sortingOrder = Mathf.RoundToInt(wz * 50f) + 1;
                 output.Add(go);
             }
+        }
+
+        void OnDestroy()
+        {
+            if (bladeRoot != null) Destroy(bladeRoot.gameObject);
         }
 
         static double Smooth(double a, double b, double x)
