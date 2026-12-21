@@ -637,15 +637,14 @@ namespace TiltedKnight.Gameplay
                 if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.Space(6); GUILayout.Label("Painted ground");
-            var pgGround = TiltedKnight.World.ForestGround;
             if (!pgPaintBuffersReady)
             {
-                pgBaseBuffer = pgGround.BaseColorHex;
-                pgClearingBuffer = pgGround.ClearingColorHex;
-                pgDirtBuffer = pgGround.DirtColorHex;
+                pgBaseBuffer = TiltedKnight.World.ForestGround.BaseColorHex;
+                pgClearingBuffer = TiltedKnight.World.ForestGround.ClearingColorHex;
+                pgDirtBuffer = TiltedKnight.World.ForestGround.DirtColorHex;
                 pgPaintBuffersReady = true;
             }
-            int previousLook = pgGround.LookPreset;
+            int previousLook = TiltedKnight.World.ForestGround.LookPreset;
             int pgLook = GUILayout.Toolbar(previousLook, new[] { "Forest reference", "Forest", "Desert", "Night" });
             if (pgLook != previousLook)
             {
@@ -669,26 +668,26 @@ namespace TiltedKnight.Gameplay
             pgDirtBuffer = GUILayout.TextField(pgDirtBuffer ?? "");
             GUILayout.EndHorizontal();
 
-            float pgGreen = Sld("Clearing amount", (float)pgGround.GreenAmount, 0f, 1f, "0.00");
+            float pgGreen = Sld("Clearing amount", (float)TiltedKnight.World.ForestGround.GreenAmount, 0f, 1f, "0.00");
             int pgSeed = Step("Paint seed", TiltedKnight.World.BiomeWorld.Seed, -99999, 99999);
             bool resetPaint = false;
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("New painting")) pgSeed = UnityEngine.Random.Range(1, 10000);
             if (GUILayout.Button("Reset look"))
             {
-                pgGround.ResetPaintSettings();
-                pgBaseBuffer = pgGround.BaseColorHex;
-                pgClearingBuffer = pgGround.ClearingColorHex;
-                pgDirtBuffer = pgGround.DirtColorHex;
+                TiltedKnight.World.ForestGround.ResetPaintSettings();
+                pgBaseBuffer = TiltedKnight.World.ForestGround.BaseColorHex;
+                pgClearingBuffer = TiltedKnight.World.ForestGround.ClearingColorHex;
+                pgDirtBuffer = TiltedKnight.World.ForestGround.DirtColorHex;
                 resetPaint = true;
                 if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.EndHorizontal();
-            if (!resetPaint && (pgLook != pgGround.LookPreset || pgBaseBuffer != pgGround.BaseColorHex
-                || pgClearingBuffer != pgGround.ClearingColorHex || pgDirtBuffer != pgGround.DirtColorHex
-                || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed))
+            if (!resetPaint && (pgLook != TiltedKnight.World.ForestGround.LookPreset || pgBaseBuffer != TiltedKnight.World.ForestGround.BaseColorHex
+                || pgClearingBuffer != TiltedKnight.World.ForestGround.ClearingColorHex || pgDirtBuffer != TiltedKnight.World.ForestGround.DirtColorHex
+                || !Mathf.Approximately(pgGreen, (float)TiltedKnight.World.ForestGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed))
             {
-                pgGround.ApplyPaintSettings(pgLook, pgBaseBuffer, pgClearingBuffer, pgDirtBuffer, pgGreen, pgSeed);
+                TiltedKnight.World.ForestGround.ApplyPaintSettings(pgLook, pgBaseBuffer, pgClearingBuffer, pgDirtBuffer, pgGreen, pgSeed);
                 // Browser repaint() is immediate. Show/repaint the live camera patch as soon
                 // as one of its procedural colour inputs changes.
                 if (liveGround != null) liveGround.RequestRepaint();
