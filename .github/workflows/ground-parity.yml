@@ -172,6 +172,10 @@ jobs:
           sudo apt-get install --yes mono-devel
       - name: Run overflow and camera-window edge cases
         run: bash Tools/parity/run_stonefloor_tracking_parity.sh
-      - name: Ensure the game renderer uses the tested helper
+      - name: Ensure the game renderer uses viewport-derived bounds and refreshes on camera changes
         run: |
           grep -F 'StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
+          grep -F 'StoneFloorViewTracking.TryGetCellBounds(' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
+          grep -F 'rig.TryGetGroundPoint(screen,out hit)' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
+          grep -F 'lastFieldOfView' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
+          grep -F 'lastFloorPitch' Assets/Scripts/Gameplay/StoneFloorRenderer.cs
