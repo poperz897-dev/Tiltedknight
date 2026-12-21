@@ -102,7 +102,7 @@ namespace TiltedKnight.EditorTools
                 // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v13_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v14_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
