@@ -51,6 +51,7 @@ namespace TiltedKnight.MapPreview
         bool leftMoved; Vector2 downPx;
 
         Camera cam;
+        GameController worldController;
         bool dragging;
         Vector2 lastDragScreen;
         float tiltedPitch = 44f, tiltedWallPitch = 44f;
@@ -188,7 +189,7 @@ namespace TiltedKnight.MapPreview
         public int ResetPropsToBakedLayout()
         {
             int restored = 0;
-            bool cover = follow == null || follow.World == null || follow.World.COVER;
+            bool cover = PaintedGroundActive;
             foreach (var state in initialProps)
             {
                 if (state.transform == null) continue;
@@ -411,7 +412,7 @@ namespace TiltedKnight.MapPreview
             if (GroundUnderMouse(out ground))
             {
                 float px = ground.x + propOffset.x, pz = ground.y + propOffset.y;
-                bool cover = follow == null || follow.World == null || follow.World.COVER;
+                bool cover = PaintedGroundActive;
                 draggedProp.position = new Vector3(px, GroundElevation.YAt(px, pz, cover), pz);
                 var sprite = draggedProp.GetComponent<SpriteRenderer>();
                 if (sprite != null) sprite.sortingOrder = Mathf.RoundToInt(-pz * 50f);
@@ -624,7 +625,7 @@ namespace TiltedKnight.MapPreview
                     Vector3 p = basePosition;
                     p.x = centerX - scaled.x * .5f;
                     p.z = centerZ - scaled.z * .5f;
-                    p.y = GroundElevation.YAt(centerX, centerZ, follow == null || follow.World == null || follow.World.COVER) + .02f;
+                    p.y = GroundElevation.YAt(centerX, centerZ, PaintedGroundActive) + .02f;
                     shadow.position = p;
                 }
             }
@@ -654,7 +655,7 @@ namespace TiltedKnight.MapPreview
             float centerZ = basePosition.z + baseScale.z * .5f;
             child.localScale = scaled;
             child.position = new Vector3(centerX - scaled.x*.5f,
-                GroundElevation.YAt(centerX, centerZ, follow == null || follow.World == null || follow.World.COVER)+.02f,
+                GroundElevation.YAt(centerX, centerZ, PaintedGroundActive)+.02f,
                 centerZ - scaled.z*.5f);
         }
 
@@ -694,6 +695,31 @@ namespace TiltedKnight.MapPreview
             Vector2 p = follow.Position;
             pan.x = Mathf.Clamp(pan.x, GameWorld.X0 - p.x, GameWorld.X0 + GameWorld.MAP_W - p.x);
             pan.y = Mathf.Clamp(pan.y, GameWorld.Z0 - p.y, GameWorld.Z0 + GameWorld.MAP_H - p.y);
+        }
+
+        GameWorld WorldStateForGround
+        {
+            get
+            {
+                if (worldController == null) worldController = GetComponent<GameController>();
+                if (worldController != null && worldController.WorldState != null)
+                    return worldController.WorldState;
+                if (follow != null && follow.isActiveAndEnabled && follow.gameObject.activeInHierarchy)
+                    return follow.World;
+                return null;
+            }
+        }
+
+        public bool PaintedGroundActive
+        {
+            get
+            {
+                GameWorld state = WorldStateForGround;
+                // The authored map starts in painted-ground mode. Once GameController
+                // has created its world, its COVER flag is authoritative even when no
+                // PlayerController exists in the scene.
+                return state == null || state.COVER;
+            }
         }
 
         void SyncPropElevations()
