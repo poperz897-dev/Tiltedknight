@@ -131,27 +131,7 @@ namespace TiltedKnight.Gameplay
         }
 
         // JS pickHit() takes the topmost polygon it drew; here: the nearest thing along the mouse ray.
-        bool ProjectedTriangleHit(Vector2 point, Vector3 a, Vector3 b, Vector3 c, out float depth)
-        {
-            depth = 0f;
-            Vector3 pa = rig.ProjectWorldToScreen(a), pb = rig.ProjectWorldToScreen(b), pc = rig.ProjectWorldToScreen(c);
-            if (pa.z <= 0f || pb.z <= 0f || pc.z <= 0f) return false;
-            Vector2 v0 = new Vector2(pb.x - pa.x, pb.y - pa.y);
-            Vector2 v1 = new Vector2(pc.x - pa.x, pc.y - pa.y);
-            Vector2 v2 = point - new Vector2(pa.x, pa.y);
-            float d00 = Vector2.Dot(v0, v0), d01 = Vector2.Dot(v0, v1), d11 = Vector2.Dot(v1, v1);
-            float d20 = Vector2.Dot(v2, v0), d21 = Vector2.Dot(v2, v1);
-            float denom = d00 * d11 - d01 * d01;
-            if (Mathf.Abs(denom) < 0.00001f) return false;
-            float v = (d11 * d20 - d01 * d21) / denom;
-            float w = (d00 * d21 - d01 * d20) / denom;
-            float u = 1f - v - w;
-            if (u < -0.001f || v < -0.001f || w < -0.001f) return false;
-            depth = u * pa.z + v * pb.z + w * pc.z;
-            return depth > 0f;
-        }
-
-        static bool HitProjectedTriangle(Vector2 point, Vector3 a, Vector3 b, Vector3 c, Vector3 pa, Vector3 pb, Vector3 pc, out float depth)
+        static bool HitProjectedTriangle(Vector2 point, Vector3 pa, Vector3 pb, Vector3 pc, out float depth)
         {
             depth = 0f;
             if (pa.z <= 0f || pb.z <= 0f || pc.z <= 0f) return false;
@@ -170,14 +150,13 @@ namespace TiltedKnight.Gameplay
             return depth > 0f;
         }
 
-        bool ProjectedQuadHit(Vector2 point, Vector3 a, Vector3 b, Vector3 c, Vector3 d,
-            Vector3 pa, Vector3 pb, Vector3 pc, Vector3 pd, ref float bestDepth)
+        bool ProjectedQuadHit(Vector2 point, Vector3 pa, Vector3 pb, Vector3 pc, Vector3 pd, ref float bestDepth)
         {
             bool hit = false;
             float depth;
-            if (HitProjectedTriangle(point, a, b, c, pa, pb, pc, out depth) && depth < bestDepth)
+            if (HitProjectedTriangle(point, pa, pb, pc, out depth) && depth < bestDepth)
             { bestDepth = depth; hit = true; }
-            if (HitProjectedTriangle(point, a, c, d, pa, pc, pd, out depth) && depth < bestDepth)
+            if (HitProjectedTriangle(point, pa, pc, pd, out depth) && depth < bestDepth)
             { bestDepth = depth; hit = true; }
             return hit;
         }
@@ -194,20 +173,20 @@ namespace TiltedKnight.Gameplay
             Vector3 s010 = rig.ProjectWorldToScreen(p010), s110 = rig.ProjectWorldToScreen(p110);
             Vector3 s001 = rig.ProjectWorldToScreen(p001), s101 = rig.ProjectWorldToScreen(p101);
             Vector3 s011 = rig.ProjectWorldToScreen(p011), s111 = rig.ProjectWorldToScreen(p111);
-            float minX = Mathf.Min(s000.x, s100.x, s010.x, s110.x, s001.x, s101.x, s011.x, s111.x);
-            float maxX = Mathf.Max(s000.x, s100.x, s010.x, s110.x, s001.x, s101.x, s011.x, s111.x);
-            float minY = Mathf.Min(s000.y, s100.y, s010.y, s110.y, s001.y, s101.y, s011.y, s111.y);
-            float maxY = Mathf.Max(s000.y, s100.y, s010.y, s110.y, s001.y, s101.y, s011.y, s111.y);
+            float minX = Mathf.Min(Mathf.Min(Mathf.Min(s000.x, s100.x), Mathf.Min(s010.x, s110.x)), Mathf.Min(Mathf.Min(s001.x, s101.x), Mathf.Min(s011.x, s111.x)));
+            float maxX = Mathf.Max(Mathf.Max(Mathf.Max(s000.x, s100.x), Mathf.Max(s010.x, s110.x)), Mathf.Max(Mathf.Max(s001.x, s101.x), Mathf.Max(s011.x, s111.x)));
+            float minY = Mathf.Min(Mathf.Min(Mathf.Min(s000.y, s100.y), Mathf.Min(s010.y, s110.y)), Mathf.Min(Mathf.Min(s001.y, s101.y), Mathf.Min(s011.y, s111.y)));
+            float maxY = Mathf.Max(Mathf.Max(Mathf.Max(s000.y, s100.y), Mathf.Max(s010.y, s110.y)), Mathf.Max(Mathf.Max(s001.y, s101.y), Mathf.Max(s011.y, s111.y)));
             if (point.x < minX - 1f || point.x > maxX + 1f || point.y < minY - 1f || point.y > maxY + 1f)
                 return false;
 
             bool hit = false;
-            hit |= ProjectedQuadHit(point, p000, p100, p110, p010, s000, s100, s110, s010, ref depth);
-            hit |= ProjectedQuadHit(point, p001, p101, p111, p011, s001, s101, s111, s011, ref depth);
-            hit |= ProjectedQuadHit(point, p000, p001, p011, p010, s000, s001, s011, s010, ref depth);
-            hit |= ProjectedQuadHit(point, p100, p101, p111, p110, s100, s101, s111, s110, ref depth);
-            hit |= ProjectedQuadHit(point, p000, p100, p101, p001, s000, s100, s101, s001, ref depth);
-            hit |= ProjectedQuadHit(point, p010, p110, p111, p011, s010, s110, s111, s011, ref depth);
+            hit |= ProjectedQuadHit(point, s000, s100, s110, s010, ref depth);
+            hit |= ProjectedQuadHit(point, s001, s101, s111, s011, ref depth);
+            hit |= ProjectedQuadHit(point, s000, s001, s011, s010, ref depth);
+            hit |= ProjectedQuadHit(point, s100, s101, s111, s110, ref depth);
+            hit |= ProjectedQuadHit(point, s000, s100, s101, s001, ref depth);
+            hit |= ProjectedQuadHit(point, s010, s110, s111, s011, ref depth);
             return hit;
         }
 
@@ -254,6 +233,7 @@ namespace TiltedKnight.Gameplay
                 }
             }
 
+            if (tool == Tool.Walls || tool == Tool.Hit)
             foreach (var body in W.All())
             {
                 float depth;
@@ -268,6 +248,7 @@ namespace TiltedKnight.Gameplay
                 { p = new Pick { wall = body.id, body = body, box = true }; bestDepth = depth; }
             }
 
+            if (tool == Tool.Hit)
             foreach (var debris in W.debris)
             {
                 float half = (float)(debris.s * 0.5), depth;
@@ -275,6 +256,7 @@ namespace TiltedKnight.Gameplay
                     (float)debris.x + half, (float)debris.y + half, (float)debris.z + half, out depth) && depth < bestDepth)
                 { p = new Pick { deb = debris }; bestDepth = depth; }
             }
+            if (tool == Tool.Turret)
             foreach (var turret in W.turrets)
             {
                 float depth;
@@ -489,7 +471,7 @@ namespace TiltedKnight.Gameplay
                     int w, d, h; Dims(out w, out d, out h); Box(gx, gz, w, d, h, true);   // dashed placement preview
                 }
             }
-            Vector3 outlineEye = cam.transform.position;
+            Vector3 outlineEye = rig != null ? rig.WallCameraPosition : cam.transform.position;
             if (outlineMode == OutlineMode.All)
             {
                 foreach (var wall in W.walls)

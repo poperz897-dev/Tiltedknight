@@ -138,6 +138,15 @@ namespace TiltedKnight.MapPreview
             UpdateProjectionMatrices();
         }
 
+        public Vector3 WallCameraPosition
+        {
+            get
+            {
+                float a = wallPitch * Mathf.Deg2Rad;
+                return new Vector3(focus.x, Mathf.Sin(a) * dist, focus.y - Mathf.Cos(a) * dist);
+            }
+        }
+
         static Matrix4x4 ViewAt(Vector3 position, Quaternion rotation)
         {
             return Matrix4x4.Scale(new Vector3(1f, 1f, -1f))
