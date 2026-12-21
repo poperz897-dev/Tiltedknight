@@ -328,11 +328,11 @@ namespace TiltedKnight.MapPreview
                 if (sr != null && sr.enabled && sr.sprite != null) candidates.Add(sr);
             }
             candidates.Sort((a, b) => b.sortingOrder.CompareTo(a.sortingOrder));
-            for (int i = 0; i < candidates.Count; i++)
+            foreach (SpriteRenderer sr in candidates)
             {
                 float distance;
-                if (TryHitPropAlpha(candidates[i], ray, out distance))
-                { chosen = candidates[i].transform; break; }
+                if (TryHitPropAlpha(sr, ray, out distance))
+                { chosen = sr.transform; break; }
             }
             if (chosen == null) return false;
             Vector2 ground;
