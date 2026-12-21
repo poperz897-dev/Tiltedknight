@@ -33,6 +33,8 @@ jobs:
         run: bash Tools/parity/run_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
+      - name: Verify the browser biome jump cache and double-precision thresholds
+        run: python3 Tools/parity/verify_biome_jump_cache.py
 
   gameplay:
     name: Digging, walls and player movement
