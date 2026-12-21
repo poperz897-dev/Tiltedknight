@@ -39,9 +39,18 @@ checks = {
         and "if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId)" in scatter,
     "baked props are not assigned a wall-projection material":
         "sr.sharedMaterial=propTintMaterial" not in builder,
-    "prop dragging ray-tests the same floor-camera billboard bounds":
-        "Ray ray = cam.ScreenPointToRay(screenPosition)" in rig
-        and "sr.bounds.IntersectRay(ray, out distance)" in rig,
+    "prop dragging ray-tests the actual floor-camera sprite plane":
+        "TryHitPropAlpha(sr, ray, out distance)" in rig
+        and "new Plane(renderer.transform.forward,renderer.transform.position)" in rig,
+    "prop dragging ignores transparent sprite pixels at the browser alpha threshold":
+        "alpha[py*width+px]>40" in rig and "sprite.textureRect" in rig,
+    "prop alpha masks are cached per texture and released with user-added images":
+        "propAlphaMasks.TryGetValue(texture,out alpha)" in rig
+        and "rig.ForgetPropAlpha(set.texture)" in controller,
+    "baked prop texture import keeps alpha pixels readable":
+        "ti.isReadable = true" in read("Assets/Editor/MapBakeImport.cs"),
+    "cutout import enables readable pixel alpha when needed":
+        "|| !ti.isReadable" in builder and "ti.isReadable=true" in builder,
     "props follow floor pitch independently of the wall angle":
         "Quaternion q = Quaternion.Euler(pitch, 0f, 0f)" in rig,
     "terrain height changes update prop foot positions without changing projection":
