@@ -1,42 +1,61 @@
 #ifndef TILTED_KNIGHT_WORLD_PROJECTION_INCLUDED
 #define TILTED_KNIGHT_WORLD_PROJECTION_INCLUDED
-float4x4 _TKFloorVP;
-float4x4 _TKWallVP;
-float _TKProjectIndependent;
 
-// WebPreview.pr() clamps camera depth to 0.3 rather than clipping vertices
-// at the perspective near plane. Keep projected X/Y and replace only clip W
-// and depth for vertices inside/behind that virtual-camera threshold.
-float TK_ProjectionDepth(float w)
+// Browser camera parameters: focus X/Z, camera distance, tan(vertical FOV / 2).
+float4 _TKCameraParams;
+// Floor pitch, wall pitch (radians), viewport aspect, independent-camera flag.
+float4 _TKCameraAngles;
+// GPU projection depth coefficients. XY projection is calculated directly below.
+float4 _TKDepthProjection;
+
+float3 TK_ProjectAt(float3 worldPosition, float angle)
 {
-    return max(w, 0.3);
+    float s = sin(angle);
+    float c = cos(angle);
+    float cameraY = s * _TKCameraParams.z;
+    float cameraZ = _TKCameraParams.y - c * _TKCameraParams.z;
+    float dy = worldPosition.y - cameraY;
+    float dz = worldPosition.z - cameraZ;
+
+    // Match WebPreview.pr(): clamp camera depth instead of clipping geometry
+    // against Unity's near plane.
+    float depth = max(-dy * s + dz * c, 0.3);
+    float vertical = dy * c + dz * s;
+    float tanHalfFov = max(_TKCameraParams.w, 0.000001);
+    float aspect = max(_TKCameraAngles.z, 0.000001);
+
+    float ndcX = (worldPosition.x - _TKCameraParams.x) / (aspect * tanHalfFov * depth);
+    float ndcY = vertical / (tanHalfFov * depth);
+    return float3(ndcX, ndcY, depth);
 }
 
-float4 TK_ClampClipDepth(float4 clipPoint)
+float4 TK_ToClip(float3 projected)
 {
-    if (clipPoint.w >= 0.3) return clipPoint;
-    float depth = 0.3;
-    // clipPoint.xy already contains the perspective numerator. Keeping it
-    // unchanged while setting W=0.3 exactly matches x/z and y/z clamping.
-    // Use a neutral depth value because the browser renderer has no Z buffer.
-    return float4(clipPoint.xy, depth * 0.5, depth);
+    float depth = projected.z;
+    // Keep the normal GPU depth ordering for all vertices, evaluating it at
+    // the browser-clamped depth. This avoids near-plane clipping without
+    // flattening the depth buffer.
+    float clipZ = -_TKDepthProjection.x * depth + _TKDepthProjection.y;
+    return float4(projected.xy * depth, clipZ, depth);
 }
 
 float4 TK_ProjectClip(float3 worldPosition, float groundY)
 {
-    float4 floorPoint = mul(_TKFloorVP, float4(worldPosition, 1.0));
-    if (_TKProjectIndependent < 0.5 || abs(worldPosition.y - groundY) < 0.000001)
-        return TK_ClampClipDepth(floorPoint);
+    float floorAngle = _TKCameraAngles.x;
+    float wallAngle = _TKCameraAngles.y;
 
-    float4 ground = float4(worldPosition.x, groundY, worldPosition.z, 1.0);
-    float4 floorGround = mul(_TKFloorVP, ground);
-    float4 wallPoint = mul(_TKWallVP, float4(worldPosition, 1.0));
-    float4 wallGround = mul(_TKWallVP, ground);
-    float3 ndc = floorGround.xyz / TK_ProjectionDepth(floorGround.w)
-               + wallPoint.xyz / TK_ProjectionDepth(wallPoint.w)
-               - wallGround.xyz / TK_ProjectionDepth(wallGround.w);
-    float depth = TK_ProjectionDepth(floorGround.w);
-    float4 mixedPoint = float4(ndc * depth, depth);
-    return TK_ClampClipDepth(mixedPoint);
+    if (_TKCameraAngles.w < 0.5 || abs(worldPosition.y - groundY) < 0.000001)
+        return TK_ToClip(TK_ProjectAt(worldPosition, floorAngle));
+
+    // Browser P(): floor-camera position of the ground anchor plus the
+    // wall-camera vertical displacement from that same anchor.
+    float3 ground = float3(worldPosition.x, groundY, worldPosition.z);
+    float3 floorBase = TK_ProjectAt(ground, floorAngle);
+    float3 wallPoint = TK_ProjectAt(worldPosition, wallAngle);
+    float3 wallBase = TK_ProjectAt(ground, wallAngle);
+    float3 mixed = float3(
+        floorBase.xy + wallPoint.xy - wallBase.xy,
+        floorBase.z);
+    return TK_ToClip(mixed);
 }
 #endif
