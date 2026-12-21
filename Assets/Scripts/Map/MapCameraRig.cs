@@ -46,6 +46,7 @@ namespace TiltedKnight.MapPreview
         bool propScalesCached;
         public bool propDragging { get; private set; }
         Transform draggedProp;
+        public Transform DraggedProp { get { return draggedProp; } }
         Vector2 propOffset;
         bool leftMoved; Vector2 downPx;
 
@@ -316,20 +317,31 @@ namespace TiltedKnight.MapPreview
             if (overUi || propsLocked || propsRoot == null || !propsRoot.gameObject.activeInHierarchy) return false;
             if (cam == null) cam = GetComponent<Camera>();
             Ray ray = cam.ScreenPointToRay(screenPosition);
-            float best = float.PositiveInfinity;
             Transform chosen = null;
+            // WebPreview propAt() searches propDrawn from last to first, meaning
+            // the visually topmost sorted sprite gets the drag hit. Unity child
+            // enumeration order is not render order, so test by sortingOrder first.
+            var candidates = new List<SpriteRenderer>();
             foreach (Transform child in propsRoot)
             {
                 var sr = child.GetComponent<SpriteRenderer>();
-                if (sr == null || !sr.enabled || sr.sprite == null) continue;
+                if (sr != null && sr.enabled && sr.sprite != null) candidates.Add(sr);
+            }
+            candidates.Sort((a, b) => b.sortingOrder.CompareTo(a.sortingOrder));
+            for (int i = 0; i < candidates.Count; i++)
+            {
                 float distance;
-                if (TryHitPropAlpha(sr, ray, out distance) && distance < best)
-                { best = distance; chosen = child; }
+                if (TryHitPropAlpha(candidates[i], ray, out distance))
+                { chosen = candidates[i].transform; break; }
             }
             if (chosen == null) return false;
             Vector2 ground;
             if (!GroundUnderMouse(out ground)) return false;
             draggedProp = chosen;
+            // WebPreview removes a grabbed prop from its current array slot and
+            // pushes it to the end. Sibling order preserves that final tie-break
+            // in the browser-equivalent sorting graph.
+            chosen.SetAsLastSibling();
             propOffset = new Vector2(chosen.position.x - ground.x, chosen.position.z - ground.y);
             propDragging = true;
             return true;
