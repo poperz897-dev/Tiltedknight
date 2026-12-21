@@ -141,7 +141,7 @@ namespace TiltedKnight.MapPreview
                 if (Input.GetMouseButtonDown(0)) { leftMoved = false; downPx = Input.mousePosition; }
                 if (left && !leftMoved && ((Vector2)Input.mousePosition - downPx).magnitude > 6f) leftMoved = true;   // JS: pd.moved after 6 px
                 if (!left) leftMoved = false;
-                down = Input.GetMouseButton(2) || (left && leftMoved);
+                down = !propWasDragging && (Input.GetMouseButton(2) || (left && leftMoved));
                 if (mouseBlocked && !dragging) down = false;
             }
             if (!down) dragging = false;
