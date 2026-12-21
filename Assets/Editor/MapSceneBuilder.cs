@@ -334,14 +334,13 @@ namespace TiltedKnight.EditorTools
                 // Editor preview works but a standalone build can start with no scene.
                 var buildScenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
                 bool sceneInBuild = false;
-                foreach (var buildScene in buildScenes)
-                    if (buildScene.path == ScenePath)
+                for (int i = 0; i < buildScenes.Count; i++)
+                    if (buildScenes[i].path == ScenePath)
                     {
                         sceneInBuild = true;
-                        if (!buildScene.enabled)
+                        if (!buildScenes[i].enabled)
                         {
-                            buildScenes.Remove(buildScene);
-                            buildScenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+                            buildScenes[i] = new EditorBuildSettingsScene(ScenePath, true);
                             EditorBuildSettings.scenes = buildScenes.ToArray();
                         }
                         break;
