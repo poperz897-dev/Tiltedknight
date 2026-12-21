@@ -162,17 +162,17 @@ namespace TiltedKnight.Gameplay
         }
 
         bool ProjectedBoxHit(Vector2 point, float x0, float y0, float z0,
-            float x1, float y1, float z1, out float depth)
+            float x1, float y1, float z1, out float depth, float groundY = 0f)
         {
             depth = float.PositiveInfinity;
             Vector3 p000 = new Vector3(x0, y0, z0), p100 = new Vector3(x1, y0, z0);
             Vector3 p010 = new Vector3(x0, y1, z0), p110 = new Vector3(x1, y1, z0);
             Vector3 p001 = new Vector3(x0, y0, z1), p101 = new Vector3(x1, y0, z1);
             Vector3 p011 = new Vector3(x0, y1, z1), p111 = new Vector3(x1, y1, z1);
-            Vector3 s000 = rig.ProjectWorldToScreen(p000), s100 = rig.ProjectWorldToScreen(p100);
-            Vector3 s010 = rig.ProjectWorldToScreen(p010), s110 = rig.ProjectWorldToScreen(p110);
-            Vector3 s001 = rig.ProjectWorldToScreen(p001), s101 = rig.ProjectWorldToScreen(p101);
-            Vector3 s011 = rig.ProjectWorldToScreen(p011), s111 = rig.ProjectWorldToScreen(p111);
+            Vector3 s000 = rig.ProjectWorldToScreen(p000, groundY), s100 = rig.ProjectWorldToScreen(p100, groundY);
+            Vector3 s010 = rig.ProjectWorldToScreen(p010, groundY), s110 = rig.ProjectWorldToScreen(p110, groundY);
+            Vector3 s001 = rig.ProjectWorldToScreen(p001, groundY), s101 = rig.ProjectWorldToScreen(p101, groundY);
+            Vector3 s011 = rig.ProjectWorldToScreen(p011, groundY), s111 = rig.ProjectWorldToScreen(p111, groundY);
             float minX = Mathf.Min(Mathf.Min(Mathf.Min(s000.x, s100.x), Mathf.Min(s010.x, s110.x)), Mathf.Min(Mathf.Min(s001.x, s101.x), Mathf.Min(s011.x, s111.x)));
             float maxX = Mathf.Max(Mathf.Max(Mathf.Max(s000.x, s100.x), Mathf.Max(s010.x, s110.x)), Mathf.Max(Mathf.Max(s001.x, s101.x), Mathf.Max(s011.x, s111.x)));
             float minY = Mathf.Min(Mathf.Min(Mathf.Min(s000.y, s100.y), Mathf.Min(s010.y, s110.y)), Mathf.Min(Mathf.Min(s001.y, s101.y), Mathf.Min(s011.y, s111.y)));
@@ -222,8 +222,9 @@ namespace TiltedKnight.Gameplay
             Vector2 ground;
             if (rig.TryGetGroundPoint(m, out ground))
             {
-                Vector3 hit = new Vector3(ground.x, TiltedKnight.World.GroundElevation.YAt(ground.x, ground.y, W.COVER), ground.y);
-                float depth = cam.WorldToScreenPoint(hit).z;
+                float groundY = TiltedKnight.World.GroundElevation.YAt(ground.x, ground.y, W.COVER);
+                Vector3 hit = new Vector3(ground.x, groundY, ground.y);
+                float depth = rig.ProjectWorldToScreen(hit, groundY).z;
                 if (depth > 0f)
                 {
                     bestDepth = depth;
@@ -261,7 +262,7 @@ namespace TiltedKnight.Gameplay
             {
                 float depth;
                 if (ProjectedBoxHit(m, (float)turret.x - .46f, 0f, (float)turret.z - .46f,
-                    (float)turret.x + .46f, .98f + (float)GameWorld.TL + .27f, (float)turret.z + .46f, out depth)
+                    (float)turret.x + .46f, .98f + (float)GameWorld.TL + .27f, (float)turret.z + .46f, out depth, TiltedKnight.World.GroundElevation.YAt(turret.x + .5, turret.z + .5, W.COVER))
                     && depth < bestDepth)
                 { p = new Pick { tur = turret }; bestDepth = depth; }
             }
