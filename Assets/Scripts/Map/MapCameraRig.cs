@@ -464,6 +464,17 @@ namespace TiltedKnight.MapPreview
             focus = playerlessAnchor + playerlessPan + new Vector2(0f, lookZ);
         }
 
+        public void SetNavigationPosition(Vector2 worldPosition)
+        {
+            // GameController supplies the result of GameWorld.Move(), so this
+            // anchor follows the browser's collision-tested logical player.
+            if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
+                && follow.gameObject.activeInHierarchy) return;
+            EnsurePlayerlessNavigation();
+            playerlessAnchor = worldPosition;
+            SetPlayerlessFocus();
+        }
+
         void JumpTo(float x, float z)
         {
             if (follow != null && enablePlayerFollow && follow.isActiveAndEnabled
@@ -718,18 +729,6 @@ namespace TiltedKnight.MapPreview
 
             SyncPropElevations();
 
-            bool playerless = follow == null || !enablePlayerFollow
-                || !follow.isActiveAndEnabled || !follow.gameObject.activeInHierarchy;
-            if (playerless)
-            {
-                // WebPreview moves the logical player at SPEED=4. Move the
-                // playerless navigation anchor while leaving camera pan untouched.
-                EnsurePlayerlessNavigation();
-                Vector2 mv = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-                if (mv.sqrMagnitude > 1f) mv.Normalize();
-                playerlessAnchor += mv * 4f * Time.unscaledDeltaTime;
-                SetPlayerlessFocus();
-            }
 
             bool overMapUi = liveGround != null && liveGround.PointerOverMinimap(Input.mousePosition);
             bool overUi = mouseBlocked || overMapUi;
