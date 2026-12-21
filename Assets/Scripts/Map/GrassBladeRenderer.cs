@@ -37,8 +37,8 @@ namespace TiltedKnight.MapPreview
 
         struct MushroomZone
         {
-            public float x0, x1, z0, z1;
-            public MushroomZone(float x0, float x1, float z0, float z1)
+            public double x0, x1, z0, z1;
+            public MushroomZone(double x0, double x1, double z0, double z1)
             { this.x0 = x0; this.x1 = x1; this.z0 = z0; this.z1 = z1; }
         }
 
@@ -92,7 +92,7 @@ namespace TiltedKnight.MapPreview
                 throw new InvalidOperationException("Could not read all 29 blade colour-ratio records.");
         }
 
-        static bool MushroomAllowed(float wx, float wz)
+        static bool MushroomAllowed(double wx, double wz)
         {
             for (int i = 0; i < MushroomZones.Length; i++)
             {
@@ -181,7 +181,7 @@ namespace TiltedKnight.MapPreview
         {
             uint state;
             public RandomStream(uint seed) { state = seed; }
-            public float Next()
+            public double Next()
             {
                 unchecked
                 {
@@ -189,7 +189,7 @@ namespace TiltedKnight.MapPreview
                     uint t = state;
                     t = (t ^ (t >> 15)) * (1u | t);
                     t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
-                    return (t ^ (t >> 14)) / 4294967296f;
+                    return (t ^ (t >> 14)) / 4294967296.0;
                 }
             }
         }
@@ -209,25 +209,26 @@ namespace TiltedKnight.MapPreview
         {
             float cell = isClump ? ClumpCell : MarkCell;
             int count = Mathf.RoundToInt(ChunkTiles / cell);
-            float step = (float)ChunkTiles / count;
+            double step = (double)ChunkTiles / count;
             for (int j = 0; j < count; j++)
             for (int i = 0; i < count; i++)
             {
-                float k0 = random.Next(), k1 = random.Next(), k2 = random.Next();
-                float k3 = random.Next(), k4 = random.Next(), k5 = random.Next(), k6 = random.Next();
-                float localX = (i + .12f + .76f * k1) * step;
-                float localZ = (j + .12f + .76f * k2) * step;
-                float wx = MapOrigin + chunk.x * ChunkTiles + localX;
-                float wz = MapOrigin + chunk.y * ChunkTiles + localZ;
+                // Keep the browser's seven RNG draws per cell in the same order and precision.
+                double k0 = random.Next(), k1 = random.Next(), k2 = random.Next();
+                double k3 = random.Next(), k4 = random.Next(), k5 = random.Next(), k6 = random.Next();
+                double localX = (i + .12 + .76 * k1) * step;
+                double localZ = (j + .12 + .76 * k2) * step;
+                double wx = MapOrigin + chunk.x * ChunkTiles + localX;
+                double wz = MapOrigin + chunk.y * ChunkTiles + localZ;
                 if (wx < MapOrigin || wz < MapOrigin || wx >= MapOrigin + MapSize || wz >= MapOrigin + MapSize) continue;
 
                 double soil, path, forest;
                 ForestGround.VegetationSample(wx, wz, out soil, out path, out forest);
                 if (soil > .22 || path > .05 || !MushroomAllowed(wx, wz)) continue;
-                double[] c = ForestGround.Color(wx, wz);
-                if (c[1] < c[0] * 1.03) continue;
+                GroundRgb c = ForestGround.SampleColor(wx, wz);
+                if (c.g < c.r * 1.03) continue;
 
-                double lum = c[0] * .3 + c[1] * .59 + c[2] * .11;
+                double lum = c.r * .3 + c.g * .59 + c.b * .11;
                 double rim = Math.Max(Smooth(.02, .2, soil) * (1 - Smooth(.2, .22, soil)),
                     Smooth(.04, .5, path) * (1 - Smooth(.5, 1, path)));
                 Sprite sprite;
@@ -237,60 +238,56 @@ namespace TiltedKnight.MapPreview
                 {
                     double density = .2 + .18 * Smooth(.3, .75, Noise(wx * .17 + 9, wz * .17 - 3, 711)) + .5 * rim;
                     if (k0 > density || clumps == null || clumps.Length == 0) continue;
-                    sprite = clumps[Mathf.Min(clumps.Length - 1, (int)(k3 * clumps.Length))];
-                    float t = (float)Smooth(70, 165, lum), lift = 1 + .1f * (1 - t);
+                    int spriteIndex = Math.Min(clumps.Length - 1, (int)(k3 * clumps.Length));
+                    sprite = clumps[spriteIndex];
+                    double t = Smooth(70, 165, lum), lift = 1 + .1 * (1 - t);
                     float[] g = BladeRatio(sprite);
                     tint = new Color(
-                        Mathf.Clamp01((float)c[0] / 255f * lift * 1.02f * g[0]),
-                        Mathf.Clamp01((float)c[1] / 255f * lift * g[1]),
-                        Mathf.Clamp01((float)c[2] / 255f * lift * .94f * g[2]), 1);
-                    scale = ClumpScale * (.8f + .5f * k5);
+                        Mathf.Clamp01((float)(c.r / 255.0 * lift * 1.02 * g[0])),
+                        Mathf.Clamp01((float)(c.g / 255.0 * lift * g[1])),
+                        Mathf.Clamp01((float)(c.b / 255.0 * lift * .94 * g[2])), 1);
+                    scale = (float)(ClumpScale * (.8 + .5 * k5));
                 }
                 else
                 {
                     double density = .46 + .2 * Smooth(.3, .75, Noise(wx * .23 + 5, wz * .23 - 9, 701)) + .2 * rim;
                     if (k0 > density || lightMarks == null || lightMarks.Length == 0) continue;
-                    float t = (float)Smooth(115, 160, lum);
-                    bool dark = k3 < .36f * t && darkMarks != null && darkMarks.Length > 0;
+                    double t = Smooth(115, 160, lum);
+                    bool dark = k3 < .36 * t && darkMarks != null && darkMarks.Length > 0;
                     Sprite[] bank = dark ? darkMarks : lightMarks;
-                    sprite = bank[Mathf.Min(bank.Length - 1, (int)(k6 * bank.Length))];
-                    if (dark) tint = new Color((float)c[0] / 255f, (float)c[1] / 255f, (float)c[2] / 255f, 1);
+                    int spriteIndex = Math.Min(bank.Length - 1, (int)(k6 * bank.Length));
+                    sprite = bank[spriteIndex];
+                    if (dark) tint = new Color((float)(c.r / 255.0), (float)(c.g / 255.0), (float)(c.b / 255.0), 1);
                     else
                     {
-                        // Original blade metadata ratios are baked into the PNG; this keeps the ground hue and lifts only slightly.
-                        float lift = 1 + .3f * (1 - (float)Smooth(55, 140, lum));
+                        // Original blade metadata ratios are baked into the PNG; keep the ground hue and lift only slightly.
+                        double lift = 1 + .3 * (1 - Smooth(55, 140, lum));
                         float[] g = BladeRatio(sprite);
-                        float blueRatio = Mathf.Min(g[2], (g[0] + g[1]) * .45f);
+                        double blueRatio = Math.Min(g[2], (g[0] + g[1]) * .45);
                         tint = new Color(
-                            Mathf.Clamp01((float)c[0] / 255f * (1 + (g[0] - 1) * lift)),
-                            Mathf.Clamp01((float)c[1] / 255f * (1 + (g[1] - 1) * lift)),
-                            Mathf.Clamp01((float)c[2] / 255f * (1 + (blueRatio - 1) * lift)), 1);
+                            Mathf.Clamp01((float)(c.r / 255.0 * (1 + (g[0] - 1) * lift))),
+                            Mathf.Clamp01((float)(c.g / 255.0 * (1 + (g[1] - 1) * lift))),
+                            Mathf.Clamp01((float)(c.b / 255.0 * (1 + (blueRatio - 1) * lift))), 1);
                     }
-                    scale = MarkScale * (.78f + .5f * k5);
+                    scale = (float)(MarkScale * (.78 + .5 * k5));
                 }
                 if (sprite == null) continue;
 
                 // WebPreview paints the complete forest decor layer through a biome mask:
-                // alpha = smoothstep(.4, .65, forestWeight). Without this, Unity's blades
-                // remain fully visible right across the forest/ice/desert/mushroom borders.
+                // alpha = smoothstep(.4, .65, forestWeight).
                 float forestAlpha = (float)Smooth(.4, .65, forest);
                 if (forestAlpha <= 0f) continue;
                 tint.a *= forestAlpha;
 
                 var go = new GameObject(isClump ? "GrassBlade_Clump" : "GrassBlade_Mark");
-                // Grass belongs to world space, not the camera. Parenting it to the
-                // moving camera makes every blade drift as the camera pans/zooms.
                 go.transform.SetParent(bladeRoot, false);
-                go.transform.position = new Vector3(wx, -(float)ForestGround.DipAt(wx, wz) + .035f, wz);
-                // Browser bladeDraw paints the cut-outs onto the ground plane. These objects
-                // are children of the tilted camera, so set a world-space ground orientation
-                // instead of inheriting the camera-facing SpriteRenderer orientation.
+                go.transform.position = new Vector3((float)wx, -(float)ForestGround.DipAt(wx, wz) + .035f, (float)wz);
                 go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
-                float flip = k4 < .5f ? -1f : 1f;
+                float flip = k4 < .5 ? -1f : 1f;
                 go.transform.localScale = new Vector3(flip * scale, scale, 1);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = sprite; sr.color = tint;
-                sr.sortingOrder = Mathf.RoundToInt(wz * 50f) + 1;
+                sr.sortingOrder = Mathf.RoundToInt((float)wz * 50f) + 1;
                 output.Add(go);
             }
         }
