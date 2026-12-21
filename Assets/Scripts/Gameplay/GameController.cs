@@ -385,11 +385,18 @@ namespace TiltedKnight.Gameplay
             if (W == null) return;
             if (player == null && rig != null)
             {
-                // In the current no-player stage, WASD and goTo shortcuts move
-                // the same logical anchor that the browser's player occupied.
+                // Keep the no-player navigation anchor as the browser's logical
+                // player position, but move it through GameWorld.Move() so map
+                // bounds and intact/crumbled wall collision match canStand().
                 Vector2 logicalPosition = rig.NavigationPosition;
                 W.plX = logicalPosition.x;
                 W.plZ = logicalPosition.y;
+                W.Move(System.Math.Min(.05, (double)Time.unscaledDeltaTime),
+                    Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
+                    Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
+                    Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow),
+                    Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow));
+                rig.SetNavigationPosition(new Vector2((float)W.plX, (float)W.plZ));
             }
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
