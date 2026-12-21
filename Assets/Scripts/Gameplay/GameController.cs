@@ -912,21 +912,47 @@ namespace TiltedKnight.Gameplay
         {
             if (rig == null || rig.propsRoot == null || string.IsNullOrEmpty(path)) return false;
             byte[] bytes;
-            try { bytes = File.ReadAllBytes(path); }
-            catch (System.Exception e) { propMessage = "Could not read " + Path.GetFileName(path) + ": " + e.Message; return false; }
+            try
+            {
+                var info = new FileInfo(path);
+                const long maxEncodedBytes = 64L * 1024L * 1024L;
+                if (!info.Exists) { propMessage = Path.GetFileName(path) + " no longer exists."; return false; }
+                if (info.Length <= 0 || info.Length > maxEncodedBytes)
+                {
+                    propMessage = Path.GetFileName(path) + " must be a non-empty image no larger than 64 MB.";
+                    return false;
+                }
+                bytes = File.ReadAllBytes(path);
+            }
+            catch (System.Exception e)
+            {
+                propMessage = "Could not read " + Path.GetFileName(path) + ": " + e.Message;
+                return false;
+            }
 
             // Runtime-loaded PNG/JPG pixels are sRGB, not linear-light data.
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
-            if (!texture.LoadImage(bytes, false))
+            bool loaded = false;
+            try { loaded = texture.LoadImage(bytes, false); }
+            catch (System.Exception e)
+            {
+                Destroy(texture);
+                propMessage = Path.GetFileName(path) + " could not be decoded: " + e.Message;
+                return false;
+            }
+            if (!loaded)
             {
                 Destroy(texture);
                 propMessage = Path.GetFileName(path) + " is not a supported image.";
                 return false;
             }
-            if (texture.width > 8192 || texture.height > 8192)
+            const long maxTexturePixels = 33554432L;
+            if (texture.width <= 0 || texture.height <= 0
+                || texture.width > 8192 || texture.height > 8192
+                || (long)texture.width * texture.height > maxTexturePixels)
             {
                 Destroy(texture);
-                propMessage = Path.GetFileName(path) + " exceeds 8192 × 8192 pixels.";
+                propMessage = Path.GetFileName(path) + " exceeds the 8192 px dimension or 32-megapixel image limit.";
                 return false;
             }
             texture.name = Path.GetFileNameWithoutExtension(path) + "_UserProp";
