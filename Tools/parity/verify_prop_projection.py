@@ -119,6 +119,14 @@ checks = {
         and 'projectionBlock.SetFloat("_TKGroundY", groundY)' in player,
     "stone-floor atlas uses the shared mixed-camera texture shader":
         'Shader.Find("TiltedKnight/ProjectTexture")' in stone,
+    "standalone scene serializes the original stone and slime texture sheets":
+        "public Texture2D tileAtlas" in controller
+        and "stoneFloor.atlas = tileAtlas" in controller
+        and 'controller.tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")' in builder
+        and 'controller.mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")' in builder,
+    "existing generated scenes are migrated to explicit runtime texture references":
+        'sceneController.tileAtlas != tileAtlas' in builder
+        and 'sceneController.mobSheet != mobSheet' in builder,
     "both world shaders call the shared mixed-camera projection function":
         "TK_ProjectClip" in project_color and "TK_ProjectClip" in project_texture,
 }
