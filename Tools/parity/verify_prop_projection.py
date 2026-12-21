@@ -20,6 +20,13 @@ builder = read("Assets/Editor/MapSceneBuilder.cs")
 controller = read("Assets/Scripts/Gameplay/GameController.cs")
 picker = read("Assets/Scripts/Gameplay/WindowsImagePicker.cs")
 mob = read("Assets/Scripts/Gameplay/MobRenderer.cs")
+walls = read("Assets/Scripts/Gameplay/WallRenderer.cs")
+crumble = read("Assets/Scripts/Gameplay/CrumbleRenderer.cs")
+turret = read("Assets/Scripts/Gameplay/TurretRenderer.cs")
+player = read("Assets/Scripts/Gameplay/PlayerController.cs")
+stone = read("Assets/Scripts/Gameplay/StoneFloorRenderer.cs")
+project_color = read("Assets/Shaders/ProjectColor.shader")
+project_texture = read("Assets/Shaders/ProjectTexture.shader")
 
 checks = {
     "tinted world-prop sprites use the ordinary camera-facing sprite projection":
@@ -62,6 +69,19 @@ checks = {
         "bool AddUserPropImageFromPath(string path)" in controller
         and "File.ReadAllBytes(path)" in controller
         and "LoadImage(bytes, false)" in controller,
+    "wall meshes use the mixed-camera projection shader":
+        'Shader.Find("TiltedKnight/ProjectColor")' in walls,
+    "crumbled wall and debris meshes use the shared projected opaque material":
+        "TKMaterials.Opaque()" in crumble,
+    "turret geometry supplies per-vertex ground anchors to the projection shader":
+        '"_TKUseVertexBaseY", 1f' in turret and "new Vector2(baseElevation, 0f)" in turret,
+    "player pole/ring projection is anchored to local ground height":
+        'Shader.Find("TiltedKnight/ProjectColor")' in player
+        and 'projectionBlock.SetFloat("_TKGroundY", groundY)' in player,
+    "stone-floor atlas uses the shared mixed-camera texture shader":
+        'Shader.Find("TiltedKnight/ProjectTexture")' in stone,
+    "both world shaders call the shared mixed-camera projection function":
+        "TK_ProjectClip" in project_color and "TK_ProjectClip" in project_texture,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
