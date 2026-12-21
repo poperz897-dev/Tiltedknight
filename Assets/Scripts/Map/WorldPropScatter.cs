@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using TiltedKnight.Core;
 using TiltedKnight.Gameplay;
@@ -249,6 +250,13 @@ namespace TiltedKnight.MapPreview
         readonly MaterialPropertyBlock tintBlock = new MaterialPropertyBlock();
         bool initialized;
         int lastGroundSeed = int.MinValue;
+        int lastGroundSettingsRevision = int.MinValue;
+        const int GroundShadeWidth = 16, GroundShadeHeight = 12;
+        static readonly int GroundShadeTexId = Shader.PropertyToID("_GroundShadeTex");
+        static readonly int HasGroundShadeId = Shader.PropertyToID("_HasGroundShade");
+        readonly MaterialPropertyBlock groundShadeBlock = new MaterialPropertyBlock();
+        readonly Dictionary<SpriteRenderer, Texture2D> groundShadeTextures = new Dictionary<SpriteRenderer, Texture2D>();
+        Coroutine groundShadeRefresh;
 
         public void Initialize(MapCameraRig cameraRig,PlayerController playerController,Transform root,PropType[] types,Sprite[] sprites,
             Transform shadows,Material shadowMat,Mesh shadowQuad)
@@ -266,16 +274,131 @@ namespace TiltedKnight.MapPreview
                 if(types[i]!=null&&sprites[i]!=null)spriteById[types[i].id]=sprites[i];
             initialized=rig!=null&&player!=null&&propsRoot!=null&&typeById.Count>0;
             lastGroundSeed = BiomeWorld.Seed;
+            lastGroundSettingsRevision = ForestGround.IsReady ? ForestGround.SettingsRevision : int.MinValue;
+            if (initialized && ForestGround.IsReady) RefreshGroundShading();
         }
 
         void Update()
         {
-            if (!initialized || !ForestGround.IsReady || lastGroundSeed == BiomeWorld.Seed) return;
-            lastGroundSeed = BiomeWorld.Seed;
-            ClearScatter();
-            int count = BuildWorldProps();
-            placedCount = count;
-            Debug.Log("[TiltedKnight] Regenerated biome props for PG seed " + lastGroundSeed + ": " + count + " props.");
+            if (!initialized || !ForestGround.IsReady) return;
+            bool seedChanged = lastGroundSeed != BiomeWorld.Seed;
+            bool settingsChanged = lastGroundSettingsRevision != ForestGround.SettingsRevision;
+            if (!seedChanged && !settingsChanged) return;
+
+            if (seedChanged)
+            {
+                lastGroundSeed = BiomeWorld.Seed;
+                ClearScatter();
+                int count = BuildWorldProps();
+                placedCount = count;
+                Debug.Log("[TiltedKnight] Regenerated biome props for PG seed " + lastGroundSeed + ": " + count + " props.");
+            }
+
+            lastGroundSettingsRevision = ForestGround.SettingsRevision;
+            RefreshGroundShading();
+        }
+
+        /// <summary>
+        /// Rebuilds the browser's 16x12 per-pixel ground shade mask for each forest prop.
+        /// This deliberately runs over multiple frames so a full-world seed change does
+        /// not freeze the editor/game while thousands of sprites are updated.
+        /// </summary>
+        public void RefreshGroundShading()
+        {
+            if (!initialized || !ForestGround.IsReady || propsRoot == null || tintMaterial == null) return;
+            if (groundShadeRefresh != null) StopCoroutine(groundShadeRefresh);
+            groundShadeRefresh = StartCoroutine(RefreshGroundShadingRoutine());
+        }
+
+        IEnumerator RefreshGroundShadingRoutine()
+        {
+            ReleaseGroundShadeTextures();
+            var renderers = propsRoot.GetComponentsInChildren<SpriteRenderer>(true);
+            int processed = 0;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                SpriteRenderer sr = renderers[i];
+                if (sr == null) continue;
+                sr.sharedMaterial = tintMaterial;
+                SetGroundShade(sr, null);
+
+                if (ForestGround.LookPreset == 0 && sr.gameObject.activeInHierarchy
+                    && BiomeWorld.ForestW(sr.transform.position.x, sr.transform.position.z) >= .5)
+                {
+                    Texture2D shade = BuildGroundShadeTexture(sr);
+                    if (shade != null)
+                    {
+                        SetGroundShade(sr, shade);
+                        groundShadeTextures[sr] = shade;
+                    }
+                }
+
+                if (++processed % 16 == 0) yield return null;
+            }
+            groundShadeRefresh = null;
+        }
+
+        void SetGroundShade(SpriteRenderer sr, Texture2D texture)
+        {
+            if (sr == null) return;
+            sr.GetPropertyBlock(groundShadeBlock);
+            groundShadeBlock.SetTexture(GroundShadeTexId, texture != null ? texture : Texture2D.whiteTexture);
+            groundShadeBlock.SetFloat(HasGroundShadeId, texture != null ? 1f : 0f);
+            sr.SetPropertyBlock(groundShadeBlock);
+        }
+
+        Texture2D BuildGroundShadeTexture(SpriteRenderer sr)
+        {
+            Sprite sprite = sr.sprite;
+            if (sprite == null) return null;
+            float width = sprite.bounds.size.x * sr.transform.lossyScale.x;
+            float height = sprite.bounds.size.y * sr.transform.lossyScale.y;
+            float spriteHeight = sprite.rect.height;
+            if (width <= 0f || height <= 0f || spriteHeight <= 0f) return null;
+            float anchorFromTop = 1f - sprite.pivot.y / spriteHeight;
+            float anchorX = sr.transform.position.x;
+            float anchorZ = sr.transform.position.z;
+            bool berryBush = sr.gameObject.name.StartsWith("berry_bush", StringComparison.Ordinal);
+
+            var pixels = new Color32[GroundShadeWidth * GroundShadeHeight];
+            for (int j = 0; j < GroundShadeHeight; j++)
+            for (int i = 0; i < GroundShadeWidth; i++)
+            {
+                double wx = anchorX + ((i + .5) / GroundShadeWidth - .5) * width;
+                double wz = anchorZ + (anchorFromTop - (j + .5) / GroundShadeHeight) * height;
+                double d = ForestGround.PropGroundShade(wx, wz);
+                if (berryBush) d -= Math.Max(0, (j + .5) / GroundShadeHeight - .5) * .32;
+                d = Math.Max(-1, d);
+
+                double mr = d < 0 ? 1 + d * .42 : 1;
+                double mg = d < 0 ? 1 + d * .34 : 1;
+                double mb = d < 0 ? 1 + d * .28 : 1;
+                byte highlight = (byte)Mathf.Clamp(Mathf.RoundToInt((float)(d > 0 ? d * .2 * 255 : 0)), 0, 255);
+                int y = GroundShadeHeight - 1 - j; // browser canvas rows start at the top
+                pixels[y * GroundShadeWidth + i] = new Color32(
+                    (byte)Mathf.Clamp(Mathf.RoundToInt((float)(mr * 255)), 0, 255),
+                    (byte)Mathf.Clamp(Mathf.RoundToInt((float)(mg * 255)), 0, 255),
+                    (byte)Mathf.Clamp(Mathf.RoundToInt((float)(mb * 255)), 0, 255),
+                    highlight);
+            }
+
+            var texture = new Texture2D(GroundShadeWidth, GroundShadeHeight, TextureFormat.RGBA32, false, true);
+            texture.name = "Ground shade " + sr.gameObject.name;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        void ReleaseGroundShadeTextures()
+        {
+            foreach (var pair in groundShadeTextures)
+            {
+                if (pair.Key != null) SetGroundShade(pair.Key, null);
+                if (pair.Value != null) Destroy(pair.Value);
+            }
+            groundShadeTextures.Clear();
         }
 
         public int ScatterAgain()
@@ -285,6 +408,7 @@ namespace TiltedKnight.MapPreview
             ClearScatter();
             int count=BuildWorldProps();
             placedCount=count;
+            RefreshGroundShading();
             Debug.Log("[TiltedKnight] Browser-style scatter seed "+seed+": "+count+" props.");
             return count;
         }
@@ -329,6 +453,12 @@ namespace TiltedKnight.MapPreview
                     GroundElevation.YAt(p.x,p.z,cover)+.025f,
                     p.z-size.z*.5f);
             }
+        }
+
+        void OnDestroy()
+        {
+            if (groundShadeRefresh != null) StopCoroutine(groundShadeRefresh);
+            ReleaseGroundShadeTextures();
         }
 
         int BuildWorldProps()
@@ -463,6 +593,7 @@ namespace TiltedKnight.MapPreview
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
+            if (tintMaterial != null) sr.sharedMaterial = tintMaterial;
             if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
             rig.RegisterPropScale(go.transform);spawned.Add(go.transform);
