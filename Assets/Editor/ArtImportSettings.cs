@@ -23,17 +23,20 @@ namespace TiltedKnight.EditorTools
         {
             if (!assetPath.StartsWith("Assets/Art/")) return;
             var ti = (TextureImporter)assetImporter;
+            if (assetImporter.importSettingsMissing)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.spriteImportMode = SpriteImportMode.Single;
+                ti.spritePixelsPerUnit = 64;
+                ti.alphaIsTransparency = true;
+                ti.mipmapEnabled = false;
+                ti.filterMode = FilterMode.Bilinear;
+                ti.maxTextureSize = 4096;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+            }
+
             if (assetPath.StartsWith("Assets/Art/Extracted/Blades/blade_"))
                 ApplyBladePivot(ti);
-            if (!assetImporter.importSettingsMissing) return;
-            ti.textureType = TextureImporterType.Sprite;
-            ti.spriteImportMode = SpriteImportMode.Single;
-            ti.spritePixelsPerUnit = 64;
-            ti.alphaIsTransparency = true;
-            ti.mipmapEnabled = false;
-            ti.filterMode = FilterMode.Bilinear;
-            ti.maxTextureSize = 4096;
-            ti.textureCompression = TextureImporterCompression.Uncompressed;
         }
 
         void ApplyBladePivot(TextureImporter ti)
@@ -48,9 +51,12 @@ namespace TiltedKnight.EditorTools
             foreach (var item in list.items)
             {
                 if (item == null || item.file != file || item.w <= 0 || item.h <= 0) continue;
-                // JS draws each blade around its measured anchor (ax, ay from the PNG's top-left).
+                // TextureImporterSettings owns spriteAlignment in Unity 2022.3.
                 // Unity custom pivots are measured from the bottom-left.
-                ti.spriteAlignment = (int)SpriteAlignment.Custom;
+                var settings = new TextureImporterSettings();
+                ti.ReadTextureSettings(settings);
+                settings.spriteAlignment = (int)SpriteAlignment.Custom;
+                ti.SetTextureSettings(settings);
                 ti.spritePivot = new Vector2(item.ax / item.w, 1f - item.ay / item.h);
                 return;
             }
