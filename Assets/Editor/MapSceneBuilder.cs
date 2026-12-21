@@ -33,7 +33,7 @@ namespace TiltedKnight.EditorTools
                 // including the playerless editor setup and current forest bake references.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v8_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v9_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -85,6 +85,19 @@ namespace TiltedKnight.EditorTools
                         foreach (var sprite in props.GetComponentsInChildren<SpriteRenderer>(true))
                         {
                             if (sprite == null) continue;
+                            // Old generated scenes may still reference the duplicate
+                            // MapBake copy of a browser cutout. Rebind the base cutout
+                            // objects to the exact WebPreview-matched Art PNG.
+                            CutoutMeta cutout = BrowserCutoutOf(sprite.gameObject.name);
+                            if (cutout != null)
+                            {
+                                Sprite browserSprite = LoadArtCutout(cutout.id, cutout.ay);
+                                if (browserSprite != null && sprite.sprite != browserSprite)
+                                {
+                                    sprite.sprite = browserSprite;
+                                    changed = true;
+                                }
+                            }
                             if (sprite.color != Color.white)
                             {
                                 sprite.color = Color.white;
@@ -482,8 +495,23 @@ namespace TiltedKnight.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
+        static CutoutMeta BrowserCutoutOf(string id)
+        {
+            for(int i=0;i<BrowserCutouts.Length;i++)
+                if(BrowserCutouts[i].id==id)return BrowserCutouts[i];
+            return null;
+        }
+
         static Sprite LoadPropSprite(string id,float ay)
         {
+            // The browser cutout pack is the source of truth for these sprites.
+            // Prefer its exact PNG over the older extracted map-bake copy.
+            CutoutMeta cutout=BrowserCutoutOf(id);
+            if(cutout!=null)
+            {
+                Sprite browserSprite=LoadArtCutout(id,cutout.ay);
+                if(browserSprite!=null)return browserSprite;
+            }
             Sprite sprite=AssetDatabase.LoadAssetAtPath<Sprite>(Root+"/Props/"+id+".png");
             if(sprite!=null)return sprite;
             return LoadArtCutout(id,ay);
@@ -671,7 +699,7 @@ namespace TiltedKnight.EditorTools
                     if (!types.TryGetValue(p.t, out ty)) { skipped++; continue; }
                     if (!sprites.TryGetValue(p.t, out sp))
                     {
-                        sp = AssetDatabase.LoadAssetAtPath<Sprite>(Root + "/Props/" + p.t + ".png");
+                        sp = LoadPropSprite(p.t, ty.ay);
                         sprites[p.t] = sp;
                     }
                     if (sp == null) { skipped++; continue; }
