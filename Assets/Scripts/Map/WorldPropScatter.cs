@@ -443,7 +443,8 @@ namespace TiltedKnight.MapPreview
             Sprite sprite;PropType type;bool usedBaseFallback;
             if(!ResolveAsset(p.id,p.baseId,out type,out sprite,out usedBaseFallback))return false;
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
-            go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,true),(float)p.z);
+            bool cover = player == null || player.World == null || player.World.COVER;
+            go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,cover),(float)p.z);
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
@@ -464,7 +465,7 @@ namespace TiltedKnight.MapPreview
                     var shadow = new GameObject("World prop contact shadow");
                     shadow.transform.SetParent(shadowRoot,false);
                     shadow.transform.position = new Vector3((float)p.x-shadowWidth*.5f,
-                        GroundElevation.YAt(p.x,p.z,true)+.025f,
+                        GroundElevation.YAt(p.x,p.z,cover)+.025f,
                         (float)p.z-shadowDepth*.5f);
                     shadow.transform.localScale = new Vector3(shadowWidth,1f,shadowDepth);
                     rig.RegisterShadowScale(shadow.transform);
