@@ -88,12 +88,7 @@ namespace TiltedKnight.MapPreview
             int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
             int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
             bool coverChanged = lastCover != world.COVER;
-            // lastX/lastZ start at int.MinValue as an uninitialised sentinel.
-            // Subtracting that sentinel from a normal map coordinate can overflow
-            // to int.MinValue, and Mathf.Abs(int.MinValue) throws an OverflowException.
-            bool moved = lastX == int.MinValue || lastZ == int.MinValue
-                || System.Math.Abs((long)cx - lastX) >= 8L
-                || System.Math.Abs((long)cz - lastZ) >= 8L;
+            bool moved = StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ);
             bool wallAngleChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch);
             if (coverChanged || moved || radius != lastRadius || wallAngleChanged) Refresh(true);
         }
