@@ -10,11 +10,9 @@ namespace TiltedKnight.Gameplay
     /// <summary>
     /// Port of drawTurret() and its helpers (slabBox, mossTier, drum, studs, barrel, eye, crystal, hatch) from WebPreview/index.html:
     /// the stone-and-bronze emplacement with two plinth courses, iron mast, brass collars, turntable, riveted bronze body, twin barrels
-    /// with brass bands and a glowing muzzle, visor slit, amber crystal and the top hatch plate. Same dimensions, same colours, same
-    /// drum shading (light from (-.5, -.86) in x/z). The JS paints in painter's order and skips faces turned away from the camera;
-    /// here the depth buffer does the ordering and decals that the JS only draws when they face the camera (eye, studs) keep that test.
-    /// Not ported: the dark mortar outlines and block seams on the plinth courses, the soft radial glow around the crystal, and the
-    /// 1-px outlines on the hatch wedge / barrel tops. Rebuilt every frame because the gun turns and recoils.
+    /// with brass bands, a glowing muzzle, visor slit, pulsing amber-crystal halo and outlined top hatch. Drum and plinth faces
+    /// are culled against the wall camera; aim-dependent barrel ordering and the fine stone/mortar seams follow WebPreview's painter.
+    /// The meshes are rebuilt every frame because each gun turns, recoils and changes its crystal pulse.
     /// </summary>
     public class TurretRenderer : MonoBehaviour
     {
