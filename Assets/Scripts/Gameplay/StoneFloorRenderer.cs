@@ -41,13 +41,17 @@ namespace TiltedKnight.MapPreview
         GameObject surface;
         Mesh mesh;
         Material material;
+        Camera sceneCamera;
         int lastX = int.MinValue, lastZ = int.MinValue, lastRadius = -1;
+        int lastScreenWidth = -1, lastScreenHeight = -1;
         bool lastCover = true;
-        float lastWallPitch = float.NaN;
+        float lastWallPitch = float.NaN, lastFloorPitch = float.NaN;
+        float lastFieldOfView = float.NaN, lastDistance = float.NaN;
         long lastDepthVersion = -1;
 
         void Start()
         {
+            sceneCamera = GetComponent<Camera>();
             if (atlas == null)
             {
                 atlas = Resources.Load<Texture2D>("tile_atlas");
@@ -82,32 +86,84 @@ namespace TiltedKnight.MapPreview
             Refresh(true);
         }
 
+        int FallbackRadius()
+        {
+            return Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
+        }
+
+        bool TryGetViewportCellBounds(out int x0,out int z0,out int x1,out int z1)
+        {
+            x0=z0=x1=z1=0;
+            if(sceneCamera==null||Screen.width<=0||Screen.height<=0)return false;
+            double minX=double.PositiveInfinity,minZ=double.PositiveInfinity;
+            double maxX=double.NegativeInfinity,maxZ=double.NegativeInfinity;
+            bool found=false;
+
+            // Sample a 5x5 grid, not just the four corners: a wide lens at a shallow
+            // floor angle can put the horizon through the top of the viewport, where
+            // the corner rays do not meet the ground but nearby rays still see it.
+            for(int j=0;j<=4;j++)
+            for(int i=0;i<=4;i++)
+            {
+                Vector2 screen=new Vector2(Screen.width*(i*.25f),Screen.height*(j*.25f));
+                Vector2 hit;
+                if(!rig.TryGetGroundPoint(screen,out hit))continue;
+                Vector3 groundPoint=new Vector3(hit.x,0f,hit.y);
+                if(Vector3.Distance(sceneCamera.transform.position,groundPoint)>sceneCamera.farClipPlane)continue;
+                minX=Math.Min(minX,hit.x);minZ=Math.Min(minZ,hit.y);
+                maxX=Math.Max(maxX,hit.x);maxZ=Math.Max(maxZ,hit.y);
+                found=true;
+            }
+            return found && StoneFloorViewTracking.TryGetCellBounds(
+                minX,minZ,maxX,maxZ,GameWorld.X0,GameWorld.Z0,
+                GameWorld.MAP_W,GameWorld.MAP_H,8,out x0,out z0,out x1,out z1);
+        }
+
+        void RememberView(int cx,int cz,int radius)
+        {
+            lastX=cx;lastZ=cz;lastRadius=radius;lastCover=world.COVER;
+            lastDepthVersion=world.DepthVersion;lastWallPitch=rig.wallPitch;
+            lastFloorPitch=rig.pitch;lastDistance=rig.dist;
+            lastFieldOfView=sceneCamera!=null?sceneCamera.fieldOfView:float.NaN;
+            lastScreenWidth=Screen.width;lastScreenHeight=Screen.height;
+        }
+
         void LateUpdate()
         {
             if (world == null || rig == null || mesh == null) return;
             int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
-            int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
+            int radius = FallbackRadius();
             bool coverChanged = lastCover != world.COVER;
             bool moved = StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ);
-            bool wallAngleChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch);
+            bool cameraChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch)
+                || !Mathf.Approximately(lastFloorPitch, rig.pitch)
+                || !Mathf.Approximately(lastDistance, rig.dist)
+                || (sceneCamera!=null&&!Mathf.Approximately(lastFieldOfView,sceneCamera.fieldOfView))
+                || lastScreenWidth!=Screen.width || lastScreenHeight!=Screen.height;
             bool depthChanged = lastDepthVersion != world.DepthVersion;
-            if (coverChanged || moved || radius != lastRadius || wallAngleChanged || depthChanged) Refresh(true);
+            if (coverChanged || moved || radius != lastRadius || cameraChanged || depthChanged) Refresh(true);
         }
 
         public void Refresh(bool force)
         {
             if (world == null || rig == null || mesh == null) return;
             if (surface != null) surface.SetActive(!world.COVER);
+            int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
+            int radius = FallbackRadius();
             if (world.COVER)
             {
-                lastCover = true;
-                lastDepthVersion = world.DepthVersion;
+                RememberView(cx,cz,radius);
                 return;
             }
-            int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
-            int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
-            int x0 = Mathf.Max(GameWorld.X0, cx - radius), x1 = Mathf.Min(GameWorld.X0 + GameWorld.MAP_W - 1, cx + radius);
-            int z0 = Mathf.Max(GameWorld.Z0, cz - radius), z1 = Mathf.Min(GameWorld.Z0 + GameWorld.MAP_H - 1, cz + radius);
+
+            int x0,z0,x1,z1;
+            if(!TryGetViewportCellBounds(out x0,out z0,out x1,out z1))
+            {
+                x0=Mathf.Max(GameWorld.X0,cx-radius);
+                x1=Mathf.Min(GameWorld.X0+GameWorld.MAP_W-1,cx+radius);
+                z0=Mathf.Max(GameWorld.Z0,cz-radius);
+                z1=Mathf.Min(GameWorld.Z0+GameWorld.MAP_H-1,cz+radius);
+            }
             var vertices = new List<Vector3>(Mathf.Max(1024, (x1-x0+1)*(z1-z0+1)*8));
             var uvs = new List<Vector2>(vertices.Capacity);
             var colors = new List<Color>(vertices.Capacity);
@@ -190,9 +246,7 @@ namespace TiltedKnight.MapPreview
             mesh.SetTriangles(triangles, 0, true);
             mesh.RecalculateBounds();
             surface.SetActive(true);
-            lastX = cx; lastZ = cz; lastRadius = radius; lastCover = false;
-            lastWallPitch = rig.wallPitch;
-            lastDepthVersion = world.DepthVersion;
+            RememberView(cx,cz,radius);
         }
 
         int FloorTile(int x, int z)
