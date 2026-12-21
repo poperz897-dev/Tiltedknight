@@ -250,8 +250,11 @@ namespace TiltedKnight.MapPreview
 
         bool EnsureInit()
         {
-            if (inited) return true;
+            // The static ForestGround data can be reset independently of this
+            // component (for example after an editor/domain reload). Never trust
+            // the instance flag unless the shared data is still initialized.
             if (ForestGround.IsReady) { inited = true; failed = false; return true; }
+            inited = false;
             if (failed) return false;
             // Scene builders assign TextAssets immediately after AddComponent(), but
             // Unity invokes Awake before those assignments. Treat null as pending, not fatal.
@@ -345,6 +348,9 @@ namespace TiltedKnight.MapPreview
 
         IEnumerator Paint(float cx, float cz)
         {
+            // A coroutine can outlive a domain/static reset. Revalidate immediately
+            // before sampling so it cannot spam ForestGround.Init exceptions.
+            if (!EnsureInit()) { job = null; yield break; }
             int n = windowTiles * pixelsPerTile;
             float x0 = Mathf.Round(cx - windowTiles * 0.5f), z0 = Mathf.Round(cz - windowTiles * 0.5f);
             if (tex == null || tex.width != n) { tex = new Texture2D(n, n, TextureFormat.RGBA32, false); tex.wrapMode = TextureWrapMode.Clamp; tex.filterMode = FilterMode.Bilinear; }
