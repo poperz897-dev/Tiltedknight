@@ -209,7 +209,8 @@ namespace TiltedKnight.MapPreview
                     if (blackAndWhite && blackAndWhiteMaterial != null)
                     {
                         AddSolidQuad(vertices, uvs, colors, triangles, top0, top1, top2, top3, Color.black);
-                        AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3, .018f);
+                        float outlineWidth = PixelOutlineWidth(x + .5f, y, z + .5f);
+                        AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3, outlineWidth);
                     }
                     else
                     {
@@ -257,7 +258,9 @@ namespace TiltedKnight.MapPreview
                             if (blackAndWhite && blackAndWhiteMaterial != null)
                             {
                                 AddSolidQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, Color.black);
-                                AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3, .018f);
+                                float outlineWidth = PixelOutlineWidth((a.x + b.x) * .5f,
+                                    -k - .5f, (a.z + b.z) * .5f);
+                                AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3, outlineWidth);
                                 int monochromeOre = world.OreAt(x, z, k);
                                 if (monochromeOre > 0)
                                     AddSideNuggets(vertices, uvs, colors, triangles, a, b, k, side);
@@ -309,6 +312,18 @@ namespace TiltedKnight.MapPreview
             for (int i = 0; i < 4; i++) { uv.Add(Vector2.zero); col.Add(colour); }
             tri.Add(start); tri.Add(start + 1); tri.Add(start + 2);
             tri.Add(start); tri.Add(start + 2); tri.Add(start + 3);
+        }
+
+        float PixelOutlineWidth(float x, float y, float z)
+        {
+            if (rig == null) return .018f;
+            const float probe = .1f;
+            Vector3 a = rig.ProjectWorldToScreen(new Vector3(x, y, z), 0f);
+            Vector3 b = rig.ProjectWorldToScreen(new Vector3(x + probe, y, z), 0f);
+            float pixelsPerWorld = Vector2.Distance(new Vector2(a.x, a.y), new Vector2(b.x, b.y)) / probe;
+            if (pixelsPerWorld <= .0001f || float.IsNaN(pixelsPerWorld) || float.IsInfinity(pixelsPerWorld))
+                return .018f;
+            return Mathf.Clamp(1f / pixelsPerWorld, .001f, .15f);
         }
 
         // WebPreview's poly() outlines every visible floor cell in one screen pixel.
