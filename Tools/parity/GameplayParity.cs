@@ -1,8 +1,47 @@
 using System; using System.IO; using System.Text; using System.Globalization; using System.Linq;
 using TiltedKnight.Gameplay;
 class GameplayParity {
+  static void RequireVersionBump(GameWorld world, long before, string operation) {
+    if (world.DepthVersion <= before)
+      throw new Exception("DepthVersion did not advance after " + operation);
+  }
+  static void CheckDepthVersionMutations() {
+    var probe = new GameWorld();
+    if (probe.DepthVersion <= 0) throw new Exception("GenDepths did not initialise DepthVersion");
+
+    long before = probe.DepthVersion;
+    probe.SetCover(false);
+    RequireVersionBump(probe, before, "SetCover(false)");
+    before = probe.DepthVersion;
+    probe.SetCover(false);
+    if (probe.DepthVersion != before) throw new Exception("No-op SetCover changed DepthVersion");
+
+    probe.plX = 0.5; probe.plZ = 0.5;
+    before = probe.DepthVersion;
+    if (!probe.Dig(0, 1, 1)) throw new Exception("DepthVersion probe could not dig test cell");
+    RequireVersionBump(probe, before, "Dig");
+    before = probe.DepthVersion;
+    if (!probe.Dig(2, 1, 1)) throw new Exception("DepthVersion probe could not fill test cell");
+    RequireVersionBump(probe, before, "Fill");
+
+    before = probe.DepthVersion;
+    probe.AddWall(2, 2, 1, 1, 2, "DepthVersion probe wall", true);
+    RequireVersionBump(probe, before, "AddWall/Flatten");
+
+    before = probe.DepthVersion;
+    probe.Regenerate();
+    RequireVersionBump(probe, before, "Regenerate/GenDepths");
+
+    before = probe.DepthVersion;
+    probe.SetCover(true);
+    RequireVersionBump(probe, before, "SetCover(true)");
+    before = probe.DepthVersion;
+    probe.SetCover(false);
+    RequireVersionBump(probe, before, "restore cover/Flatten");
+  }
   static string Inv(GameWorld g){ return "{"+string.Join(",", new[]{"Flagstone","Rubble","Stone","Bedrock","Coal","Iron","Gold"}.Select(k=>"\""+k+"\":"+g.inv[k]))+"}"; }
   static void Main(string[] a){
+    CheckDepthVersionMutations();
     var o=new StringBuilder(); var g=new GameWorld(); var inv=CultureInfo.InvariantCulture;
     for(int x=-320;x<320;x+=7)for(int z=-320;z<320;z+=5) o.Append("D "+x+" "+z+" "+g.DemoDepth(x,z)+" "+g.OreAt(x,z,1)+" "+g.OreAt(x,z,2)+" "+g.OreAt(x,z,3)+"\n");
     g.SetCover(false); g.plX=-10.3; g.plZ=3.4;
