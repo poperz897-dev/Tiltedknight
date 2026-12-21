@@ -673,9 +673,12 @@ namespace TiltedKnight.MapPreview
 
             if (follow == null)
             {
-                float speed = 14f * (dist / 36f) * (Input.GetKey(KeyCode.LeftShift) ? 3f : 1f);
+                // WebPreview's player movement uses SPEED=4 world units/second and
+                // normalizes diagonal input. In the playerless editor port this same
+                // input navigates the camera target, independent of zoom.
                 Vector2 mv = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-                focus += mv * speed * Time.unscaledDeltaTime;
+                if (mv.sqrMagnitude > 1f) mv.Normalize();
+                focus += mv * 4f * Time.unscaledDeltaTime;
             }
 
             bool overMapUi = liveGround != null && liveGround.PointerOverMinimap(Input.mousePosition);
