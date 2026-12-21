@@ -172,6 +172,16 @@ def main() -> None:
         and "if (!sceneInBuild)" in migration
     ):
         errors.append("Existing generated map scenes must be enabled in Unity Build Settings during migration.")
+    scatter_restore = (
+        "sceneRig.shadowRoot != sceneShadowRoot" in migration
+        and "sceneScatter.shadowRoot=sceneShadowRoot" in migration
+        and "sceneScatter.shadowMaterial=runtimeShadowMaterial" in migration
+        and "sceneScatter.shadowMesh=runtimeShadowMesh" in migration
+        and "sceneScatter.tintMaterial=runtimeTintMaterial" in migration
+        and "GetPropTintMaterial()" in migration
+    )
+    if not scatter_restore:
+        errors.append("Existing generated map scenes must restore the complete runtime prop-scatter roots and materials.")
 
     print(f"Checked {low_count} low-tier tiles covering {width * height - missing_low}/{width * height} world cells "
           f"and {high_count} high-tier tiles covering {covered_hi}/{high_bounds_area} cells.")
