@@ -55,10 +55,14 @@ namespace TiltedKnight.MapPreview
                 wallAngle, pixelX, pixelY, pixelWidth, pixelHeight, worldX, worldY, worldZ);
             WorldScreenPoint wallBase = ProjectAt(focusX, focusZ, distance, fieldOfView,
                 wallAngle, pixelX, pixelY, pixelWidth, pixelHeight, worldX, groundY, worldZ);
+            // The browser's mixed P() projection returns screen X/Y only. For Unity hit
+            // ordering, keep the depth of the ground anchor: it is stable for the whole
+            // object and cannot cross behind the camera just because its wall-camera
+            // vertical displacement is large.
             return new WorldScreenPoint(
                 floorBase.x + wallPoint.x - wallBase.x,
                 floorBase.y + wallPoint.y - wallBase.y,
-                floorBase.depth + wallPoint.depth - wallBase.depth);
+                floorBase.depth);
         }
     }
 }
