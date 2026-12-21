@@ -26,6 +26,7 @@ namespace TiltedKnight.Gameplay
         struct Pick { public bool cell; public int cx, cz; public int wall; public Wall body; public int vi; public bool vox, box; public Debris deb; public Turret tur; }
 
         PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W; StoneFloorRenderer stoneFloor; GameObject bakedGround; bool lastCoverMode = true;
+        public GameWorld WorldState { get { return W; } }
         MapLiveGround liveGround;
         WorldPropScatter worldScatter;
         public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
