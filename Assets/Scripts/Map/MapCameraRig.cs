@@ -84,8 +84,10 @@ namespace TiltedKnight.MapPreview
             { propDragging = false; draggedProp = null; return true; }
             Vector2 ground;
             if (GroundUnderMouse(out ground))
+            {
                 float px = ground.x + propOffset.x, pz = ground.y + propOffset.y;
                 draggedProp.position = new Vector3(px, -(float)ForestGround.DipAt(px, pz), pz);
+            }
             return true;
         }
 
