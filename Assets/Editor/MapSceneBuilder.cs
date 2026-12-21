@@ -233,6 +233,7 @@ namespace TiltedKnight.EditorTools
                 var blades = camGo.AddComponent<GrassBladeRenderer>();
                 blades.plateBake = live.plateBake;
                 blades.refBake = live.refBake;
+                blades.bladeMeta = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Art/Extracted/Blades/blades_meta.json");
                 var lightMarks = new List<Sprite>();
                 var darkMarks = new List<Sprite>();
                 var clumps = new List<Sprite>();
