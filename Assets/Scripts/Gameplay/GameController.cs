@@ -329,7 +329,7 @@ namespace TiltedKnight.Gameplay
                 rig.dist = Sld("Distance", rig.dist, 16f, 150f, "0");
                 if (!Mathf.Approximately(oldPitch, newPitch)) rig.SetFloorPitch(newPitch);
                 if (GUILayout.Button("Reset view to project values"))
-                { rig.pitch = 44f; rig.dist = 36f; cam.fieldOfView = 22f; rig.Apply(); }
+                { rig.SetFloorPitch(44f); rig.dist = 36f; cam.fieldOfView = 22f; rig.Apply(); }
             }
 
             GUILayout.Space(6); GUILayout.Label("Old stone floor settings");
