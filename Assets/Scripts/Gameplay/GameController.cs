@@ -469,7 +469,8 @@ namespace TiltedKnight.Gameplay
             }
             GUILayout.Space(6); GUILayout.Label("Painted ground");
             var pgGround = TiltedKnight.World.ForestGround;
-            int pgLook = GUILayout.Toolbar(pgGround.LookPreset, new[] { "Forest reference", "Forest", "Desert", "Night" });
+            int previousLook = pgGround.LookPreset;
+            int pgLook = GUILayout.Toolbar(previousLook, new[] { "Forest reference", "Forest", "Desert", "Night" });
             GUILayout.BeginHorizontal();
             GUILayout.Label("Base colour", GUILayout.Width(90));
             string pgBase = GUILayout.TextField(pgGround.BaseColorHex);
@@ -482,19 +483,27 @@ namespace TiltedKnight.Gameplay
             GUILayout.Label("Dirt colour", GUILayout.Width(90));
             string pgDirt = GUILayout.TextField(pgGround.DirtColorHex);
             GUILayout.EndHorizontal();
+            if (pgLook != previousLook)
+            {
+                if (pgLook == 0 || pgLook == 1) { pgBase = "#3d7a5c"; pgClearing = "#67a866"; pgDirt = "#8a7350"; }
+                else if (pgLook == 2) { pgBase = "#e0914e"; pgClearing = "#f2b469"; pgDirt = "#b4603c"; }
+                else { pgBase = "#24505a"; pgClearing = "#3a7a72"; pgDirt = "#4d5470"; }
+            }
             float pgGreen = Sld("Clearing amount", (float)pgGround.GreenAmount, 0f, 1f, "0.00");
             int pgSeed = Step("Paint seed", TiltedKnight.World.BiomeWorld.Seed, -99999, 99999);
+            bool resetPaint = false;
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("New painting")) pgSeed = UnityEngine.Random.Range(1, 10000);
             if (GUILayout.Button("Reset look"))
             {
                 pgGround.ResetPaintSettings();
+                resetPaint = true;
                 if (liveGround != null) liveGround.RequestRepaint();
             }
             GUILayout.EndHorizontal();
-            if (pgLook != pgGround.LookPreset || pgBase != pgGround.BaseColorHex
+            if (!resetPaint && (pgLook != pgGround.LookPreset || pgBase != pgGround.BaseColorHex
                 || pgClearing != pgGround.ClearingColorHex || pgDirt != pgGround.DirtColorHex
-                || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed)
+                || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed))
             {
                 pgGround.ApplyPaintSettings(pgLook, pgBase, pgClearing, pgDirt, pgGreen, pgSeed);
             }
@@ -502,7 +511,7 @@ namespace TiltedKnight.Gameplay
             {
                 if (liveGround != null) liveGround.RequestRepaint();
             }
-            GUILayout.Label("Preview shows the current camera area. Ground speckles and brush strokes remain from the baked map.");
+            GUILayout.Label("Preview follows the camera. Baked speckles and brush marks remain visible outside the colour preview.");
 
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");

@@ -43,6 +43,7 @@ namespace TiltedKnight.MapPreview
         };
         Texture2D minimap, whitePixel, playerMarker;
         bool minimapDragging;
+        bool repaintPending;
         Rect MinimapRect { get { return new Rect(12f, Screen.height-MiniSize-12f, MiniSize, MiniSize); } }
 
         void Awake()
@@ -108,9 +109,11 @@ namespace TiltedKnight.MapPreview
 
         public void RequestRepaint()
         {
-            if (rig == null || job != null || !EnsureInit()) return;
+            if (rig == null || !EnsureInit()) return;
             if (layer == null) layer = MakeLayer();
             layer.SetActive(true);
+            if (job != null) { repaintPending = true; return; }
+            repaintPending = false;
             job = StartCoroutine(Paint(rig.focus.x, rig.focus.y - rig.lookZ));
         }
 
@@ -241,12 +244,15 @@ namespace TiltedKnight.MapPreview
             bool patchMoved = !float.IsNaN(lastPaintX)
                 && (Mathf.Abs(cx - lastPaintX) > windowTiles * .25f
                     || Mathf.Abs(cz - lastPaintZ) > windowTiles * .25f);
+            bool snowChanged = !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp);
+            if (layer != null && layer.activeSelf && (settingsChanged || seedChanged || patchMoved || snowChanged))
+                repaintPending = true;
             // Browser ground chunks stream around the current view. Keep the live patch
             // centred on the camera/player rather than at its original L-key position.
             if (layer != null && layer.activeSelf && job == null
-                && (settingsChanged || seedChanged || patchMoved
-                    || !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp)))
+                && (repaintPending || patchMoved || snowChanged))
             {
+                repaintPending = false;
                 if (EnsureInit()) job = StartCoroutine(Paint(cx, cz));
                 return;
             }
