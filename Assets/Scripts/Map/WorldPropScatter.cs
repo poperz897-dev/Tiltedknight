@@ -240,7 +240,7 @@ namespace TiltedKnight.MapPreview
             {
                 if (player != null && player.isActiveAndEnabled && player.gameObject.activeInHierarchy)
                     return player.Position;
-                return rig != null ? rig.spawn : new Vector2(.5f, .5f);
+                return rig != null ? rig.NavigationPosition : new Vector2(.5f, .5f);
             }
         }
 
