@@ -676,16 +676,15 @@ namespace TiltedKnight.EditorTools
                 rig.spawn = new Vector2(data.spawn.x, data.spawn.z);
                 rig.grove = new Vector2(data.show.x, data.show.z);
 
-                // Player: the web game's player (logical point + black ring / white pole marker, P toggles it) driving GameWorld; the camera follows it
-                var playerGo = new GameObject("Player");
-                var player = playerGo.AddComponent<TiltedKnight.Gameplay.PlayerController>();
-                rig.follow = player;
-                playerGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
+                // No playable player exists in this port stage. Keep the camera and
+                // map editor independent; player-follow can be enabled when gameplay is added.
+                rig.follow = null;
+                camGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
                 rig.Apply();
 
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
                 worldScatter.tintMaterial=propTintMaterial;
-                worldScatter.Initialize(rig, player, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
+                worldScatter.Initialize(rig, null, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
