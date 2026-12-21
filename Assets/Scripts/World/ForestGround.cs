@@ -637,22 +637,5 @@ namespace TiltedKnight.World
             return SampleColor(wx,wz).ToArray();
         }
 
-        {
-            if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
-            if (LookPreset != 0) return LegacyGroundColor(wx, wz);
-            int s = Seed;
-            var c0 = ColorProc(wx, wz);
-            var P0 = PlateAt(wx - ShowX, wz - ShowZ); double vv = P0[3];
-            if (vv <= 0) return Hillshade(c0, wx, wz);
-            double so = P0[4]; var c = C(P0[0], P0[1], P0[2]);
-            double n1 = V(wx * .45 + 3.3, wz * .45 - 7.1, s + 71) - .5, n2 = V(wx * 1.5 - 2, wz * 1.5 + 5, s + 72) - .5;
-            if (so > .2) { double k = so * (n1 * 26 + n2 * 12); c = C(c[0] + k * 1.0, c[1] + k * .85, c[2] + k * .6); }
-            else
-            {
-                double n3 = V(wx * 3.4 + 1.7, wz * 3.4 - 4.2, s + 73) - .5, n4 = V(wx * 7.5 - 5, wz * 7.5 + 2, s + 74) - .5, k = n1 * 10 + n2 * 8 + n3 * 15 + n4 * 9;
-                c = C(c[0] + k * .7, c[1] + k, c[2] + k * .45);
-            }
-            return Hillshade(vv >= 1 ? c : Mix(c0, c, vv), wx, wz);
-        }
     }
 }
