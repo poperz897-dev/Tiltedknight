@@ -44,6 +44,7 @@ namespace TiltedKnight.Gameplay
 
         // JS state: tool, hud, wType, orient, nw{w,d,h}, nwCol, sel
         Tool tool = Tool.Mine; OutlineMode outlineMode = OutlineMode.Off; bool hud = true, menuOpen = true;
+        bool blackAndWhiteFloor;
         bool pillarType = false, sideFacing = false;
         int nwW = 3, nwD = 1, nwH = 3; string nwCol = "#c99b5e";
         int sel = 0;
@@ -124,6 +125,7 @@ namespace TiltedKnight.Gameplay
             if (tileAtlas == null) tileAtlas = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png");
 #endif
             stoneFloor.atlas = tileAtlas;
+            stoneFloor.blackAndWhite = blackAndWhiteFloor;
             var go = new GameObject("Walls"); walls = go.AddComponent<WallRenderer>(); walls.world = W;
             var cg = new GameObject("Crumbled walls + debris"); cg.AddComponent<CrumbleRenderer>().world = W;
             var tg = new GameObject("Turrets"); var tr = tg.AddComponent<TurretRenderer>(); tr.world = W; tr.cam = cam;
@@ -994,6 +996,14 @@ namespace TiltedKnight.Gameplay
 
             GUILayout.Space(6); GUILayout.Label("Old stone floor settings");
             GUILayout.Label("Changing these regenerates the original diggable floor and resets mined cells.");
+            int floorStyle = GUILayout.Toolbar(blackAndWhiteFloor ? 1 : 0,
+                new[] { "TiltedKnight stone", "Black & white" });
+            bool nextBlackAndWhite = floorStyle == 1;
+            if (nextBlackAndWhite != blackAndWhiteFloor)
+            {
+                blackAndWhiteFloor = nextBlackAndWhite;
+                if (stoneFloor != null) stoneFloor.SetBlackAndWhite(blackAndWhiteFloor);
+            }
             double oldPit = W.PIT_AMOUNT, oldNoise = W.NOISE_SCALE, oldFlat = W.FLAT_RADIUS;
             W.PIT_AMOUNT = Sld("Pit amount", (float)W.PIT_AMOUNT, 0f, 1f, "0.00");
             W.NOISE_SCALE = Sld("Noise scale", (float)W.NOISE_SCALE, .02f, .2f, "0.00");
