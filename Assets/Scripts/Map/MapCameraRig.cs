@@ -173,33 +173,20 @@ namespace TiltedKnight.MapPreview
             UpdateProjectionMatrices();
         }
 
-        Vector3 ProjectAtPitch(Vector3 world, float angle)
-        {
-            float a = angle * Mathf.Deg2Rad;
-            float sn = Mathf.Sin(a), cs = Mathf.Cos(a);
-            Vector3 cp = new Vector3(focus.x, sn * dist, focus.y - cs * dist);
-            float dy = world.y - cp.y, dz = world.z - cp.z;
-            float depth = Mathf.Max(0.3f, -dy * sn + dz * cs);
-            float vertical = dy * cs + dz * sn;
-            float focal = (cam.pixelRect.height * 0.5f) / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f);
-            Rect r = cam.pixelRect;
-            return new Vector3(r.xMin + r.width * 0.5f + (world.x - cp.x) * focal / depth,
-                r.yMin + r.height * 0.5f + vertical * focal / depth, depth);
-        }
-
+        /// <summary>
+        /// Project exactly like WebPreview's P(x,y,z): the floor-camera point at
+        /// the object's ground anchor plus the wall-camera vertical displacement.
+        /// Screen coordinates use Unity's bottom-left origin, matching Input.mousePosition.
+        /// </summary>
         public Vector3 ProjectWorldToScreen(Vector3 world, float groundY = 0f)
         {
             if (cam == null) cam = GetComponent<Camera>();
-            Vector3 floorPoint = cam.WorldToScreenPoint(world);
-            if (linkFloorWall || Mathf.Abs(wallPitch - pitch) < 0.001f)
-                return floorPoint;
-            Vector3 ground = new Vector3(world.x, groundY, world.z);
-            Vector3 floorGround = cam.WorldToScreenPoint(ground);
-            if (Mathf.Abs(world.y - groundY) < 0.000001f) return floorGround;
-            Vector3 wallPoint = ProjectAtPitch(world, wallPitch);
-            Vector3 wallGround = ProjectAtPitch(ground, wallPitch);
-            return new Vector3(floorGround.x + wallPoint.x - wallGround.x,
-                floorGround.y + wallPoint.y - wallGround.y, floorGround.z + wallPoint.z - wallGround.z);
+            Rect r = cam.pixelRect;
+            WorldScreenPoint p = WorldProjectionMath.Project(
+                focus.x, focus.y, dist, cam.fieldOfView, pitch, wallPitch, linkFloorWall,
+                r.xMin, r.yMin, r.width, r.height,
+                world.x, world.y, world.z, groundY);
+            return new Vector3((float)p.x, (float)p.y, (float)p.depth);
         }
 
         bool hiOn = true;

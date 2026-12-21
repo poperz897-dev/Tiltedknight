@@ -55,3 +55,8 @@ jobs:
         run: bash Tools/parity/run_ground_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
+
+      - name: Compare browser and Unity camera projection
+        run: bash Tools/parity/run_projection_parity.sh
+        env:
+          NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
