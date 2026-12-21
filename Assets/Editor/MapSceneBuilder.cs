@@ -722,6 +722,75 @@ namespace TiltedKnight.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
+        static Dictionary<string,Sprite> ValidateMapInputs(MapData data)
+        {
+            if (data == null) throw new InvalidOperationException("WorldProps.json could not be parsed.");
+            if (data.map == null || data.cam == null || data.spawn == null || data.show == null
+                || data.types == null || data.props == null || data.tiers == null || data.jumps == null)
+                throw new InvalidOperationException("WorldProps.json is missing a required map, camera, spawn, show, types, props, tiers or jumps section.");
+            if (data.tiers.Length == 0 || data.types.Length == 0 || data.props.Length == 0)
+                throw new InvalidOperationException("WorldProps.json contains an empty ground, prop-type or placement list.");
+
+            var sprites = new Dictionary<string,Sprite>(data.types.Length);
+            var types = new Dictionary<string,PropType>(data.types.Length);
+            foreach (var type in data.types)
+            {
+                if (type == null || string.IsNullOrEmpty(type.id))
+                    throw new InvalidOperationException("WorldProps.json contains a prop type with no id.");
+                if (type.w <= 0 || type.h <= 0 || type.ay < 0f || type.ay > 1f)
+                    throw new InvalidOperationException("Invalid dimensions or ground anchor for prop type '" + type.id + "'.");
+                if (types.ContainsKey(type.id))
+                    throw new InvalidOperationException("WorldProps.json contains duplicate prop type '" + type.id + "'.");
+
+                types.Add(type.id,type);
+                Sprite sprite = LoadPropSprite(type.id,type.ay);
+                if (sprite == null)
+                    throw new InvalidOperationException("Missing source image for prop type '" + type.id
+                        + "'. Expected Assets/Art/props, Assets/Art/world/cutouts or Assets/MapBake/Props.");
+
+                if (Mathf.Abs(sprite.rect.width - type.w) > .01f
+                    || Mathf.Abs(sprite.rect.height - type.h) > .01f)
+                    throw new InvalidOperationException("Prop source dimensions do not match WorldProps.json for '"
+                        + type.id + "': expected " + type.w + "x" + type.h + ", imported "
+                        + sprite.rect.width + "x" + sprite.rect.height + ".");
+
+                sprites.Add(type.id,sprite);
+            }
+
+            int placementIndex = 0;
+            foreach (var prop in data.props)
+            {
+                if (prop == null || string.IsNullOrEmpty(prop.t))
+                    throw new InvalidOperationException("WorldProps.json contains an empty prop placement at index " + placementIndex + ".");
+                if (!types.ContainsKey(prop.t))
+                    throw new InvalidOperationException("Prop placement " + placementIndex
+                        + " references missing type '" + prop.t + "'.");
+                placementIndex++;
+            }
+
+            int groundFiles = 0;
+            foreach (var tier in data.tiers)
+            {
+                if (tier == null || string.IsNullOrEmpty(tier.name) || tier.files == null)
+                    throw new InvalidOperationException("WorldProps.json contains an invalid ground tier.");
+                foreach (var file in tier.files)
+                {
+                    if (file == null || string.IsNullOrEmpty(file.file) || file.size <= 0f)
+                        throw new InvalidOperationException("Ground tier '" + tier.name + "' contains an invalid tile record.");
+                    string path = Root + "/Ground/" + file.file;
+                    if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) == null)
+                        throw new InvalidOperationException("Missing required ground image '" + path + "'.");
+                    groundFiles++;
+                }
+            }
+            if (groundFiles == 0)
+                throw new InvalidOperationException("WorldProps.json contains no ground image files.");
+
+            Debug.Log("[TiltedKnight] Map input preflight passed: " + groundFiles + " ground images, "
+                + sprites.Count + " prop source images and " + placementIndex + " placements.");
+            return sprites;
+        }
+
         static void Build(bool interactive)
         {
             try
@@ -743,6 +812,11 @@ namespace TiltedKnight.EditorTools
                 AssetDatabase.ImportAsset(Root, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
 
                 var data = JsonUtility.FromJson<MapData>(File.ReadAllText(Path.Combine(ProjectRoot, Root + "/WorldProps.json")));
+                // Resolve and validate every referenced image before replacing the open scene.
+                // A missing tile, missing prop or mismatched sprite canvas must stop the build
+                // rather than leave a partially populated map that looks like a rendering crop.
+                Dictionary<string,Sprite> sourceSprites = ValidateMapInputs(data);
+
                 var plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
                 var refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
                 if (plateBake != null && refBake != null)
@@ -794,7 +868,6 @@ namespace TiltedKnight.EditorTools
                 EditorUtility.DisplayProgressBar("Tilted Knight map", "Props...", 0.6f);
                 var types = new Dictionary<string, PropType>();
                 foreach (var t in data.types) types[t.id] = t;
-                var sprites = new Dictionary<string, Sprite>();
                 var propsRoot = new GameObject("Props").transform;
                 var shadowRoot = new GameObject("ContactShadows").transform;
                 var shadowMat = GetMat(Root + "/Materials/ShadowBlob.mat", ShadowTexture(), "TiltedKnight/ProjectTransparentTexture");
@@ -803,13 +876,13 @@ namespace TiltedKnight.EditorTools
                 {
                     PropType ty;
                     Sprite sp;
-                    if (!types.TryGetValue(p.t, out ty)) { skipped++; continue; }
-                    if (!sprites.TryGetValue(p.t, out sp))
+                    if (!types.TryGetValue(p.t, out ty)
+                        || !sourceSprites.TryGetValue(p.t, out sp) || sp == null)
                     {
-                        sp = LoadPropSprite(p.t, ty.ay);
-                        sprites[p.t] = sp;
+                        // ValidateMapInputs() checks all records before NewScene(), so
+                        // this is a defensive guard against data changing mid-build.
+                        throw new InvalidOperationException("Validated prop source disappeared for '" + p.t + "'.");
                     }
-                    if (sp == null) { skipped++; continue; }
 
                     var go = new GameObject(p.t);
                     go.transform.SetParent(propsRoot, false);
