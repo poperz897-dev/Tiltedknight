@@ -234,6 +234,17 @@ namespace TiltedKnight.MapPreview
         public int seed=1;
         public int placedCount { get; private set; }
 
+        bool PaintedGroundActive
+        {
+            get
+            {
+                if (rig != null) return rig.PaintedGroundActive;
+                if (player != null && player.isActiveAndEnabled && player.gameObject.activeInHierarchy)
+                    return player.World.COVER;
+                return true;
+            }
+        }
+
         Vector2 PlayerPosition
         {
             get
@@ -574,7 +585,7 @@ namespace TiltedKnight.MapPreview
             }
 
             if (shadowByProp.Count == 0) return;
-            bool cover = player == null || player.World == null || player.World.COVER;
+            bool cover = PaintedGroundActive;
             foreach (var pair in shadowByProp)
             {
                 Transform prop = pair.Key, shadow = pair.Value;
