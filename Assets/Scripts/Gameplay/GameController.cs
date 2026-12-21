@@ -254,19 +254,45 @@ namespace TiltedKnight.Gameplay
             if (eye.y > h) FaceGrid(new Vector3(x0, h + 0.01f, z0), Vector3.right, Vector3.forward, w, d);
         }
 
-        void DrawVisibleHotVoxel(Wall body, int ix, int iy, int iz, float size, Vector3 eye)
+        // Draw only exposed, camera-facing voxel faces. The browser's drawVox() computes
+        // this neighbour mask before calling cube(); doing the same here avoids outlining
+        // hidden internal faces and keeps All/At hit consistent on damaged walls.
+        void DrawVisibleVoxel(Wall body, int ix, int iy, int iz, float size, int hiddenFaces, Vector3 eye)
         {
             float x = (float)body.x + ix * size, y = iy * size, z = (float)body.z + iz * size;
             float x1 = x + size, y1 = y + size, z1 = z + size;
             Vector3 a = new Vector3(x, y, z), b = new Vector3(x1, y, z);
-            Vector3 c = new Vector3(x1, y, z1), d = new Vector3(x, y, z1);
+            Vector3 d = new Vector3(x, y, z1), cc = new Vector3(x1, y, z1);
             Vector3 e = a + Vector3.up * size, f = b + Vector3.up * size;
-            Vector3 g = c + Vector3.up * size, h = d + Vector3.up * size;
-            if (eye.z < z) { Seg(a, b, false); Seg(b, f, false); Seg(f, e, false); Seg(e, a, false); }
-            if (eye.z > z1) { Seg(d, c, false); Seg(c, g, false); Seg(g, h, false); Seg(h, d, false); }
-            if (eye.x < x) { Seg(a, d, false); Seg(d, h, false); Seg(h, e, false); Seg(e, a, false); }
-            if (eye.x > x1) { Seg(b, c, false); Seg(c, g, false); Seg(g, f, false); Seg(f, b, false); }
-            if (eye.y > y1) { Seg(e, f, false); Seg(f, g, false); Seg(g, h, false); Seg(h, e, false); }
+            Vector3 h = d + Vector3.up * size, g = cc + Vector3.up * size;
+            if ((hiddenFaces & 1) == 0 && eye.z < z) { Seg(a, b, false); Seg(b, f, false); Seg(f, e, false); Seg(e, a, false); }
+            if ((hiddenFaces & 2) == 0 && eye.z > z1) { Seg(d, cc, false); Seg(cc, g, false); Seg(g, h, false); Seg(h, d, false); }
+            if ((hiddenFaces & 4) == 0 && eye.x < x) { Seg(a, d, false); Seg(d, h, false); Seg(h, e, false); Seg(e, a, false); }
+            if ((hiddenFaces & 8) == 0 && eye.x > x1) { Seg(b, cc, false); Seg(cc, g, false); Seg(g, f, false); Seg(f, b, false); }
+            if ((hiddenFaces & 16) == 0 && eye.y > y1) { Seg(e, f, false); Seg(f, g, false); Seg(g, h, false); Seg(h, e, false); }
+        }
+
+        void DrawVoxelOutlines(Wall body, bool hotOnly, Vector3 eye)
+        {
+            var vox = body.vox;
+            if (vox == null || vox.hot == null || vox.alive == null || vox.k <= 0 ||
+                vox.nx <= 0 || vox.ny <= 0 || vox.nz <= 0) return;
+            int stride = vox.nx * vox.ny;
+            int count = Mathf.Min(vox.alive.Length, Mathf.Min(vox.hot.Length, vox.nx * vox.ny * vox.nz));
+            float size = 1f / vox.k;
+            for (int i = 0; i < count; i++)
+            {
+                if (vox.alive[i] == 0 || (hotOnly && vox.hot[i] == 0)) continue;
+                int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
+                int hidden = 0;
+                if (iz > 0 && vox.alive[i - stride] != 0) hidden |= 1;
+                if (iz + 1 < vox.nz && i + stride < count && vox.alive[i + stride] != 0) hidden |= 2;
+                if (ix > 0 && vox.alive[i - 1] != 0) hidden |= 4;
+                if (ix + 1 < vox.nx && i + 1 < count && vox.alive[i + 1] != 0) hidden |= 8;
+                if (iy + 1 < vox.ny && i + vox.nx < count && vox.alive[i + vox.nx] != 0) hidden |= 16;
+                if (hidden == 31) continue;
+                DrawVisibleVoxel(body, ix, iy, iz, size, hidden, eye);
+            }
         }
 
         void OnRenderObject()
@@ -290,34 +316,13 @@ namespace TiltedKnight.Gameplay
                 foreach (var wall in W.walls)
                     foreach (var body in W.Bodies(wall))
                         if (body.vox == null) DrawVisibleBodyFaces(body, outlineEye);
-                        else
-                        {
-                            var vox = body.vox;
-                            if (vox.hot == null || vox.alive == null) continue;
-                            int stride = vox.nx * vox.ny;
-                            for (int i = 0; i < vox.hot.Length; i++)
-                            {
-                                if (vox.hot[i] == 0 || vox.alive[i] == 0) continue;
-                                int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
-                                DrawVisibleHotVoxel(body, ix, iy, iz, 1f / vox.k, outlineEye);
-                            }
-                        }
+                        else DrawVoxelOutlines(body, false, outlineEye);
             }
             else if (outlineMode == OutlineMode.Hit)
             {
                 foreach (var wall in W.walls)
                     foreach (var body in W.Bodies(wall))
-                    {
-                        var vox = body.vox;
-                        if (vox == null || vox.hot == null) continue;
-                        int stride = vox.nx * vox.ny;
-                        for (int i = 0; i < vox.hot.Length; i++)
-                        {
-                            if (vox.hot[i] == 0 || vox.alive[i] == 0) continue;
-                            int ix = i % vox.nx, iy = (i / vox.nx) % vox.ny, iz = i / stride;
-                            DrawVisibleHotVoxel(body, ix, iy, iz, 1f / vox.k, outlineEye);
-                        }
-                    }
+                        if (body.vox != null) DrawVoxelOutlines(body, true, outlineEye);
             }
             var s = Sel();
             if (tool == Tool.Walls && s != null) Box((float)s.x, (float)s.z, (float)s.w, (float)s.d, (float)s.h, true);   // dashed selection box
