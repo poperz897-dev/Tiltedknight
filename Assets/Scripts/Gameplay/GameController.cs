@@ -241,6 +241,7 @@ namespace TiltedKnight.Gameplay
 
         void OnDestroy()
         {
+            if (playerMarkerRoot != null) Destroy(playerMarkerRoot);
             if (playerMarkerMesh != null) Destroy(playerMarkerMesh);
             if (playerMarkerBlack != null) Destroy(playerMarkerBlack);
             if (playerMarkerWhite != null) Destroy(playerMarkerWhite);
