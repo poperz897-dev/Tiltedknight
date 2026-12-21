@@ -5,8 +5,8 @@ This repo is now a **Unity project** (open the repo root in Unity Hub) with the 
 ## Open in Unity
 1. Unity Hub > Add > Add project from disk > select this folder (the one containing `Assets/`, `Packages/`, `ProjectSettings/`).
 2. `ProjectSettings/ProjectVersion.txt` asks for Unity 2022.3.62f1. If you have another version installed, pick it in the Hub dropdown (Unity will upgrade the project) or edit that file.
-3. Open any scene (an empty one is fine) and press Play. `Assets/Scripts/Demo/SnowDemo.cs` builds the camera and bakes a patch of the frozen biome with the painted-snow look. The slider top-left sets the snow height.
-4. After the first open, Unity creates `.meta` files next to every asset. Commit them (they are needed to keep references stable).
+3. Open the generated `Assets/Scenes/TK_Map.unity` scene and press Play. On first project import, the editor map builder creates this scene from the original map data. If it has not appeared, wait for Unity to finish importing, then run **Tilted Knight > Build MAP scene (rebuild)**.
+4. Do not press Play in an empty `Untitled` scene: the frozen-biome `SnowDemo` is an optional isolated test and no longer auto-launches.
 
 ## What is inside Assets/ (everything from the web preview is reachable from Unity)
 - `Art/`: all props, cutouts, ground sheets, mushrooms and the reference images (same sub-folders as the preview). Imported automatically as Sprites (`Editor/ArtImportSettings.cs`).
