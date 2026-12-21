@@ -53,6 +53,8 @@ namespace TiltedKnight.EditorTools
                 ti.filterMode = FilterMode.Bilinear;
                 ti.maxTextureSize = 2048;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
+                // The runtime prop picker samples the original sprite alpha, like browser propAt().
+                ti.isReadable = true;
                 var s = new TextureImporterSettings();
                 ti.ReadTextureSettings(s);
                 s.spriteAlignment = (int)SpriteAlignment.Custom;
