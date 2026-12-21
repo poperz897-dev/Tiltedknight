@@ -48,7 +48,12 @@ float4 TK_ProjectClip(float3 worldPosition, float groundY)
     float floorAngle = _TKCameraAngles.x;
     float wallAngle = _TKCameraAngles.y;
 
-    if (_TKCameraAngles.w < 0.5 || abs(worldPosition.y - groundY) < 0.000001)
+    // Linked angles are exactly Unity's own camera, which also draws the sprites.
+    // Use it directly so ground, walls and sprites cannot drift or mirror apart.
+    if (_TKCameraAngles.w < 0.5)
+        return UnityWorldToClipPos(worldPosition);
+
+    if (abs(worldPosition.y - groundY) < 0.000001)
         return TK_ToClip(TK_ProjectAt(worldPosition, floorAngle));
 
     // Browser P(): floor-camera position of the ground anchor plus the
