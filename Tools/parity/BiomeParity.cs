@@ -23,6 +23,13 @@ static class BiomeParity
                 case "H": { int s = int.Parse(t[3]); sb.AppendLine("H," + t[1] + "," + t[2] + "," + t[3] + "," + F(Noise.Hash((int)p1, (int)p2, s))); break; }
                 case "D": { int s = int.Parse(t[3]); sb.AppendLine("D," + t[1] + "," + t[2] + "," + t[3] + "," + F(Noise.DabHash((int)p1, (int)p2, s))); break; }
                 case "V": { int s = int.Parse(t[3]); sb.AppendLine("V," + t[1] + "," + t[2] + "," + t[3] + "," + F(Noise.VNoise(p1, p2, s))); break; }
+                case "J":
+                {
+                    double x, z;
+                    BiomeWorld.BiomeJumpPoint((int)p1, out x, out z);
+                    sb.AppendLine("J," + t[1] + "," + F(x) + "," + F(z));
+                    break;
+                }
                 case "P":
                 {
                     BiomeWorld.BiomeMix(p1, p2, bw);
