@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v2_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v3_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -619,6 +619,9 @@ namespace TiltedKnight.EditorTools
                 Sprite[] propCatalog;
                 BuildPropCatalogue(data,out propTypeCatalog,out propCatalog);
                 var propTintMaterial=GetPropTintMaterial();
+                if(propTintMaterial!=null)
+                    foreach(var spriteRenderer in propsRoot.GetComponentsInChildren<SpriteRenderer>(true))
+                        spriteRenderer.sharedMaterial=propTintMaterial;
 
                 // ---- camera ----
                 var camGo = new GameObject("Main Camera");
