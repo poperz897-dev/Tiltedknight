@@ -212,9 +212,28 @@ namespace TiltedKnight.MapPreview
         public static void ApplyBrowserProjectionBounds(Renderer renderer)
         {
             if (renderer == null) return;
+            // Only shaders that replace clip-space XY need this override. Ordinary
+            // SpriteRenderers remain normally culled and keep their real sort bounds.
+            bool projected = false;
+            Material[] materials = renderer.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                if (materials[i] == null || materials[i].shader == null) continue;
+                string shaderName = materials[i].shader.name;
+                if (shaderName == "TiltedKnight/ProjectTexture"
+                    || shaderName == "TiltedKnight/ProjectColor"
+                    || shaderName == "TiltedKnight/ProjectTransparentTexture"
+                    || shaderName == "TiltedKnight/FullMapGroundOverlay")
+                {
+                    projected = true;
+                    break;
+                }
+            }
+            if (!projected) return;
+
             // WebPreview clips projected pixels at the canvas edge. Unity performs
-            // CPU frustum culling before the custom vertex shader, so give these
-            // projected renderers world bounds that cover the complete browser map.
+            // CPU frustum culling before the custom vertex shader, so keep these
+            // projected renderers alive until their vertices reach the GPU.
             renderer.bounds = new Bounds(Vector3.zero,
                 new Vector3(10000f, 10000f, 10000f));
         }
