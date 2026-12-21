@@ -640,6 +640,12 @@ namespace TiltedKnight.World
         public static double PropGroundShade(double wx, double wz)
         {
             if (LookPreset != 0) return 0;
+            // WebPreview marks each prop with nb = forestW(x,z) < .5 and
+            // shadedSprite() skips those sprites entirely. The RGB gate below
+            // alone is insufficient: ice and some non-forest biomes are green
+            // enough to pass it, which incorrectly paints meadow lighting onto
+            // snow/desert/mushroom/cave props.
+            if (ForestWeight(wx, wz) < .5) return 0;
             EnsurePropShadeRange();
             GroundRgb meadow = SampleMeadowColor(wx, wz);
             double lum = meadow.r * .3 + meadow.g * .59 + meadow.b * .11;
