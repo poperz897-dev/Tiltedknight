@@ -262,10 +262,23 @@ namespace TiltedKnight.Gameplay
 
         void OnDestroy()
         {
+            // Release the playerless marker's dynamically-created render resources.
             if (playerMarkerRoot != null) Destroy(playerMarkerRoot);
             if (playerMarkerMesh != null) Destroy(playerMarkerMesh);
             if (playerMarkerBlack != null) Destroy(playerMarkerBlack);
             if (playerMarkerWhite != null) Destroy(playerMarkerWhite);
+
+            // User-added images outlive their import call but belong to this controller.
+            foreach (var set in addedPropSets)
+            {
+                if (set.sprite != null) Destroy(set.sprite);
+                if (set.texture != null)
+                {
+                    if (rig != null) rig.ForgetPropAlpha(set.texture);
+                    Destroy(set.texture);
+                }
+            }
+            addedPropSets.Clear();
         }
 
         // ---------- helpers ----------
@@ -1322,18 +1335,6 @@ namespace TiltedKnight.Gameplay
             propMessage = removed > 0 ? "Removed " + removed + " added image prop(s)." : "No added image props to remove.";
         }
 
-        void OnDestroy()
-        {
-            foreach (var set in addedPropSets)
-            {
-                if (set.sprite != null) Destroy(set.sprite);
-                if (set.texture != null)
-                {
-                    if (rig != null) rig.ForgetPropAlpha(set.texture);
-                    Destroy(set.texture);
-                }
-            }
-        }
 
         void CopyLayout()
         {
