@@ -20,7 +20,7 @@ namespace TiltedKnight.Gameplay
         public GameWorld world; public Camera cam;
         const double L = GameWorld.TL;
         Mesh mo, ma;
-        readonly List<Vector3> ov = new List<Vector3>(), av = new List<Vector3>(); readonly List<Color32> oc = new List<Color32>(), ac = new List<Color32>(); readonly List<int> ot = new List<int>(), at_ = new List<int>();
+        readonly List<Vector3> ov = new List<Vector3>(), av = new List<Vector3>(); readonly List<Color32> oc = new List<Color32>(), ac = new List<Color32>(); readonly List<Vector2> ouv = new List<Vector2>(), auv = new List<Vector2>(); readonly List<int> ot = new List<int>(), at_ = new List<int>();
         Vector3 cp, cr, cu;
         float baseElevation;
 
@@ -30,8 +30,12 @@ namespace TiltedKnight.Gameplay
         void Awake()
         {
             mo = new Mesh { name = "TurretsOpaque" }; ma = new Mesh { name = "TurretsAlpha" };
-            var g1 = new GameObject("Turrets"); g1.transform.SetParent(transform, false); g1.AddComponent<MeshFilter>().sharedMesh = mo; g1.AddComponent<MeshRenderer>().sharedMaterial = TKMaterials.Opaque();
-            var g2 = new GameObject("Turret shadows"); g2.transform.SetParent(transform, false); g2.AddComponent<MeshFilter>().sharedMesh = ma; g2.AddComponent<MeshRenderer>().sharedMaterial = TKMaterials.Alpha();
+            var g1 = new GameObject("Turrets"); g1.transform.SetParent(transform, false); g1.AddComponent<MeshFilter>().sharedMesh = mo;
+            var r1 = g1.AddComponent<MeshRenderer>(); r1.sharedMaterial = TKMaterials.Opaque();
+            var g2 = new GameObject("Turret shadows"); g2.transform.SetParent(transform, false); g2.AddComponent<MeshFilter>().sharedMesh = ma;
+            var r2 = g2.AddComponent<MeshRenderer>(); r2.sharedMaterial = TKMaterials.Alpha();
+            var anchor = new MaterialPropertyBlock(); anchor.SetFloat("_TKUseVertexBaseY", 1f);
+            r1.SetPropertyBlock(anchor); r2.SetPropertyBlock(anchor);
             mo.MarkDynamic(); ma.MarkDynamic();
         }
 
@@ -48,8 +52,8 @@ namespace TiltedKnight.Gameplay
         // ---- geometry helpers ----
         void Poly(IList<Vector3> p, Color32 col)
         {
-            var v = col.a < 255 ? av : ov; var c = col.a < 255 ? ac : oc; var t = col.a < 255 ? at_ : ot;
-            int b = v.Count; for (int i = 0; i < p.Count; i++) { v.Add(p[i]); c.Add(col); }
+            var v = col.a < 255 ? av : ov; var c = col.a < 255 ? ac : oc; var uv = col.a < 255 ? auv : ouv; var t = col.a < 255 ? at_ : ot;
+            int b = v.Count; for (int i = 0; i < p.Count; i++) { v.Add(p[i]); c.Add(col); uv.Add(new Vector2(baseElevation, 0f)); }
             for (int i = 1; i < p.Count - 1; i++) { t.Add(b); t.Add(b + i); t.Add(b + i + 1); t.Add(b); t.Add(b + i + 1); t.Add(b + i); }
         }
         void Line(Vector3 a, Vector3 b, float w, Color32 col)   // flat strip lying on a horizontal plate
@@ -192,23 +196,23 @@ namespace TiltedKnight.Gameplay
             Eye(t);
         }
 
-        void Upload(Mesh m, List<Vector3> v, List<Color32> c, List<int> t)
+        void Upload(Mesh m, List<Vector3> v, List<Color32> c, List<Vector2> baseY, List<int> t)
         {
             m.Clear(); m.indexFormat = v.Count > 60000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
-            if (v.Count == 0) return; m.SetVertices(v); m.SetColors(c); m.SetTriangles(t, 0); m.RecalculateBounds();
+            if (v.Count == 0) return; m.SetVertices(v); m.SetColors(c); m.SetUVs(1, baseY); m.SetTriangles(t, 0); m.RecalculateBounds();
         }
 
         void LateUpdate()
         {
             if (world == null || cam == null) return;
             cp = cam.transform.position; cr = cam.transform.right; cu = cam.transform.up;
-            ov.Clear(); oc.Clear(); ot.Clear(); av.Clear(); ac.Clear(); at_.Clear();
+            ov.Clear(); oc.Clear(); ouv.Clear(); ot.Clear(); av.Clear(); ac.Clear(); auv.Clear(); at_.Clear();
             foreach (var t in world.turrets)
             {
                 baseElevation = GroundElevation.YAt(t.x + .5, t.z + .5, world.COVER);
                 DrawTurret(t);
             }
-            Upload(mo, ov, oc, ot); Upload(ma, av, ac, at_);
+            Upload(mo, ov, oc, ouv, ot); Upload(ma, av, ac, auv, at_);
         }
     }
 }

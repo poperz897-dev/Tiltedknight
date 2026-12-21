@@ -17,6 +17,8 @@ namespace TiltedKnight.Gameplay
         const int RING = 20;                     // JS: 20-point ring
         const float RING_R = 0.25f, POLE_H = 0.9f;
         GameObject disc, outline, pole;
+        Renderer[] projectionRenderers;
+        MaterialPropertyBlock projectionBlock;
 
         public Vector2 Position { get { return new Vector2((float)World.plX, (float)World.plZ); } }
 
@@ -31,6 +33,8 @@ namespace TiltedKnight.Gameplay
         {
             World = new GameWorld();             // plX = plZ = 0.5 like the JS `pl`
             BuildMarker();
+            projectionRenderers = GetComponentsInChildren<Renderer>(true);
+            projectionBlock = new MaterialPropertyBlock();
             ApplyVisibility();
             Sync();
         }
@@ -49,7 +53,18 @@ namespace TiltedKnight.Gameplay
             Sync();
         }
 
-        void Sync() { transform.position = new Vector3((float)World.plX, GroundElevation.YAt(World.plX, World.plZ, World.COVER), (float)World.plZ); }
+        void Sync()
+        {
+            float groundY = GroundElevation.YAt(World.plX, World.plZ, World.COVER);
+            transform.position = new Vector3((float)World.plX, groundY, (float)World.plZ);
+            if (projectionRenderers == null || projectionBlock == null) return;
+            foreach (var renderer in projectionRenderers)
+            {
+                renderer.GetPropertyBlock(projectionBlock);
+                projectionBlock.SetFloat("_TKGroundY", groundY);
+                renderer.SetPropertyBlock(projectionBlock);
+            }
+        }
         void ApplyVisibility() { disc.SetActive(showMarker); outline.SetActive(showMarker); pole.SetActive(showMarker); }
 
         void BuildMarker()
