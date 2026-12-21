@@ -320,10 +320,10 @@ namespace TiltedKnight.MapPreview
             Vector3 centre = (a + b + c + d) * .25f;
             Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
             if (normal.sqrMagnitude < .5f) return;
-            Vector3[] points = { a, b, c, d };
             for (int i = 0; i < 4; i++)
             {
-                Vector3 p0 = points[i], p1 = points[(i + 1) & 3];
+                Vector3 p0 = i == 0 ? a : i == 1 ? b : i == 2 ? c : d;
+                Vector3 p1 = i == 0 ? b : i == 1 ? c : i == 2 ? d : a;
                 Vector3 direction = (p1 - p0).normalized;
                 Vector3 inset = Vector3.Cross(normal, direction).normalized * width;
                 if (Vector3.Dot(inset, centre - (p0 + p1) * .5f) < 0f) inset = -inset;
