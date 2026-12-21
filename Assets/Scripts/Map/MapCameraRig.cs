@@ -61,9 +61,11 @@ namespace TiltedKnight.MapPreview
             CaptureInitialProps();
         }
 
-        void CaptureInitialProps()
+        public void CaptureInitialProps()
         {
             initialProps.Clear();
+            propBaseScales.Clear();
+            propScalesCached = false;
             if (propsRoot == null) return;
             foreach (Transform child in propsRoot)
             {
@@ -299,6 +301,7 @@ namespace TiltedKnight.MapPreview
         void Update()
         {
             if (cam == null) cam = GetComponent<Camera>();
+            if (liveGround == null) liveGround = GetComponent<MapLiveGround>();
 
             SyncPropElevations();
 

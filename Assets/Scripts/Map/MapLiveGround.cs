@@ -203,12 +203,15 @@ namespace TiltedKnight.MapPreview
         bool EnsureInit()
         {
             if (inited) return true;
+            if (ForestGround.IsReady) { inited = true; failed = false; return true; }
             if (failed) return false;
-            if (plateBake == null || refBake == null) { failed = true; status = "live ground: bake files not assigned"; return false; }
+            // Scene builders assign TextAssets immediately after AddComponent(), but
+            // Unity invokes Awake before those assignments. Treat null as pending, not fatal.
+            if (plateBake == null || refBake == null)
+            { status = "live ground: waiting for forest bake assets"; return false; }
             try
             {
-                if (!ForestGround.IsReady)
-                    ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
+                ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
                 inited = true;
             }
             catch (System.Exception e) { failed = true; status = "live ground failed: " + e.Message; Debug.LogError("[TiltedKnight] " + e); }
@@ -219,6 +222,15 @@ namespace TiltedKnight.MapPreview
         {
             if (minimapDragging && !Input.GetMouseButton(0)) minimapDragging = false;
             if (rig == null) return;
+            if (!inited && EnsureInit())
+            {
+                CacheDipMeshes();
+                lastDipOn = ForestGround.DipOn;
+                lastDipAmount = (float)ForestGround.DipAmt;
+                lastSettingsRevision = ForestGround.SettingsRevision;
+                lastSeed = BiomeWorld.Seed;
+            }
+            if (bladeRenderer == null) bladeRenderer = GetComponent<GrassBladeRenderer>();
             Vector2 location = rig.follow != null ? rig.follow.Position : new Vector2(rig.focus.x, rig.focus.y - rig.lookZ);
             biome = BiomeWorld.Names[BiomeWorld.BiomeAt(location.x, location.y)];
 

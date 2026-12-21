@@ -6,7 +6,7 @@ This is a working audit, not a claim that the port is complete. “Implemented�
 
 ## Implemented in Unity (runtime verification still required)
 
-- 640x640 map data and baked world-prop/ground pipeline.
+- 640x640 map data and baked world-prop/ground pipeline. Runtime initialization now accounts for Unity's AddComponent/Awake order: map camera snapshots are taken after the baked prop root is assigned, and the live-ground component waits for its bake TextAssets instead of permanently failing during Awake.
 - Player movement, collision, marker, camera pan/zoom and biome jump points.
 - Browser-style 150x150 biome minimap, biome/player indicator and click/drag-to-jump navigation; minimap interaction is excluded from gameplay picking and camera panning. The 1–5 biome shortcuts use the browser's sampled interior-point search.
 - Ground-aware picking and prop dragging.

@@ -276,6 +276,8 @@ namespace TiltedKnight.EditorTools
                 rig.lookZ = data.cam.lookZ;
                 rig.focus = new Vector2(data.spawn.x, data.spawn.z + data.cam.lookZ);
                 rig.propsRoot = propsRoot;
+                rig.CaptureInitialProps(); // Awake ran when the camera component was added, before propsRoot was assigned.
+                rig.SetFloorPitch(pitch);
                 rig.hiRoot = hiRoot;
                 rig.jumps = data.jumps;
                 rig.spawn = new Vector2(data.spawn.x, data.spawn.z);
