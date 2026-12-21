@@ -36,7 +36,8 @@ namespace TiltedKnight.MapPreview
             if (plateBake == null || refBake == null) { failed = true; status = "live ground: bake files not assigned"; return false; }
             try
             {
-                ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
+                if (!ForestGround.IsReady)
+                    ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
                 inited = true;
             }
             catch (System.Exception e) { failed = true; status = "live ground failed: " + e.Message; Debug.LogError("[TiltedKnight] " + e); }
