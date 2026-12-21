@@ -643,6 +643,19 @@ namespace TiltedKnight.MapPreview
                 for (int i = 0; i < outgoing.Count; i++) degree[outgoing[i]]--;
             }
 
+            // Browser drawProp() paints the contact shadow immediately before
+            // that prop. Keep each runtime shadow in the same local painter slot,
+            // rather than placing all shadows behind the entire prop population.
+            foreach (var pair in shadowByProp)
+            {
+                Transform prop = pair.Key, shadow = pair.Value;
+                if (prop == null || shadow == null) continue;
+                var sprite = prop.GetComponent<SpriteRenderer>();
+                var shadowRenderer = shadow.GetComponent<MeshRenderer>();
+                if (sprite != null && shadowRenderer != null)
+                    shadowRenderer.sortingOrder = Mathf.Max(-32768, sprite.sortingOrder - 1);
+            }
+
             propSortInitialized = true;
             lastSortCameraX = (float)cameraX;
             lastSortCameraZ = (float)cameraZ;
