@@ -467,6 +467,43 @@ namespace TiltedKnight.Gameplay
                 TiltedKnight.World.BiomeWorld.SnowUp = newSnowHeight;
                 TiltedKnight.World.BiomeWorld.SnowReset();
             }
+            GUILayout.Space(6); GUILayout.Label("Painted ground");
+            var pgGround = TiltedKnight.World.ForestGround;
+            int pgLook = GUILayout.Toolbar(pgGround.LookPreset, new[] { "Forest reference", "Forest", "Desert", "Night" });
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Base colour", GUILayout.Width(90));
+            string pgBase = GUILayout.TextField(pgGround.BaseColorHex);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Clearing colour", GUILayout.Width(90));
+            string pgClearing = GUILayout.TextField(pgGround.ClearingColorHex);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Dirt colour", GUILayout.Width(90));
+            string pgDirt = GUILayout.TextField(pgGround.DirtColorHex);
+            GUILayout.EndHorizontal();
+            float pgGreen = Sld("Clearing amount", (float)pgGround.GreenAmount, 0f, 1f, "0.00");
+            int pgSeed = Step("Paint seed", TiltedKnight.World.BiomeWorld.Seed, -99999, 99999);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("New painting")) pgSeed = UnityEngine.Random.Range(1, 10000);
+            if (GUILayout.Button("Reset look"))
+            {
+                pgGround.ResetPaintSettings();
+                if (liveGround != null) liveGround.RequestRepaint();
+            }
+            GUILayout.EndHorizontal();
+            if (pgLook != pgGround.LookPreset || pgBase != pgGround.BaseColorHex
+                || pgClearing != pgGround.ClearingColorHex || pgDirt != pgGround.DirtColorHex
+                || !Mathf.Approximately(pgGreen, (float)pgGround.GreenAmount) || pgSeed != TiltedKnight.World.BiomeWorld.Seed)
+            {
+                pgGround.ApplyPaintSettings(pgLook, pgBase, pgClearing, pgDirt, pgGreen, pgSeed);
+            }
+            if (GUILayout.Button("Preview current ground (64 × 64 tiles)"))
+            {
+                if (liveGround != null) liveGround.RequestRepaint();
+            }
+            GUILayout.Label("Preview shows the current camera area. Ground speckles and brush strokes remain from the baked map.");
+
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
             if (rig != null && rig.propsRoot != null)
