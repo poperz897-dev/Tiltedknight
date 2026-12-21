@@ -17,7 +17,7 @@ This is a working audit, not a claim that the port is complete. â€œImplementedâ€
 - Slime state machine, animations, spawning, sleeper rule and turret interactions.
 - Grass blade sprites with deterministic placement, local tint, mushroom/path/soil exclusions and forest-boundary fade.
 - Stone-floor renderer first pass, including pit surfaces, exposed sides and ore overlays.
-- Unity menu controls for mob spawning/removal and wall outline modes.
+- Unity menu controls for mob spawning/removal and wall outline modes; wall outlines now follow camera-facing faces and show the browser-style face subdivision grid in All mode.
 
 ## Known parity gaps
 
