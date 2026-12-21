@@ -20,10 +20,16 @@ namespace TiltedKnight.Gameplay
         Renderer[] projectionRenderers;
         MaterialPropertyBlock projectionBlock;
 
-        public Vector2 Position { get { return new Vector2((float)World.plX, (float)World.plZ); } }
+        public Vector2 Position { get { EnsureWorld(); return new Vector2((float)World.plX, (float)World.plZ); } }
+
+        public void EnsureWorld()
+        {
+            if (World == null) World = new GameWorld();
+        }
 
         public void Teleport(Vector2 position)
         {
+            EnsureWorld();
             World.plX = position.x;
             World.plZ = position.y;
             Sync();
@@ -31,7 +37,7 @@ namespace TiltedKnight.Gameplay
 
         void Awake()
         {
-            World = new GameWorld();             // plX = plZ = 0.5 like the JS `pl`
+            EnsureWorld();             // plX = plZ = 0.5 like the JS `pl`
             BuildMarker();
             projectionRenderers = GetComponentsInChildren<Renderer>(true);
             projectionBlock = new MaterialPropertyBlock();
@@ -41,6 +47,7 @@ namespace TiltedKnight.Gameplay
 
         void Update()
         {
+            EnsureWorld();
             // JS frame(): dt = min(.05, elapsed); move(dt)
             double dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
             bool r = Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow);
@@ -55,6 +62,7 @@ namespace TiltedKnight.Gameplay
 
         void Sync()
         {
+            EnsureWorld();
             float groundY = GroundElevation.YAt(World.plX, World.plZ, World.COVER);
             transform.position = new Vector3((float)World.plX, groundY, (float)World.plZ);
             if (projectionRenderers == null || projectionBlock == null) return;
