@@ -758,7 +758,8 @@ namespace TiltedKnight.EditorTools
             {
                 if (type == null || string.IsNullOrEmpty(type.id))
                     throw new InvalidOperationException("WorldProps.json contains a prop type with no id.");
-                if (type.w <= 0 || type.h <= 0 || type.ay < 0f || type.ay > 1f)
+                if (type.w <= 0 || type.h <= 0 || float.IsNaN(type.ay)
+                    || float.IsInfinity(type.ay) || type.ay < 0f || type.ay > 1f)
                     throw new InvalidOperationException("Invalid dimensions or ground anchor for prop type '" + type.id + "'.");
                 if (types.ContainsKey(type.id))
                     throw new InvalidOperationException("WorldProps.json contains duplicate prop type '" + type.id + "'.");
@@ -783,6 +784,11 @@ namespace TiltedKnight.EditorTools
             {
                 if (prop == null || string.IsNullOrEmpty(prop.t))
                     throw new InvalidOperationException("WorldProps.json contains an empty prop placement at index " + placementIndex + ".");
+                if (float.IsNaN(prop.x) || float.IsInfinity(prop.x)
+                    || float.IsNaN(prop.z) || float.IsInfinity(prop.z)
+                    || float.IsNaN(prop.wt) || float.IsInfinity(prop.wt) || prop.wt <= 0f
+                    || prop.sh < 0 || prop.sh > 2)
+                    throw new InvalidOperationException("Prop placement " + placementIndex + " contains invalid coordinates, scale or shadow data.");
                 if (!types.ContainsKey(prop.t))
                     throw new InvalidOperationException("Prop placement " + placementIndex
                         + " references missing type '" + prop.t + "'.");
@@ -799,7 +805,9 @@ namespace TiltedKnight.EditorTools
                 foreach (var file in tier.files)
                 {
                     if (file == null || string.IsNullOrEmpty(file.file) || file.size <= 0f
-                        || float.IsNaN(file.x0) || float.IsNaN(file.z0) || float.IsInfinity(file.size))
+                        || float.IsNaN(file.x0) || float.IsInfinity(file.x0)
+                        || float.IsNaN(file.z0) || float.IsInfinity(file.z0)
+                        || float.IsNaN(file.size) || float.IsInfinity(file.size))
                         throw new InvalidOperationException("Ground tier '" + tier.name + "' contains an invalid tile record.");
                     if (Path.GetFileName(file.file) != file.file || !file.file.EndsWith(".png",StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("Ground tier '" + tier.name + "' contains an unsafe/non-PNG file path.");
