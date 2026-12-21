@@ -27,6 +27,7 @@ namespace TiltedKnight.Gameplay
 
         PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W; StoneFloorRenderer stoneFloor; GameObject bakedGround; bool lastCoverMode = true;
         MapLiveGround liveGround;
+        WorldPropScatter worldScatter;
         public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
@@ -63,6 +64,7 @@ namespace TiltedKnight.Gameplay
             player = GetComponent<PlayerController>();
             rig = FindObjectOfType<MapCameraRig>();
             liveGround = FindObjectOfType<MapLiveGround>();
+            worldScatter = FindObjectOfType<WorldPropScatter>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player.World;
             bakedGround = GameObject.Find("Ground");
@@ -480,10 +482,12 @@ namespace TiltedKnight.Gameplay
                 if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Scatter again (reset baked layout)"))
+                if (GUILayout.Button("Scatter again (new world seed)"))
                 {
-                    int restored = rig.ResetPropsToBakedLayout();
-                    propMessage = "Restored " + restored + " baked world props to the browser's default scatter.";
+                    int count = worldScatter != null ? worldScatter.ScatterAgain() : 0;
+                    propMessage = worldScatter != null
+                        ? "Generated " + count + " browser-style props (WP seed " + worldScatter.seed + ")."
+                        : "World-prop scatter is not initialized in this scene.";
                 }
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();

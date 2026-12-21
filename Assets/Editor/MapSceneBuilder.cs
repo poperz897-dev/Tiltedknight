@@ -255,6 +255,11 @@ namespace TiltedKnight.EditorTools
                     }
                 }
 
+                // Load the complete browser prop catalogue, including the pre-baked biome-tinted sprite variants.
+                var propCatalog = new Sprite[data.types.Length];
+                for (int i = 0; i < data.types.Length; i++)
+                    propCatalog[i] = AssetDatabase.LoadAssetAtPath<Sprite>(Root + "/Props/" + data.types[i].id + ".png");
+
                 // ---- camera ----
                 var camGo = new GameObject("Main Camera");
                 camGo.tag = "MainCamera";
@@ -282,6 +287,9 @@ namespace TiltedKnight.EditorTools
                 rig.follow = player;
                 playerGo.AddComponent<TiltedKnight.Gameplay.GameController>();   // tools, wall rendering, HUD and menu
                 rig.Apply();
+
+                var worldScatter = camGo.AddComponent<WorldPropScatter>();
+                worldScatter.Initialize(rig, player, propsRoot, data.types, propCatalog);
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
