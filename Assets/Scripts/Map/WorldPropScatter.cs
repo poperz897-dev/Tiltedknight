@@ -240,6 +240,10 @@ namespace TiltedKnight.MapPreview
         readonly List<Placement> placements=new List<Placement>();
         readonly List<Transform> spawned=new List<Transform>();
         readonly List<Transform> spawnedShadows=new List<Transform>();
+        // Fixed-seed props baked into the initial scene. Once the browser-style
+        // scatter is regenerated, these must be hidden rather than left underneath
+        // the newly generated full-world layout.
+        readonly List<GameObject> bakedProps=new List<GameObject>();
         readonly Dictionary<Transform,Transform> shadowByProp=new Dictionary<Transform,Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
         readonly MaterialPropertyBlock tintBlock = new MaterialPropertyBlock();
@@ -251,6 +255,11 @@ namespace TiltedKnight.MapPreview
         {
             rig=cameraRig;player=playerController;propsRoot=root;propTypes=types;propSprites=sprites;
             shadowRoot=shadows;shadowMaterial=shadowMat;shadowMesh=shadowQuad;
+            bakedProps.Clear();
+            if (propsRoot != null)
+                foreach (Transform child in propsRoot)
+                    if (child != null && child.GetComponent<SpriteRenderer>() != null)
+                        bakedProps.Add(child.gameObject);
             typeById.Clear();spriteById.Clear();
             if(types!=null)foreach(var t in types)if(t!=null)typeById[t.id]=t;
             if(types!=null&&sprites!=null)for(int i=0;i<Math.Min(types.Length,sprites.Length);i++)
@@ -299,6 +308,11 @@ namespace TiltedKnight.MapPreview
             shadowByProp.Clear();
             placements.Clear();spatial.Clear();used.Clear();placedCount=0;
             if(rig!=null)rig.ResetPropsToBakedLayout();
+            // The browser replaces props=[] before ScatterAgain()/seed rebuild.
+            // Keep the baked originals as a hidden fallback, not as a second live
+            // population underneath the newly generated placements.
+            for(int i=0;i<bakedProps.Count;i++)
+                if(bakedProps[i]!=null) bakedProps[i].SetActive(false);
         }
 
         void LateUpdate()
