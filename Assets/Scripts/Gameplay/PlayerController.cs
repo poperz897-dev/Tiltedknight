@@ -49,7 +49,7 @@ namespace TiltedKnight.Gameplay
             Sync();
         }
 
-        void Sync() { transform.position = new Vector3((float)World.plX, -(float)ForestGround.DipAt(World.plX, World.plZ), (float)World.plZ); }
+        void Sync() { transform.position = new Vector3((float)World.plX, GroundElevation.YAt(World.plX, World.plZ, World.COVER), (float)World.plZ); }
         void ApplyVisibility() { disc.SetActive(showMarker); outline.SetActive(showMarker); pole.SetActive(showMarker); }
 
         void BuildMarker()

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using TiltedKnight.World;
 
 namespace TiltedKnight.Gameplay
 {
@@ -78,7 +79,7 @@ namespace TiltedKnight.Gameplay
             {
                 string fn = world.AnimFrame(m); double[] s; if (!MobSpriteMeta.SM.TryGetValue(fn, out s)) continue;
                 double k = MobSpriteMeta.SK * s[7];
-                Vector3 baseP = new Vector3((float)m.x, 0, (float)m.z);
+                Vector3 baseP = new Vector3((float)m.x, GroundElevation.YAt(m.x, m.z, world.COVER), (float)m.z);
                 // heading -> screen side (JS: hx = screen x of the heading point minus the base point, dead zone .12 * u)
                 double hx = Math.Cos(m.a) * cr.x + Math.Sin(m.a) * cr.z; if (Math.Abs(hx) > .12) m.face = hx > 0 ? 1 : -1;
                 double al = m.born; if (m.hp <= 0 && m.ft > dieLen) al *= Math.Max(0, 1 - (m.ft - dieLen) / .7);

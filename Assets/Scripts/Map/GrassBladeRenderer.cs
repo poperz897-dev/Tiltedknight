@@ -61,7 +61,8 @@ namespace TiltedKnight.MapPreview
             try
             {
                 if (plateBake == null || refBake == null) throw new InvalidOperationException("Forest bake TextAssets are not assigned.");
-                ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
+                if (!ForestGround.IsReady)
+                    ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
                 LoadBladeMetadata();
                 var root = new GameObject("Grass blades");
                 bladeRoot = root.transform;
@@ -113,6 +114,19 @@ namespace TiltedKnight.MapPreview
             if (!initialized || rig == null) return;
             Vector2Int next = ChunkAt(rig.focus.x, rig.focus.y - rig.lookZ);
             if (next != centerChunk) Refresh(false);
+        }
+
+        public void RefreshGroundHeight()
+        {
+            if (!initialized) return;
+            foreach (var chunk in live.Values)
+                foreach (var go in chunk)
+                {
+                    if (go == null) continue;
+                    Vector3 p = go.transform.position;
+                    p.y = -(float)ForestGround.DipAt(p.x, p.z) + .035f;
+                    go.transform.position = p;
+                }
         }
 
         static Vector2Int ChunkAt(float x, float z)

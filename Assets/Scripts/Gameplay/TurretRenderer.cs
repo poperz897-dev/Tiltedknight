@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TiltedKnight.Core;
 using UnityEngine;
+using TiltedKnight.World;
 
 namespace TiltedKnight.Gameplay
 {
@@ -21,6 +22,7 @@ namespace TiltedKnight.Gameplay
         Mesh mo, ma;
         readonly List<Vector3> ov = new List<Vector3>(), av = new List<Vector3>(); readonly List<Color32> oc = new List<Color32>(), ac = new List<Color32>(); readonly List<int> ot = new List<int>(), at_ = new List<int>();
         Vector3 cp, cr, cu;
+        float baseElevation;
 
         // TC palette from the JS
         const string st1 = "#7a6256", st2 = "#9a7e6c", iron = "#3b3d47", ironL = "#555966", bronze = "#a8794a", bronzeD = "#8f6338", bronzeL = "#b98a4e", brass = "#d9a84a", mossD = "#6f9a32", mossL = "#9bc84a";
@@ -41,7 +43,7 @@ namespace TiltedKnight.Gameplay
             return new Color32(c(n >> 16), c((n >> 8) & 255), c(n & 255), (byte)a);
         }
         static Color32 Rgba(int r, int g, int b, double a) { return new Color32((byte)r, (byte)g, (byte)b, (byte)Math.Round(a * 255)); }
-        static Vector3 P(double x, double y, double z) { return new Vector3((float)x, (float)y, (float)z); }
+        Vector3 P(double x, double y, double z) { return new Vector3((float)x, (float)y + baseElevation, (float)z); }
 
         // ---- geometry helpers ----
         void Poly(IList<Vector3> p, Color32 col)
@@ -201,7 +203,11 @@ namespace TiltedKnight.Gameplay
             if (world == null || cam == null) return;
             cp = cam.transform.position; cr = cam.transform.right; cu = cam.transform.up;
             ov.Clear(); oc.Clear(); ot.Clear(); av.Clear(); ac.Clear(); at_.Clear();
-            foreach (var t in world.turrets) DrawTurret(t);
+            foreach (var t in world.turrets)
+            {
+                baseElevation = GroundElevation.YAt(t.x + .5, t.z + .5, world.COVER);
+                DrawTurret(t);
+            }
             Upload(mo, ov, oc, ot); Upload(ma, av, ac, at_);
         }
     }

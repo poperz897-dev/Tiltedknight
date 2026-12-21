@@ -8,6 +8,7 @@ This is a working audit, not a claim that the port is complete. “Implemented�
 
 - 640x640 map data and baked world-prop/ground pipeline.
 - Player movement, collision, marker, camera pan/zoom and biome jump points.
+- Browser-style 150x150 biome minimap, biome/player indicator and click/drag-to-jump navigation; minimap interaction is excluded from gameplay picking and camera panning. The 1–5 biome shortcuts use the browser's sampled interior-point search.
 - Ground-aware picking and prop dragging.
 - Mine/fill controls and old stone depth data.
 - Wall placement, selection, deletion, resizing, recolouring, pillars, duplication, rotation and room presets.
@@ -17,17 +18,19 @@ This is a working audit, not a claim that the port is complete. “Implemented�
 - Slime state machine, animations, spawning, sleeper rule and turret interactions.
 - Grass blade sprites with deterministic placement, local tint, mushroom/path/soil exclusions and forest-boundary fade.
 - Stone-floor renderer first pass, including pit surfaces, exposed sides and ore overlays.
+- Browser-smoothed snow elevation (6 samples per tile, 8x8-tile cache, 1.8-tile actor smoothing) now lifts the player, mobs, turrets and world props in the active map scene while painted ground is enabled; the Display menu exposes the browser's 0–0.6 tile snow-height control. Forest dip/path/vegetation bakes are initialised when the map scene starts, before gameplay queries them.
 - Unity menu controls for mob spawning/removal and wall outline modes; wall outlines now follow camera-facing faces and show the browser-style face subdivision grid in All mode.
 
 ## Known parity gaps
 
-- **Independent floor and wall cameras:** the browser supports separate floor and wall angles, with a link toggle. Unity currently uses one camera pitch for both.
-- **Painted-ground editor:** the browser exposes look presets, bush group, base/clearing/dirt colours, clearing amount, dots, brush strokes, dip enable/amount, seed and repaint/reset actions. Unity currently displays the baked ground but does not expose this full editing workflow.
-- **Snow V14c:** the biome math for snow coverage, slab top/side/shadow and height already exists in `BiomeWorld`; it is not yet rendered as a live overlay on the full map, and player/prop height response is not integrated. The isolated `SnowDemo` test scene has been removed; snow must be implemented in the actual map scene.
-- **World-prop workflow:** Unity can show/hide, scale, lock, drag and jump to existing props. Browser also supports re-scattering, adding image props and removing added images; those workflows are not ported.
+- **Camera controls:** Unity exposes linked floor/wall angle (20°–90°), lens/FOV (4°–50°), distance (16–150 tiles) and reset-to-project-values controls. The browser's unlinked floor/wall mode still needs a separate wall projection and matching hit-testing; Unity deliberately keeps those angles linked until both render and input paths can be ported together.
+- **Painted-ground editor:** Unity now exposes the browser's lowered-clearing toggle and 0–0.4 tile edge-drop control. The dip mesh, generated grass blades, player and props update when those settings change. Look presets, bush group, base/clearing/dirt colours, clearing amount, dots, brush strokes, seed and full repaint/reset actions remain unported.
+- **Snow V14c:** the biome colour/slab math already exists in `BiomeWorld`, and the active map now uses the browser's smoothed snow-height field for player, mob, turret and prop ground contact. The full browser repaint workflow for live snow/ground colour changes is still not ported; the baked map remains the visual ground layer.
+- **World-prop workflow:** Unity can show/hide, scale, lock and drag baked props; "Scatter again" restores the original baked layout for the browser's current fixed PG/WP seed pair. Custom image props can be added in Play mode from the Unity Editor (five browser-sized instances are placed in visible open ground) and removed without touching baked props. The native file picker is Editor-only; drag-and-drop/multi-select import and editable seed/density controls are still not ported.
 - **Old stone floor:** Unity's current stone renderer uses the original 8x8 atlas, deterministic tile variants, depth tinting, exposed pit rims/walls and ore overlays; exact perspective and complete parity still require visual comparison. The optional black-and-white browser design mode is intentionally out of scope.
 - **Wall outlines:** Off/At hit/All modes exist. Intact walls outline only camera-facing faces; All mode adds the browser's face subdivision grid. Damaged walls now outline exposed camera-facing faces of every live voxel in All mode, while At hit limits outlines to hot voxels. Neighbour masks suppress internal faces as in browser `drawVox()`.
 - **Menu presentation:** Unity uses an IMGUI menu; it is functional but not styled like the browser's responsive HTML menu.
+- **Snow repaint:** changing snow height updates actor/prop elevation. When the optional L live-ground comparison window is visible, it now repaints its 64x64 colour sample to reflect the new snow slabs; the complete 640x640 baked ground colour/detail layer is still not regenerated in place.
 - **Persistence:** Unity now supports copying a layout as JSON and importing a pasted layout. Unlinked floor/wall camera-angle imports are rejected because independent wall-angle rendering is not implemented; disk-based save slots are also not implemented.
 
 ## Required verification

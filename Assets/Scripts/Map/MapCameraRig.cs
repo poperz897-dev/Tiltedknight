@@ -39,8 +39,75 @@ namespace TiltedKnight.MapPreview
         Vector2 anchor;
         float tiltedPitch = 44f;
         bool showHelp = true;
+        MapLiveGround liveGround;
+        float lastSnowUp = float.NaN, lastDipAmount = float.NaN;
+        bool lastDipOn, lastCover;
 
-        void Awake() { cam = GetComponent<Camera>(); tiltedPitch = pitch; }
+        struct PropStartState
+        {
+            public Transform transform;
+            public Vector3 position;
+            public Vector3 scale;
+            public Quaternion rotation;
+            public int sortingOrder;
+        }
+        readonly List<PropStartState> initialProps = new List<PropStartState>();
+
+        void Awake()
+        {
+            cam = GetComponent<Camera>();
+            liveGround = GetComponent<MapLiveGround>();
+            tiltedPitch = pitch;
+            CaptureInitialProps();
+        }
+
+        void CaptureInitialProps()
+        {
+            initialProps.Clear();
+            if (propsRoot == null) return;
+            foreach (Transform child in propsRoot)
+            {
+                var sr = child.GetComponent<SpriteRenderer>();
+                if (sr == null) continue;
+                initialProps.Add(new PropStartState
+                {
+                    transform = child,
+                    position = child.position,
+                    scale = child.localScale,
+                    rotation = child.rotation,
+                    sortingOrder = sr.sortingOrder
+                });
+            }
+        }
+
+        /// <summary>
+        /// Restore the baked, fixed-seed browser scatter after props have been moved or resized.
+        /// The browser's current PG/WP seed pair is fixed, so its scatter resolves to this same layout.
+        /// User-added image props are not part of this snapshot and are left in place.
+        /// </summary>
+        public int ResetPropsToBakedLayout()
+        {
+            int restored = 0;
+            bool cover = follow == null || follow.World == null || follow.World.COVER;
+            foreach (var state in initialProps)
+            {
+                if (state.transform == null) continue;
+                state.transform.position = new Vector3(state.position.x,
+                    GroundElevation.YAt(state.position.x, state.position.z, cover), state.position.z);
+                state.transform.rotation = state.rotation;
+                Vector3 baseScale;
+                if (!propBaseScales.TryGetValue(state.transform, out baseScale))
+                {
+                    baseScale = state.scale;
+                    propBaseScales[state.transform] = baseScale;
+                }
+                state.transform.localScale = baseScale * propsScale;
+                var sr = state.transform.GetComponent<SpriteRenderer>();
+                if (sr != null) sr.sortingOrder = Mathf.RoundToInt(-state.position.z * 50f);
+                restored++;
+            }
+            return restored;
+        }
 
         public void Apply()
         {
@@ -86,24 +153,32 @@ namespace TiltedKnight.MapPreview
             if (GroundUnderMouse(out ground))
             {
                 float px = ground.x + propOffset.x, pz = ground.y + propOffset.y;
-                draggedProp.position = new Vector3(px, -(float)ForestGround.DipAt(px, pz), pz);
+                bool cover = follow == null || follow.World == null || follow.World.COVER;
+                draggedProp.position = new Vector3(px, GroundElevation.YAt(px, pz, cover), pz);
+                var sprite = draggedProp.GetComponent<SpriteRenderer>();
+                if (sprite != null) sprite.sortingOrder = Mathf.RoundToInt(-pz * 50f);
             }
             return true;
         }
 
         bool GroundUnderMouse(out Vector2 v)
         {
+            return TryGetGroundPoint(Input.mousePosition, out v);
+        }
+
+        public bool TryGetGroundPoint(Vector2 screenPosition, out Vector2 v)
+        {
             v = Vector2.zero;
-            Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+            Ray ray = cam.ScreenPointToRay(screenPosition);
             float planeY = 0f, t = 0f;
             Vector3 h = Vector3.zero;
-            // Match GameController's terrain-aware picking: resolve the ray against the local dip field.
             for (int i = 0; i < 4; i++)
             {
                 Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
-                if (!plane.Raycast(ray, out t)) return false;
+                if (!plane.Raycast(ray, out t) || t < 0f) return false;
                 h = ray.GetPoint(t);
-                planeY = -(float)ForestGround.DipAt(h.x, h.z);
+                bool cover = follow == null || follow.World == null || follow.World.COVER;
+                planeY = GroundElevation.YAt(h.x, h.z, cover);
             }
             v = new Vector2(h.x, h.z);
             return true;
@@ -133,7 +208,19 @@ namespace TiltedKnight.MapPreview
 
         public void SetFloorPitch(float value)
         {
+            value = Mathf.Clamp(value, 20f, 90f);
+            if (value < 80f) tiltedPitch = value;
             SetPitch(value);
+            Apply();
+        }
+
+        public void ResetViewToProjectValues()
+        {
+            tiltedPitch = 44f;
+            dist = 36f;
+            SetPitch(44f);
+            if (cam == null) cam = GetComponent<Camera>();
+            if (cam != null) cam.fieldOfView = 22f;
             Apply();
         }
 
@@ -151,10 +238,28 @@ namespace TiltedKnight.MapPreview
             foreach (Transform child in propsRoot)
             {
                 Vector3 baseScale;
-                if (propBaseScales.TryGetValue(child, out baseScale))
-                    child.localScale = baseScale * propsScale;
+                if (!propBaseScales.TryGetValue(child, out baseScale))
+                {
+                    baseScale = child.localScale;
+                    propBaseScales[child] = baseScale;
+                }
+                child.localScale = baseScale * propsScale;
             }
         }
+
+        public void RegisterPropScale(Transform child)
+        {
+            if (child == null) return;
+            propBaseScales[child] = child.localScale;
+            child.localScale = child.localScale * propsScale;
+        }
+
+        public void UnregisterPropScale(Transform child)
+        {
+            if (child != null) propBaseScales.Remove(child);
+        }
+
+        public void JumpToWorld(float x, float z) { JumpTo(x, z); }
 
         public void JumpToSpawn() { JumpTo(spawn.x, spawn.y); }
         public void JumpToGrove() { JumpTo(grove.x + 0.5f, grove.y - 4.5f); }
@@ -167,9 +272,35 @@ namespace TiltedKnight.MapPreview
             pan.y = Mathf.Clamp(pan.y, GameWorld.Z0 - p.y, GameWorld.Z0 + GameWorld.MAP_H - p.y);
         }
 
+        void SyncPropElevations()
+        {
+            bool cover = follow == null || follow.World == null || follow.World.COVER;
+            float snow = (float)BiomeWorld.SnowUp;
+            float dip = (float)ForestGround.DipAmt;
+            bool dipOn = ForestGround.DipOn;
+            if (cover == lastCover && dipOn == lastDipOn
+                && Mathf.Approximately(snow, lastSnowUp)
+                && Mathf.Approximately(dip, lastDipAmount)) return;
+            if (propsRoot != null)
+            {
+                foreach (Transform child in propsRoot)
+                {
+                    Vector3 p = child.position;
+                    p.y = GroundElevation.YAt(p.x, p.z, cover);
+                    child.position = p;
+                }
+            }
+            lastCover = cover;
+            lastDipOn = dipOn;
+            lastSnowUp = snow;
+            lastDipAmount = dip;
+        }
+
         void Update()
         {
             if (cam == null) cam = GetComponent<Camera>();
+
+            SyncPropElevations();
 
             if (follow == null)
             {
@@ -178,19 +309,20 @@ namespace TiltedKnight.MapPreview
                 focus += mv * speed * Time.unscaledDeltaTime;
             }
 
-            float sc = mouseBlocked ? 0f : Input.mouseScrollDelta.y;
+            bool overMapUi = liveGround != null && liveGround.PointerOverMinimap(Input.mousePosition);
+            bool overUi = mouseBlocked || overMapUi;
+            float sc = overUi ? 0f : Input.mouseScrollDelta.y;
             if (Mathf.Abs(sc) > 0.01f) dist = Mathf.Clamp(dist * Mathf.Pow(0.88f, sc), 4f, 900f);
 
             bool propWasDragging = MoveDraggedProp();
-            bool down = !propWasDragging && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2));
+            bool down = !overUi && !propWasDragging && (Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2));
             if (follow != null)
             {
                 bool left = Input.GetMouseButton(0);
                 if (Input.GetMouseButtonDown(0)) { leftMoved = false; downPx = Input.mousePosition; }
                 if (left && !leftMoved && ((Vector2)Input.mousePosition - downPx).magnitude > 6f) leftMoved = true;   // JS: pd.moved after 6 px
                 if (!left) leftMoved = false;
-                down = !propWasDragging && (Input.GetMouseButton(2) || (left && leftMoved));
-                if (mouseBlocked && !dragging) down = false;
+                down = !overUi && !propWasDragging && (Input.GetMouseButton(2) || (left && leftMoved));
             }
             if (!down) dragging = false;
             else
@@ -210,9 +342,13 @@ namespace TiltedKnight.MapPreview
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
             if (Input.GetKeyDown(KeyCode.G)) JumpToGrove();
-            if (jumps != null)
-                for (int i = 0; i < jumps.Length && i < 5; i++)
-                    if (Input.GetKeyDown(KeyCode.Alpha1 + i)) JumpTo(jumps[i].x, jumps[i].z);
+            for (int i = 0; i < BiomeWorld.NB; i++)
+            {
+                if (!Input.GetKeyDown(KeyCode.Alpha1 + i)) continue;
+                double x, z;
+                BiomeWorld.BiomeJumpPoint(i, out x, out z);
+                JumpTo((float)(x + .5), (float)(z + .5));
+            }
 
             if (follow != null)
             {

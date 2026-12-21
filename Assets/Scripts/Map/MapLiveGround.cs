@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TiltedKnight.World;
 using UnityEngine;
 
@@ -26,8 +27,154 @@ namespace TiltedKnight.MapPreview
         bool inited, failed;
         string status = "";
         string biome = "";
+        float renderedSnowUp = float.NaN;
+        bool lastDipOn;
+        float lastDipAmount;
+        readonly List<MeshFilter> dipMeshes = new List<MeshFilter>();
+        GrassBladeRenderer bladeRenderer;
+        const int MiniSize = 150;
+        static readonly Color32[] MiniColours = {
+            new Color32(70,150,84,255), new Color32(204,228,246,255),
+            new Color32(232,188,108,255), new Color32(88,70,170,255),
+            new Color32(60,56,84,255)
+        };
+        Texture2D minimap, whitePixel, playerMarker;
+        bool minimapDragging;
+        Rect MinimapRect { get { return new Rect(12f, Screen.height-MiniSize-12f, MiniSize, MiniSize); } }
 
-        void Awake() { rig = GetComponent<MapCameraRig>(); }
+        void Awake()
+        {
+            rig = GetComponent<MapCameraRig>();
+            bladeRenderer = GetComponent<GrassBladeRenderer>();
+            // Height, path and vegetation queries are used by the live map runtime,
+            // not just by the optional L comparison overlay.
+            if (EnsureInit())
+            {
+                CacheDipMeshes();
+                lastDipOn = ForestGround.DipOn;
+                lastDipAmount = (float)ForestGround.DipAmt;
+            }
+            BuildMinimap();
+        }
+
+        void BuildMinimap()
+        {
+            minimap = new Texture2D(MiniSize, MiniSize, TextureFormat.RGBA32, false, true);
+            minimap.name = "TiltedKnight biome minimap";
+            minimap.filterMode = FilterMode.Bilinear;
+            minimap.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[MiniSize*MiniSize];
+            var weights = new double[BiomeWorld.NB];
+            for (int j=0;j<MiniSize;j++)
+            for (int i=0;i<MiniSize;i++)
+            {
+                double wx=BiomeWorld.X0+(i+.5)/MiniSize*BiomeWorld.MapW;
+                double wz=BiomeWorld.Z0+(j+.5)/MiniSize*BiomeWorld.MapH;
+                BiomeWorld.BiomeMix(wx,wz,weights);
+                double r=0,g=0,b=0;
+                for(int k=0;k<BiomeWorld.NB;k++)
+                { r+=MiniColours[k].r*weights[k]; g+=MiniColours[k].g*weights[k]; b+=MiniColours[k].b*weights[k]; }
+                int row=MiniSize-1-j;
+                pixels[row*MiniSize+i]=new Color32((byte)Mathf.Clamp(Mathf.RoundToInt((float)r),0,255),
+                    (byte)Mathf.Clamp(Mathf.RoundToInt((float)g),0,255),
+                    (byte)Mathf.Clamp(Mathf.RoundToInt((float)b),0,255),255);
+            }
+            minimap.SetPixels32(pixels); minimap.Apply(false,true);
+            whitePixel=new Texture2D(1,1,TextureFormat.RGBA32,false,true);
+            whitePixel.SetPixel(0,0,Color.white); whitePixel.Apply(false,true);
+            playerMarker=new Texture2D(16,16,TextureFormat.RGBA32,false,true);
+            playerMarker.name="Minimap player marker";
+            var markerPixels=new Color32[16*16];
+            for(int y=0;y<16;y++) for(int x=0;x<16;x++)
+            {
+                float dx=x-7.5f,dy=y-7.5f,d=Mathf.Sqrt(dx*dx+dy*dy);
+                markerPixels[y*16+x]=d<=7.5f?(d<=5.2f?new Color32(255,255,255,255):new Color32(0,0,0,255)):new Color32(0,0,0,0);
+            }
+            playerMarker.SetPixels32(markerPixels); playerMarker.Apply(false,true);
+        }
+
+        public bool PointerOverMinimap(Vector2 screenBottomLeft)
+        {
+            Vector2 gui=new Vector2(screenBottomLeft.x,Screen.height-screenBottomLeft.y);
+            Rect r=MinimapRect;
+            return minimapDragging || r.Contains(gui) || new Rect(r.x,r.y-22,r.width,22).Contains(gui);
+        }
+
+        void JumpFromMinimap(Vector2 guiPoint)
+        {
+            if(rig==null)return;
+            Rect r=MinimapRect;
+            float x=BiomeWorld.X0+(guiPoint.x-r.x)/r.width*BiomeWorld.MapW;
+            float z=BiomeWorld.Z0+(guiPoint.y-r.y)/r.height*BiomeWorld.MapH;
+            x=Mathf.Clamp(x,BiomeWorld.X0+1.5f,BiomeWorld.X0+BiomeWorld.MapW-1.5f);
+            z=Mathf.Clamp(z,BiomeWorld.Z0+1.5f,BiomeWorld.Z0+BiomeWorld.MapH-1.5f);
+            rig.JumpToWorld(x,z);
+        }
+
+        void DrawMinimap()
+        {
+            if(minimap==null||rig==null)return;
+            Rect r=MinimapRect;
+            GUI.color=new Color(.04f,.04f,.04f,.9f);
+            GUI.Box(new Rect(r.x-1,r.y-23,r.width+2,r.height+24),"");
+            GUI.color=Color.white;
+            Vector2 p=rig.follow!=null?rig.follow.Position:new Vector2(rig.focus.x,rig.focus.y-rig.lookZ);
+            GUI.Label(new Rect(r.x+5,r.y-21,r.width-10,20),biome+"  ·  1–5 jump");
+            GUI.DrawTexture(r,minimap,ScaleMode.StretchToFill,false);
+            float mx=r.x+(p.x-BiomeWorld.X0)/BiomeWorld.MapW*r.width;
+            float my=r.y+(p.y-BiomeWorld.Z0)/BiomeWorld.MapH*r.height;
+            float vw=26f/BiomeWorld.MapW*r.width,vh=16f/BiomeWorld.MapH*r.height;
+            GUI.color=new Color(1,1,1,.75f);
+            GUI.DrawTexture(new Rect(mx-vw*.5f,my-vh*.5f,vw,1),whitePixel);
+            GUI.DrawTexture(new Rect(mx-vw*.5f,my+vh*.5f-1,vw,1),whitePixel);
+            GUI.DrawTexture(new Rect(mx-vw*.5f,my-vh*.5f,1,vh),whitePixel);
+            GUI.DrawTexture(new Rect(mx+vw*.5f-1,my-vh*.5f,1,vh),whitePixel);
+            GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(mx-5,my-5,10,10),playerMarker);
+            GUI.color=Color.white;
+            Event e=Event.current;
+            if(e.type==EventType.MouseDown&&e.button==0&&r.Contains(e.mousePosition))
+            { minimapDragging=true; JumpFromMinimap(e.mousePosition); e.Use(); }
+            else if(minimapDragging&&(e.type==EventType.MouseDrag||e.type==EventType.MouseMove))
+            { JumpFromMinimap(e.mousePosition); e.Use(); }
+            else if(minimapDragging&&e.type==EventType.MouseUp)
+            { JumpFromMinimap(e.mousePosition); minimapDragging=false; e.Use(); }
+        }
+
+        void CacheDipMeshes()
+        {
+            dipMeshes.Clear();
+            foreach (var filter in FindObjectsOfType<MeshFilter>())
+            {
+                if (filter == null || filter.sharedMesh == null
+                    || !filter.sharedMesh.name.StartsWith("GroundDip_")) continue;
+                var copy = Instantiate(filter.sharedMesh);
+                copy.name = filter.sharedMesh.name + "_Runtime";
+                filter.sharedMesh = copy;
+                dipMeshes.Add(filter);
+            }
+        }
+
+        void RefreshDipMeshes()
+        {
+            foreach (var filter in dipMeshes)
+            {
+                if (filter == null || filter.sharedMesh == null) continue;
+                var mesh = filter.sharedMesh;
+                var vertices = mesh.vertices;
+                for (int i = 0; i < vertices.Length; i++)
+                {
+                    Vector3 oldWorld = filter.transform.TransformPoint(vertices[i]);
+                    float y = -(float)ForestGround.DipAt(oldWorld.x, oldWorld.z);
+                    Vector3 local = filter.transform.InverseTransformPoint(new Vector3(oldWorld.x, y, oldWorld.z));
+                    vertices[i].y = local.y;
+                }
+                mesh.vertices = vertices;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+            }
+            if (bladeRenderer != null) bladeRenderer.RefreshGroundHeight();
+        }
 
         bool EnsureInit()
         {
@@ -46,8 +193,31 @@ namespace TiltedKnight.MapPreview
 
         void Update()
         {
+            if (minimapDragging && !Input.GetMouseButton(0)) minimapDragging = false;
             if (rig == null) return;
-            biome = BiomeWorld.Names[BiomeWorld.BiomeAt(rig.focus.x, rig.focus.y - rig.lookZ)];
+            Vector2 location = rig.follow != null ? rig.follow.Position : new Vector2(rig.focus.x, rig.focus.y - rig.lookZ);
+            biome = BiomeWorld.Names[BiomeWorld.BiomeAt(location.x, location.y)];
+
+            // Rebuild the actual dip mesh and reposition blade sprites when the
+            // browser's DipOn / DipAmt controls change.
+            if (ForestGround.IsReady && (lastDipOn != ForestGround.DipOn
+                || !Mathf.Approximately(lastDipAmount, (float)ForestGround.DipAmt)))
+            {
+                RefreshDipMeshes();
+                lastDipOn = ForestGround.DipOn;
+                lastDipAmount = (float)ForestGround.DipAmt;
+            }
+
+            // The browser repaints its snow texture when SNOW_UP changes. Keep the
+            // active live-colour comparison window in step with that control.
+            if (layer != null && layer.activeSelf && job == null
+                && !Mathf.Approximately(renderedSnowUp, (float)BiomeWorld.SnowUp))
+            {
+                if (EnsureInit())
+                    job = StartCoroutine(Paint(rig.focus.x, rig.focus.y - rig.lookZ));
+                return;
+            }
+
             if (!Input.GetKeyDown(KeyCode.L)) return;
             if (layer != null && layer.activeSelf && job == null) { layer.SetActive(false); status = "live ground hidden"; return; }
             if (job != null) return;
@@ -85,8 +255,16 @@ namespace TiltedKnight.MapPreview
             layer.transform.position = new Vector3(x0, 0.08f, z0);
             layer.transform.localScale = new Vector3(windowTiles, 1f, windowTiles);
             layer.SetActive(true);
+            renderedSnowUp = (float)BiomeWorld.SnowUp;
             status = "live ground shown (" + windowTiles + "x" + windowTiles + " tiles, " + (Time.realtimeSinceStartup - t0).ToString("0.0") + " s). L = hide";
             job = null;
+        }
+
+        void OnDestroy()
+        {
+            if(minimap!=null) Destroy(minimap);
+            if(whitePixel!=null) Destroy(whitePixel);
+            if(playerMarker!=null) Destroy(playerMarker);
         }
 
         static byte B(double v) { return (byte)Mathf.Clamp(Mathf.RoundToInt((float)v), 0, 255); }
@@ -112,6 +290,7 @@ namespace TiltedKnight.MapPreview
 
         void OnGUI()
         {
+            DrawMinimap();
             GUI.Label(new Rect(14, 104, 520, 20), "Biome here: " + biome + "     L = live ground (Stage 1+2 C#) on/off");
             if (status.Length > 0) GUI.Label(new Rect(14, 124, 520, 20), status);
         }

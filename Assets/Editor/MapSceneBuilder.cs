@@ -227,7 +227,7 @@ namespace TiltedKnight.EditorTools
 
                     var go = new GameObject(p.t);
                     go.transform.SetParent(propsRoot, false);
-                    go.transform.position = new Vector3(p.x, -(float)TiltedKnight.World.ForestGround.DipAt(p.x, p.z), p.z);
+                    go.transform.position = new Vector3(p.x, TiltedKnight.World.GroundElevation.YAt(p.x, p.z, true), p.z);
                     go.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
                     float s = p.wt * 100f / ty.w;                         // sprites are 100 px per unit
                     go.transform.localScale = new Vector3(s, s, 1f);

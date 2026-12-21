@@ -56,14 +56,64 @@ namespace TiltedKnight.World
         }
         public static double ForestW(double wx, double wz) { return BiomeW(wx, wz, Forest); }
         public static int BiomeAt(double wx, double wz) { if (scratch == null) scratch = new double[NB]; return BiomeMix(wx, wz, scratch); }
+        // Browser-equivalent biome interior points for the 1–5 navigation shortcuts.
+        static double[][] biomeJumpPoints;
+        public static void BiomeJumpPoint(int index, out double x, out double z)
+        {
+            index = Math.Max(0, Math.Min(NB - 1, index));
+            if (index == Forest) { x = 2; z = -6; return; }
+            if (biomeJumpPoints == null)
+            {
+                biomeJumpPoints = new double[NB][];
+                var sums = new double[NB, 3];
+                var weights = new double[NB];
+                for (int wz = Z0 + 8; wz < Z0 + MapH; wz += 8)
+                for (int wx = X0 + 8; wx < X0 + MapW; wx += 8)
+                {
+                    int best = BiomeMix(wx, wz, weights);
+                    if ((float)weights[best] > .97f)
+                    {
+                        sums[best, 0] += wx;
+                        sums[best, 1] += wz;
+                        sums[best, 2] += 1;
+                    }
+                }
+                for (int b = 0; b < NB; b++)
+                {
+                    double cx = sums[b, 2] > 0 ? sums[b, 0] / sums[b, 2] : BioCen[b][0];
+                    double cz = sums[b, 2] > 0 ? sums[b, 1] / sums[b, 2] : BioCen[b][1];
+                    double bx = cx, bz = cz, bestScore = -1;
+                    for (int dz = -40; dz <= 40; dz += 4)
+                    for (int dx = -40; dx <= 40; dx += 4)
+                    {
+                        double px = cx + dx, pz = cz + dz;
+                        if (px < X0 + 4 || pz < Z0 + 4 || px >= X0 + MapW - 4 || pz >= Z0 + MapH - 4) continue;
+                        BiomeMix(px, pz, weights);
+                        double score = (float)weights[b] - Math.Sqrt(dx * dx + dz * dz) * .002;
+                        if (score > bestScore) { bestScore = score; bx = px; bz = pz; }
+                    }
+                    biomeJumpPoints[b] = new[] { bx, bz };
+                }
+            }
+            x = biomeJumpPoints[index][0];
+            z = biomeJumpPoints[index][1];
+        }
+
 
         // ---------------- painted snow ----------------
         public static double SnowUp = .26;               // SNOW_UP (the Display-panel slider; default .26)
         const int DabCell = 16;
         class Dab { public double X, Z, R, St, Ca, Sa, W; }
         static readonly Dictionary<long, List<Dab>> dabs = new Dictionary<long, List<Dab>>();
+        // Browser biomes.js caches snowDropAt on a 6-sample-per-tile grid in 8x8-tile chunks,
+        // then bilinearly samples that field for actors. Cache the baked drop values (not H),
+        // so SnowReset() mirrors the browser repaint path when the Snow height slider changes.
+        const int SnowChunkTiles = 8, SnowSamplesPerTile = 6;
+        const int SnowSampleSide = SnowChunkTiles * SnowSamplesPerTile + 1;
+        static readonly Dictionary<long, float[]> snowHeightChunks = new Dictionary<long, float[]>();
 
-        public static void SnowReset() { dabs.Clear(); }
+
+        public static void SnowReset() { dabs.Clear(); snowHeightChunks.Clear(); }
 
         static List<Dab> DabsIn(int ci, int cj)
         {
@@ -120,6 +170,64 @@ namespace TiltedKnight.World
 
         public static double SnowCover(double wx, double wz) { return SStep(0, .1, SnowH(wx, wz)); }
         public static double SnowDropAt(double wx, double wz) { return -SnowUp * SnowH(wx, wz); }
+
+        // Port of snowDropBil() and snowElev() in biomes.js. The browser samples
+        // snowDropAt on SQ=6 points per tile, caches each 8x8 chunk, then smooths
+        // the actor/prop height over a 1.8-tile radius to avoid a lumpy foot position.
+        static double SnowDropBilinear(double wx, double wz)
+        {
+            int cx = (int)Math.Floor((wx - X0) / SnowChunkTiles);
+            int cz = (int)Math.Floor((wz - Z0) / SnowChunkTiles);
+            int chunks = MapW / SnowChunkTiles;
+            if (cx < 0 || cz < 0 || cx >= chunks || cz >= chunks) return 0;
+
+            long key = ((long)cx << 32) ^ (uint)cz;
+            float[] values;
+            if (!snowHeightChunks.TryGetValue(key, out values))
+            {
+                double x0 = X0 + cx * SnowChunkTiles;
+                double z0 = Z0 + cz * SnowChunkTiles;
+                double maxIce = 0;
+                for (int j = 0; j <= 5; j++)
+                    for (int i = 0; i <= 5; i++)
+                        maxIce = Math.Max(maxIce, BiomeW(
+                            x0 - 1 + i * (SnowChunkTiles + 2.0) / 5.0,
+                            z0 - 1 + j * (SnowChunkTiles + 2.0) / 5.0, Ice));
+
+                if (maxIce < .12)
+                {
+                    snowHeightChunks[key] = null;
+                    return 0;
+                }
+
+                values = new float[SnowSampleSide * SnowSampleSide];
+                for (int j = 0; j < SnowSampleSide; j++)
+                    for (int i = 0; i < SnowSampleSide; i++)
+                        values[j * SnowSampleSide + i] = (float)SnowDropAt(
+                            x0 + i / (double)SnowSamplesPerTile,
+                            z0 + j / (double)SnowSamplesPerTile);
+                snowHeightChunks[key] = values;
+            }
+            if (values == null) return 0;
+
+            double u = (wx - X0 - cx * SnowChunkTiles) * SnowSamplesPerTile;
+            double v = (wz - Z0 - cz * SnowChunkTiles) * SnowSamplesPerTile;
+            int ix = Math.Min(SnowSampleSide - 2, Math.Max(0, (int)u));
+            int iz = Math.Min(SnowSampleSide - 2, Math.Max(0, (int)v));
+            double fu = u - ix, fv = v - iz;
+            int k = iz * SnowSampleSide + ix;
+            return (values[k] * (1 - fu) + values[k + 1] * fu) * (1 - fv)
+                 + (values[k + SnowSampleSide] * (1 - fu) + values[k + SnowSampleSide + 1] * fu) * fv;
+        }
+
+        public static double SnowElevation(double wx, double wz)
+        {
+            const double r = 1.8;
+            return (SnowDropBilinear(wx, wz) * 2
+                + SnowDropBilinear(wx + r, wz) + SnowDropBilinear(wx - r, wz)
+                + SnowDropBilinear(wx, wz + r) + SnowDropBilinear(wx, wz - r)) / 6.0;
+        }
+
 
         /// <summary>Painted look of the snow slab: null, or [kind, amount, ...] (1 top, 2 side face, 4 contact shadow).</summary>
         public static double[] SnowSlab(double wx, double wz)

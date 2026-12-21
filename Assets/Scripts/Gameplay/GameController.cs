@@ -1,7 +1,11 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Text.RegularExpressions;
 using TiltedKnight.MapPreview;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace TiltedKnight.Gameplay
 {
@@ -22,6 +26,7 @@ namespace TiltedKnight.Gameplay
         struct Pick { public bool cell; public int cx, cz; public int wall; public Wall body; public int vi; public bool vox, box; public Debris deb; public Turret tur; }
 
         PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W; StoneFloorRenderer stoneFloor; GameObject bakedGround; bool lastCoverMode = true;
+        MapLiveGround liveGround;
         public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
@@ -38,6 +43,17 @@ namespace TiltedKnight.Gameplay
         Rect menuRect, hudRect; Vector2 scroll; string colBuf = "#c99b5e", selColBuf = "", importJson = "", layoutMessage = "";
         static readonly Regex Hex = new Regex("^#[0-9a-fA-F]{6}$");
 
+        sealed class AddedPropSet
+        {
+            public string name;
+            public Texture2D texture;
+            public Sprite sprite;
+            public readonly List<Transform> instances = new List<Transform>();
+        }
+        readonly List<AddedPropSet> addedPropSets = new List<AddedPropSet>();
+        string propMessage = "";
+        const int AddedImageInstances = 5;
+
         [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
         [System.Serializable] sealed class CameraExport { public float floorAngle, wallAngle, fov, distance; public bool linked; }
         [System.Serializable] sealed class WallExport { public string name, color; public double x, z, w, d, h; public bool pillars, axis, axisDefined; }
@@ -46,6 +62,7 @@ namespace TiltedKnight.Gameplay
         {
             player = GetComponent<PlayerController>();
             rig = FindObjectOfType<MapCameraRig>();
+            liveGround = FindObjectOfType<MapLiveGround>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player.World;
             bakedGround = GameObject.Find("Ground");
@@ -104,7 +121,7 @@ namespace TiltedKnight.Gameplay
                 Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
                 if (!plane.Raycast(ray, out distance)) return false;
                 hit = ray.GetPoint(distance);
-                planeY = -(float)TiltedKnight.World.ForestGround.DipAt(hit.x, hit.z);
+                planeY = TiltedKnight.World.GroundElevation.YAt(hit.x, hit.z, W.COVER);
             }
             return true;
         }
@@ -141,7 +158,8 @@ namespace TiltedKnight.Gameplay
         bool OverUI(Vector2 m)
         {
             Vector2 g = new Vector2(m.x, Screen.height - m.y);
-            return (menuOpen && menuRect.Contains(g)) || (hud && hudRect.Contains(g));
+            return (menuOpen && menuRect.Contains(g)) || (hud && hudRect.Contains(g))
+                || (liveGround != null && liveGround.PointerOverMinimap(m));
         }
 
         // ---------- act() ----------
@@ -420,6 +438,33 @@ namespace TiltedKnight.Gameplay
             GUILayout.Space(6); GUILayout.Label("Display");
             bool painted = GUILayout.Toggle(W.COVER, " Painted ground (digging paused)");
             if (painted != W.COVER) { W.SetCover(painted); SyncFloorMode(true); }
+            if (rig != null)
+            {
+                float angle = Sld("Floor/wall angle (linked)", rig.pitch, 20f, 90f, "0");
+                if (!Mathf.Approximately(angle, rig.pitch)) rig.SetFloorPitch(angle);
+                float distance = Sld("Distance", rig.dist, 16f, 150f, "0");
+                if (!Mathf.Approximately(distance, rig.dist)) { rig.dist = distance; rig.Apply(); }
+                if (cam != null)
+                {
+                    float fov = Sld("Lens (field of view)", cam.fieldOfView, 4f, 50f, "0");
+                    if (!Mathf.Approximately(fov, cam.fieldOfView)) { cam.fieldOfView = fov; rig.Apply(); }
+                }
+                if (GUILayout.Button("Reset to project values")) rig.ResetViewToProjectValues();
+            }
+            bool dipOn = GUILayout.Toggle(TiltedKnight.World.ForestGround.DipOn, " Lowered clearing and path edges");
+            if (dipOn != TiltedKnight.World.ForestGround.DipOn)
+                TiltedKnight.World.ForestGround.DipOn = dipOn;
+            float oldDip = (float)TiltedKnight.World.ForestGround.DipAmt;
+            float newDip = Sld("Edge drop (tiles)", oldDip, 0f, .4f, "0.00");
+            if (!Mathf.Approximately(oldDip, newDip))
+                TiltedKnight.World.ForestGround.DipAmt = newDip;
+            float oldSnowHeight = (float)TiltedKnight.World.BiomeWorld.SnowUp;
+            float newSnowHeight = Sld("Snow height (tiles)", oldSnowHeight, 0f, .6f, "0.00");
+            if (!Mathf.Approximately(oldSnowHeight, newSnowHeight))
+            {
+                TiltedKnight.World.BiomeWorld.SnowUp = newSnowHeight;
+                TiltedKnight.World.BiomeWorld.SnowReset();
+            }
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
             if (rig != null && rig.propsRoot != null)
@@ -434,6 +479,24 @@ namespace TiltedKnight.Gameplay
                 if (GUILayout.Button("Berry grove")) rig.JumpToGrove();
                 if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
                 GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Scatter again (reset baked layout)"))
+                {
+                    int restored = rig.ResetPropsToBakedLayout();
+                    propMessage = "Restored " + restored + " baked world props to the browser's default scatter.";
+                }
+                GUILayout.EndHorizontal();
+                GUILayout.BeginHorizontal();
+#if UNITY_EDITOR
+                if (GUILayout.Button("Add image…")) AddUserPropImage();
+#else
+                GUI.enabled = false;
+                GUILayout.Button("Add image… (Editor only)");
+                GUI.enabled = true;
+#endif
+                if (GUILayout.Button("Remove added (" + addedPropSets.Count + ")")) RemoveAddedProps();
+                GUILayout.EndHorizontal();
+                if (!string.IsNullOrEmpty(propMessage)) GUILayout.Label(propMessage);
             }
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
@@ -532,6 +595,142 @@ namespace TiltedKnight.Gameplay
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView(); GUILayout.EndArea();
+        }
+
+        void AddUserPropImage()
+        {
+#if UNITY_EDITOR
+            if (rig == null || rig.propsRoot == null)
+            {
+                propMessage = "World props are not available in this scene.";
+                return;
+            }
+            string path = EditorUtility.OpenFilePanelWithFilters(
+                "Add image prop", "", new[] { "Image files", "png,jpg,jpeg,bmp,tga" });
+            if (string.IsNullOrEmpty(path)) return;
+            byte[] bytes;
+            try { bytes = File.ReadAllBytes(path); }
+            catch (System.Exception e) { propMessage = "Could not read image: " + e.Message; return; }
+
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            if (!texture.LoadImage(bytes, false))
+            {
+                Destroy(texture);
+                propMessage = "That file could not be decoded as an image.";
+                return;
+            }
+            if (texture.width > 8192 || texture.height > 8192)
+            {
+                Destroy(texture);
+                propMessage = "Image is too large (maximum 8192 × 8192 pixels).";
+                return;
+            }
+            texture.name = Path.GetFileNameWithoutExtension(path) + "_UserProp";
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.hideFlags = HideFlags.DontSave;
+
+            // Browser defType() defaults: ay=.82. Unity uses 100 PPU, while the browser uses 150 px per tile.
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height),
+                new Vector2(.5f, .18f), 100f, 0, SpriteMeshType.FullRect);
+            sprite.name = texture.name + "_Sprite";
+            sprite.hideFlags = HideFlags.DontSave;
+
+            var set = new AddedPropSet { name = Path.GetFileNameWithoutExtension(path), texture = texture, sprite = sprite };
+            int placed = 0;
+            for (int n = 0; n < AddedImageInstances; n++)
+            {
+                for (int attempt = 0; attempt < 400; attempt++)
+                {
+                    float left = Screen.width * .07f;
+                    float right = menuOpen ? Mathf.Max(left + 1f, menuRect.x - 12f) : Screen.width * .93f;
+                    Vector2 sample = new Vector2(Random.Range(left, right),
+                        Random.Range(Screen.height * .10f, Screen.height * .80f));
+                    Vector2 ground;
+                    if (!rig.TryGetGroundPoint(sample, out ground)) continue;
+                    int tx = Mathf.FloorToInt(ground.x), tz = Mathf.FloorToInt(ground.y);
+                    if (!GameWorld.InMap(tx, tz)
+                        || Vector2.Distance(new Vector2((float)W.plX, (float)W.plZ), ground) < 2.5f
+                        || W.WallAt(tx, tz)) continue;
+
+                    if (TiltedKnight.World.ForestGround.IsReady)
+                    {
+                        double soil, pathCoverage, forestWeight;
+                        TiltedKnight.World.ForestGround.VegetationSample(ground.x, ground.y,
+                            out soil, out pathCoverage, out forestWeight);
+                        if (pathCoverage > .15) continue;
+                    }
+                    if (attempt < 350 && IsCrowdedPropSpot(ground)) continue;
+
+                    var go = new GameObject(set.name);
+                    go.transform.SetParent(rig.propsRoot, false);
+                    go.transform.position = new Vector3(ground.x,
+                        TiltedKnight.World.GroundElevation.YAt(ground.x, ground.y, W.COVER), ground.y);
+                    go.transform.rotation = Quaternion.Euler(rig.pitch, 0f, 0f);
+                    go.transform.localScale = Vector3.one * (2f / 3f);
+                    var sr = go.AddComponent<SpriteRenderer>();
+                    sr.sprite = sprite;
+                    sr.sortingOrder = Mathf.RoundToInt(-ground.y * 50f);
+                    rig.RegisterPropScale(go.transform);
+                    set.instances.Add(go.transform);
+                    placed++;
+                    break;
+                }
+            }
+
+            if (placed == 0)
+            {
+                Destroy(sprite);
+                Destroy(texture);
+                propMessage = "No safe visible placement was found. Move the view to open ground and try again.";
+                return;
+            }
+            addedPropSets.Add(set);
+            rig.propsRoot.gameObject.SetActive(true);
+            propMessage = "Added " + set.name + ": " + placed + " placed image(s).";
+            Debug.Log("[TiltedKnight] " + propMessage);
+#endif
+        }
+
+        bool IsCrowdedPropSpot(Vector2 ground)
+        {
+            if (rig == null || rig.propsRoot == null) return false;
+            foreach (Transform child in rig.propsRoot)
+            {
+                if (child == null || child.GetComponent<SpriteRenderer>() == null) continue;
+                float dx = child.position.x - ground.x;
+                float dz = (child.position.z - ground.y) * 1.4f;
+                if (Mathf.Sqrt(dx * dx + dz * dz) < 2.6f) return true;
+            }
+            return false;
+        }
+
+        void RemoveAddedProps()
+        {
+            int removed = 0;
+            foreach (var set in addedPropSets)
+            {
+                foreach (var instance in set.instances)
+                {
+                    if (instance == null) continue;
+                    if (rig != null) rig.UnregisterPropScale(instance);
+                    Destroy(instance.gameObject);
+                    removed++;
+                }
+                if (set.sprite != null) Destroy(set.sprite);
+                if (set.texture != null) Destroy(set.texture);
+            }
+            addedPropSets.Clear();
+            propMessage = removed > 0 ? "Removed " + removed + " added image prop(s)." : "No added image props to remove.";
+        }
+
+        void OnDestroy()
+        {
+            foreach (var set in addedPropSets)
+            {
+                if (set.sprite != null) Destroy(set.sprite);
+                if (set.texture != null) Destroy(set.texture);
+            }
         }
 
         void CopyLayout()
