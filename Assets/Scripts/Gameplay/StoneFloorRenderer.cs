@@ -96,18 +96,21 @@ namespace TiltedKnight.MapPreview
         bool TryGetViewportCellBounds(out int x0,out int z0,out int x1,out int z1)
         {
             x0=z0=x1=z1=0;
-            if(sceneCamera==null||Screen.width<=0||Screen.height<=0)return false;
+            if(sceneCamera==null)return false;
+            Rect viewport=sceneCamera.pixelRect;
+            if(viewport.width<=0f||viewport.height<=0f)return false;
             double minX=double.PositiveInfinity,minZ=double.PositiveInfinity;
             double maxX=double.NegativeInfinity,maxZ=double.NegativeInfinity;
             bool found=false;
 
-            // Sample a 5x5 grid, not just the four corners: a wide lens at a shallow
-            // floor angle can put the horizon through the top of the viewport, where
-            // the corner rays do not meet the ground but nearby rays still see it.
+            // Sample the active camera viewport, not the full game-window rectangle:
+            // cameras can render into split-screen or inset pixelRects. Five samples
+            // per axis also catch shallow-angle ground visible below the horizon.
             for(int j=0;j<=4;j++)
             for(int i=0;i<=4;i++)
             {
-                Vector2 screen=new Vector2(Screen.width*(i*.25f),Screen.height*(j*.25f));
+                Vector2 screen=new Vector2(viewport.xMin+viewport.width*(i*.25f),
+                    viewport.yMin+viewport.height*(j*.25f));
                 Vector2 hit;
                 if(!rig.TryGetGroundPoint(screen,out hit))continue;
                 Vector3 groundPoint=new Vector3(hit.x,0f,hit.y);
