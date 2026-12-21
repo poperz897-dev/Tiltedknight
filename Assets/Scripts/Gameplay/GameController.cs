@@ -865,7 +865,11 @@ namespace TiltedKnight.Gameplay
                 if (ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".bmp" && ext != ".tga") continue;
                 if (AddUserPropImageFromPath(item)) imported++;
             }
-            if (imported > 0) propMessage = "Imported " + imported + " image set(s).";
+            if (imported > 0)
+            {
+                propMessage = "Imported " + imported + " image set(s).";
+                if (worldScatter != null) worldScatter.RefreshGroundShading();
+            }
 #if !UNITY_EDITOR && !UNITY_STANDALONE_WIN
             else if (string.IsNullOrEmpty(propMessage)) propMessage = "No supported images found in the UserProps folder.";
 #else
@@ -904,6 +908,7 @@ namespace TiltedKnight.Gameplay
                 propMessage = imported > 0
                     ? "Imported " + imported + " dropped image set(s)."
                     : "No dropped images could be imported.";
+                if (imported > 0 && worldScatter != null) worldScatter.RefreshGroundShading();
             }
             e.Use();
         }
