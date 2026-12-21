@@ -605,6 +605,8 @@ namespace TiltedKnight.MapPreview
         // JS clampPan(): keep the camera target inside the map
         void ClampPan()
         {
+            if (follow == null) return;
+            follow.EnsureWorld();
             Vector2 p = follow.Position;
             pan.x = Mathf.Clamp(pan.x, GameWorld.X0 - p.x, GameWorld.X0 + GameWorld.MAP_W - p.x);
             pan.y = Mathf.Clamp(pan.y, GameWorld.Z0 - p.y, GameWorld.Z0 + GameWorld.MAP_H - p.y);
