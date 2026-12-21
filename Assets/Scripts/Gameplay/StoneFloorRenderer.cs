@@ -43,6 +43,7 @@ namespace TiltedKnight.MapPreview
         Material material;
         int lastX = int.MinValue, lastZ = int.MinValue, lastRadius = -1;
         bool lastCover = true;
+        float lastWallPitch = float.NaN;
         int lastDepthHash;
 
         void Start()
@@ -88,7 +89,8 @@ namespace TiltedKnight.MapPreview
             int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
             bool coverChanged = lastCover != world.COVER;
             bool moved = Mathf.Abs(cx - lastX) >= 8 || Mathf.Abs(cz - lastZ) >= 8;
-            if (coverChanged || moved || radius != lastRadius) Refresh(true);
+            bool wallAngleChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch);
+            if (coverChanged || moved || radius != lastRadius || wallAngleChanged) Refresh(true);
         }
 
         public void Refresh(bool force)
@@ -105,7 +107,9 @@ namespace TiltedKnight.MapPreview
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>(vertices.Capacity * 2);
             var pitUv = new Vector2[4];
-            Vector3 cameraPosition = rig.GetComponent<Camera>().transform.position;
+            // Browser drawCell() tests exposed pit faces against CWl.cp (the wall camera),
+            // not the floor camera used for the ground projection.
+            Vector3 cameraPosition = rig.WallCameraPosition;
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
                 {
@@ -181,6 +185,7 @@ namespace TiltedKnight.MapPreview
             mesh.RecalculateBounds();
             surface.SetActive(true);
             lastX = cx; lastZ = cz; lastRadius = radius; lastCover = false;
+            lastWallPitch = rig.wallPitch;
         }
 
         int FloorTile(int x, int z)
