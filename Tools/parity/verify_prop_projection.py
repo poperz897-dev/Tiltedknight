@@ -109,6 +109,11 @@ checks = {
         and "t.Add(b); t.Add(b + i); t.Add(b + i + 1); }" in turret
         and "at_.Add(first);at_.Add(a);at_.Add(b);" in turret
         and "at_.Add(first);at_.Add(b);at_.Add(a);" not in turret,
+    "turret rivets and hatch strokes retain browser screen-pixel sizing":
+        "PixelsPerUnit(p,cr)" in turret
+        and "Mathf.Max(half,1.6f/pixelsPerWorld)" in turret
+        and "Mathf.Max(1f,pixelsPerWorld*.018f)" in turret
+        and "ScreenLine(at(0,-.36)" in turret,
     "player pole/ring projection is anchored to local ground height":
         'Shader.Find("TiltedKnight/ProjectColor")' in player
         and 'projectionBlock.SetFloat("_TKGroundY", groundY)' in player,
