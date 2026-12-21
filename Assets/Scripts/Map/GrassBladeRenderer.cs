@@ -239,7 +239,7 @@ namespace TiltedKnight.MapPreview
                 float scale;
                 if (isClump)
                 {
-                    double density = .2 + .18 * Smooth(.3, .75, Noise(wx * .17 + 9, wz * .17 - 3, 711)) + .5 * rim;
+                    double density = .2 + .18 * Smooth(.3, .75, Noise(wx * .17 + 9, wz * .17 - 3, BiomeWorld.Seed + 711)) + .5 * rim;
                     if (k0 > density || clumps == null || clumps.Length == 0) continue;
                     int spriteIndex = Math.Min(clumps.Length - 1, (int)(k3 * clumps.Length));
                     sprite = clumps[spriteIndex];
@@ -253,7 +253,7 @@ namespace TiltedKnight.MapPreview
                 }
                 else
                 {
-                    double density = .46 + .2 * Smooth(.3, .75, Noise(wx * .23 + 5, wz * .23 - 9, 701)) + .2 * rim;
+                    double density = .46 + .2 * Smooth(.3, .75, Noise(wx * .23 + 5, wz * .23 - 9, BiomeWorld.Seed + 701)) + .2 * rim;
                     if (k0 > density || lightMarks == null || lightMarks.Length == 0) continue;
                     double t = Smooth(115, 160, lum);
                     bool dark = k3 < .36 * t && darkMarks != null && darkMarks.Length > 0;
