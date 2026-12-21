@@ -12,7 +12,18 @@ namespace TiltedKnight.Gameplay
     public class PlayerController : MonoBehaviour
     {
         public bool showMarker = false;          // JS: let showPl=false
-        public GameWorld World { get; private set; }
+        GameWorld world;
+
+        // Keep the logical world alive even if Unity invokes a dependent component
+        // before this component's Awake (or after a scene/domain reload).
+        public GameWorld World
+        {
+            get
+            {
+                if (world == null) world = new GameWorld();
+                return world;
+            }
+        }
 
         const int RING = 20;                     // JS: 20-point ring
         const float RING_R = 0.25f, POLE_H = 0.9f;
@@ -20,11 +31,19 @@ namespace TiltedKnight.Gameplay
         Renderer[] projectionRenderers;
         MaterialPropertyBlock projectionBlock;
 
-        public Vector2 Position { get { EnsureWorld(); return new Vector2((float)World.plX, (float)World.plZ); } }
+        public Vector2 Position
+        {
+            get
+            {
+                EnsureWorld();
+                GameWorld current = World;
+                return new Vector2((float)current.plX, (float)current.plZ);
+            }
+        }
 
         public void EnsureWorld()
         {
-            if (World == null) World = new GameWorld();
+            if (world == null) world = new GameWorld();
         }
 
         public void Teleport(Vector2 position)
