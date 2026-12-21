@@ -713,7 +713,13 @@ namespace TiltedKnight.Gameplay
                 if (!Mathf.Approximately(previewScale, rig.propsScale)) rig.SetPropsScale(previewScale);
                 rig.propsLocked = GUILayout.Toggle(rig.propsLocked, " Lock world props (clicks pass through)");
                 GUILayout.Label("Unlock props, then drag a prop with the left mouse button.");
+#if UNITY_EDITOR
                 GUILayout.Label("Drop multiple image files onto the Game view or use Add image…");
+#elif UNITY_STANDALONE_WIN
+                GUILayout.Label("Use Add image… to select one or more PNG/JPG/BMP/TGA files.");
+#else
+                GUILayout.Label("Copy images into: " + Path.Combine(Application.persistentDataPath,"TiltedKnight","UserProps"));
+#endif
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Berry grove")) rig.JumpToGrove();
                 if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
