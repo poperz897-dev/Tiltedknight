@@ -330,6 +330,7 @@ namespace TiltedKnight.MapPreview
                 || lastPropLinkFloorWall != rig.linkFloorWall);
             bool propDragEnded = rig != null && lastPropDragging && !rig.propDragging;
             if (rig != null) lastPropDragging = rig.propDragging;
+            if (propDragEnded) propSortInitialized = false;
             if (!seedChanged && !settingsChanged && !snowChanged && !dipChanged
                 && !cameraGridChanged && !propDragEnded) return;
 
@@ -545,7 +546,10 @@ namespace TiltedKnight.MapPreview
                     || !Mathf.Approximately(rig.pitch, lastSortFloorPitch)
                     || !Mathf.Approximately(rig.wallPitch, lastSortWallPitch)
                     || rig.linkFloorWall != lastSortLinked;
-                if (viewChanged) ApplyBrowserPropSort();
+                // WebPreview re-runs sortItems() every frame while a prop is
+                // being dragged because its footprint moves and its array slot has
+                // been moved to the end. Re-sort after release too.
+                if (viewChanged || rig.propDragging) ApplyBrowserPropSort();
             }
 
             if (shadowByProp.Count == 0) return;
