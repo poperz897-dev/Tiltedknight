@@ -353,7 +353,7 @@ namespace TiltedKnight.Gameplay
             if (btn != 0 && btn != 2) return; bool right = btn == 2;
             if (h.vox) W.HitPixel(h.body, h.vi, right, CamPos());
             else if (h.deb != null) W.HitDebris(h.deb, right, CamPos());
-            else if (h.box && h.body.vox == null) { W.HitBox(h.body); Changed(); pendOn = true; pendPos = Input.mousePosition; pendBtn = btn; }
+            else if (h.box && h.body != null && h.body.vox == null) { W.HitBox(h.body); Changed(); pendOn = true; pendPos = Input.mousePosition; pendBtn = btn; }
         }
         void SyncSel() { var w = Sel(); selColBuf = w != null ? w.col : ""; }
 
