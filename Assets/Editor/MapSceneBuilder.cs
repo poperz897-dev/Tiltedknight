@@ -295,13 +295,14 @@ namespace TiltedKnight.EditorTools
                             if (spriteRenderer.GetComponent<BrowserPropDragPolicy>() == null)
                             {
                                 var dragPolicy = spriteRenderer.gameObject.AddComponent<BrowserPropDragPolicy>();
-                                var anchor = new PropInst
+                                var showcaseProbe = new PropInst
                                 {
                                     t = assetId,
                                     x = spriteRenderer.transform.position.x,
                                     z = spriteRenderer.transform.position.z
                                 };
-                                dragPolicy.fixedWorldProp = !IsBrowserShowcaseProp(sourceMapData != null ? sourceMapData.show : null, anchor);
+                                dragPolicy.fixedWorldProp = !IsBrowserShowcaseProp(
+                                    sourceMapData != null ? sourceMapData.show : null, showcaseProbe);
                                 changed = true;
                             }
 
