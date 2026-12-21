@@ -62,7 +62,7 @@ def main() -> None:
         failures.append("Prop import no longer preserves the complete PNG rectangle")
     if "spritePivot = new Vector2(0.5f, 1f - AyOf" not in importer:
         failures.append("Prop import no longer uses the WorldProps.json ground-contact anchor")
-    if "TK_MapVisualFix_v10_" not in builder:
+    if "TK_MapVisualFix_v12_" not in builder:
         failures.append("Existing generated scenes will not run the canonical-art migration")
 
     print(f"Verified {checked} prop source images against WebPreview and WorldProps.json.")
