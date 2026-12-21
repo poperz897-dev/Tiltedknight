@@ -64,6 +64,7 @@ namespace TiltedKnight.Gameplay
         void Start()
         {
             player = GetComponent<PlayerController>();
+            if (player != null && !player.isActiveAndEnabled) player = null;
             // The map/editor port must run before a controllable player exists.
             // Keep the player optional; GameWorld is also the standalone map-editing state.
             if (player != null) player.EnsureWorld();
@@ -363,7 +364,11 @@ namespace TiltedKnight.Gameplay
         // ---------- per frame ----------
         void Update()
         {
-            if (player == null) player = GetComponent<PlayerController>();
+            if (player == null)
+            {
+                PlayerController candidate = GetComponent<PlayerController>();
+                if (candidate != null && candidate.isActiveAndEnabled) player = candidate;
+            }
             if (player != null) player.EnsureWorld();
             if (W == null) W = player != null ? player.World : new GameWorld();
             if (W == null) return;
