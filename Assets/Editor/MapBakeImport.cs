@@ -10,7 +10,7 @@ namespace TiltedKnight.EditorTools
     public class MapBakeImport : AssetPostprocessor
     {
         // Bump this when import settings change so Unity reimports existing baked textures.
-        public override uint GetVersion() { return 3; }
+        public override uint GetVersion() { return 4; }
 
         static Dictionary<string, float> ay;
 
@@ -65,10 +65,11 @@ namespace TiltedKnight.EditorTools
                 ti.ReadTextureSettings(s);
                 s.spriteAlignment = (int)SpriteAlignment.Custom;
                 s.spritePivot = new Vector2(0.5f, 1f - AyOf(Path.GetFileNameWithoutExtension(assetPath)));
-                // Tight meshes follow the non-transparent alpha silhouette instead of
-                // retaining a rectangular quad around every cutout. This keeps
-                // foliage/props from behaving as oversized transparent rectangles.
-                s.spriteMeshType = SpriteMeshType.Tight;
+                // Preserve the complete source canvas. Tight sprite meshes can discard
+                // low-alpha antialiased pixels and complex shrub/tree contours,
+                // visibly shaving off foliage and the bottom contact pixels.
+                // Transparent pixels remain invisible with the normal sprite material.
+                s.spriteMeshType = SpriteMeshType.FullRect;
                 ti.SetTextureSettings(s);
             }
         }
