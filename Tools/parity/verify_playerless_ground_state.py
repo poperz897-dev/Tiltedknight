@@ -64,6 +64,16 @@ checks = {
         and "if (playerMarkerMesh != null) Destroy(playerMarkerMesh);" in controller
         and "if (playerMarkerBlack != null) Destroy(playerMarkerBlack);" in controller
         and "if (playerMarkerWhite != null) Destroy(playerMarkerWhite);" in controller,
+    "GameController has one teardown method for marker and imported image resources":
+        controller.count("void OnDestroy()") == 1
+        and "if (playerMarkerMesh != null) Destroy(playerMarkerMesh);" in controller
+        and "foreach (var set in addedPropSets)" in controller
+        and "addedPropSets.Clear();" in controller,
+    "optional PlayerController releases its generated marker mesh and materials":
+        player.count("void OnDestroy()") == 1
+        and "if (markerMesh != null) Destroy(markerMesh);" in player
+        and "if (markerBlackMaterial != null) Destroy(markerBlackMaterial);" in player
+        and "if (markerWhiteMaterial != null) Destroy(markerWhiteMaterial);" in player,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
