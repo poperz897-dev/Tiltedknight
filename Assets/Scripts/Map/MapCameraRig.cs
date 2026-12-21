@@ -879,7 +879,7 @@ namespace TiltedKnight.MapPreview
             const float helpY = 62f;
             GUI.Box(new Rect(8, helpY, 520, 92), "");
             GUI.Label(new Rect(14, helpY + 2, 510, 20), "Tilted Knight map   zoom " + dist.ToString("0") + where);
-            GUI.Label(new Rect(14, helpY + 22, 510, 20), "WASD / drag = move   wheel = zoom   T = top-down   Shift = fast");
+            GUI.Label(new Rect(14, helpY + 22, 510, 20), "WASD / drag = move   wheel = zoom   T = top-down");
             string jl = "";
             if (jumps != null) for (int i = 0; i < jumps.Length && i < 5; i++) jl += (i + 1) + " " + jumps[i].name + "   ";
             GUI.Label(new Rect(14, helpY + 42, 510, 20), jl);
