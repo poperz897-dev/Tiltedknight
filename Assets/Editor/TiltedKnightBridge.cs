@@ -284,7 +284,7 @@ namespace TiltedKnight.EditorTools
             EditorGUILayout.Space();
             if (GUILayout.Button("Copy full diagnostics (scene + hierarchy + Console)"))
             {
-                var report = new Diagnostics { status = GetStatus(), hierarchy = GetHierarchy(), console = GetLogs() };
+                var report = new TiltedKnightBridge.Diagnostics { status = TiltedKnightBridge.GetStatus(), hierarchy = TiltedKnightBridge.GetHierarchy(), console = TiltedKnightBridge.GetLogs() };
                 EditorGUIUtility.systemCopyBuffer = JsonUtility.ToJson(report, true);
                 ShowNotification(new GUIContent("Diagnostics copied to clipboard"));
             }
