@@ -69,7 +69,6 @@ namespace TiltedKnight.EditorTools
             new BrowserShowcaseProp("stepstone_5",3.15f,-1.05f),
             new BrowserShowcaseProp("stepstone_5m",3.25f,-1.55f),
             new BrowserShowcaseProp("stepstone_4",3.9f,-2.4f),
-            new BrowserShowcaseProp("stepstone_4",3.9f,-2.4f),
             new BrowserShowcaseProp("berry_bush_double_mirror",13.04f,5.14f),
             new BrowserShowcaseProp("berry_bush_small",-11.64f,.37f)
         };
