@@ -12,6 +12,8 @@ namespace TiltedKnight.Gameplay
     public class PlayerController : MonoBehaviour
     {
         public bool showMarker = false;          // JS: let showPl=false
+        [Tooltip("Leave disabled until the playable character is implemented.")]
+        public bool gameplayEnabled;
         GameWorld world;
 
         // Keep the logical world alive even if Unity invokes a dependent component
@@ -56,6 +58,9 @@ namespace TiltedKnight.Gameplay
 
         void Awake()
         {
+            // The current Unity port has no playable character yet. A scene may
+            // still contain this placeholder component; keep it inert by default.
+            if (!gameplayEnabled) { enabled = false; return; }
             EnsureWorld();             // plX = plZ = 0.5 like the JS `pl`
             BuildMarker();
             projectionRenderers = GetComponentsInChildren<Renderer>(true);
@@ -66,6 +71,7 @@ namespace TiltedKnight.Gameplay
 
         void Update()
         {
+            if (!gameplayEnabled) return;
             EnsureWorld();
             // JS frame(): dt = min(.05, elapsed); move(dt)
             double dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
