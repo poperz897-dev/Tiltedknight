@@ -28,9 +28,13 @@ checks = {
     "Unity black-and-white floor uses the vertex-colour projection shader":
         'Shader.Find("TiltedKnight/ProjectColor")' in unity
         and "o.color=v.color*_Color" in shader and "return i.color" in shader,
-    "Unity black-and-white ground cells are black with inset white face borders":
+    "Unity black-and-white ground cells are black with white face borders":
         "AddSolidQuad(vertices, uvs, colors, triangles, top0, top1, top2, top3, Color.black)" in unity
         and "AddFaceBorder(vertices, uvs, colors, triangles, top0, top1, top2, top3" in unity,
+    "Unity computes projected one-pixel stroke width separately for each edge direction":
+        "rig.ProjectWorldToScreen(midpoint, 0f)" in unity
+        and "rig.ProjectWorldToScreen(midpoint + inward * probe, 0f)" in unity
+        and "float halfWidth = Mathf.Clamp(1f / pixelsPerWorld" in unity,
     "Unity black-and-white exposed pit walls preserve black fills and white outlines":
         "AddSolidQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, Color.black)" in unity
         and "AddFaceBorder(vertices, uvs, colors, triangles, p0, p1, p2, p3" in unity,
