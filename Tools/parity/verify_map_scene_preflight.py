@@ -88,6 +88,16 @@ def main() -> None:
         errors.append("The live-ground component must receive the already validated forest bakes.")
     if "foreach (var cutout in BrowserCutouts)" not in builder:
         errors.append("Every optional biome cutout must be validated before the scene is replaced.")
+    auto_start = builder.find('string key = "TK_MapAutoBuild_v1_"')
+    auto_end = builder.find("static bool MigrateExistingGeneratedScene()", auto_start)
+    auto_block = builder[auto_start:auto_end] if auto_start >= 0 and auto_end > auto_start else ""
+    if not auto_block or not (
+            auto_block.find("Build(false);") >= 0
+            and auto_block.find('if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))') > auto_block.find("Build(false);")
+            and "EditorPrefs.DeleteKey(key);" in auto_block):
+        errors.append("Failed first-import scene generation must remain retryable after git lfs pull.")
+    if 'if (!EditorSceneManager.SaveScene(scene, ScenePath))' not in builder:
+        errors.append("The map builder must treat a failed scene save as a failed build.")
     if 'if(sprite==null)continue;' in builder:
         errors.append("The extra browser cutout catalogue must not silently omit missing sprites.")
 
