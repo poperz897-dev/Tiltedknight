@@ -27,6 +27,7 @@ namespace TiltedKnight.EditorTools
             {
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                 EnsureGroundReferenceResources();
+                MapBushAssetImporter.EnsureImported();
 
                 // Existing local scenes are generated and intentionally not committed.
                 // Migrate the current generated scene once so it stops adding a second
@@ -34,7 +35,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v7_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v8_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -150,6 +151,23 @@ namespace TiltedKnight.EditorTools
                     { sceneLiveGround.refBake = refBake; changed = true; }
                 }
 
+                if (sceneRig != null)
+                {
+                    var sceneBushRenderer = sceneRig.GetComponent<MapBushRenderer>();
+                    if (sceneBushRenderer == null)
+                    {
+                        sceneBushRenderer = sceneRig.gameObject.AddComponent<MapBushRenderer>();
+                        changed = true;
+                    }
+                    if (sceneBushRenderer.rig != sceneRig) { sceneBushRenderer.rig = sceneRig; changed = true; }
+                    Sprite[] bushA = LoadBushSprites(false);
+                    Sprite[] bushB = LoadBushSprites(true);
+                    if (!SameSprites(sceneBushRenderer.groupASprites, bushA))
+                    { sceneBushRenderer.groupASprites = bushA; changed = true; }
+                    if (!SameSprites(sceneBushRenderer.groupBSprites, bushB))
+                    { sceneBushRenderer.groupBSprites = bushB; changed = true; }
+                }
+
                 bool hasPlayablePlayer = scenePlayer != null && scenePlayer.gameplayEnabled
                     && scenePlayer.isActiveAndEnabled && scenePlayer.gameObject.activeInHierarchy;
                 if (sceneRig != null && !hasPlayablePlayer)
@@ -204,6 +222,33 @@ namespace TiltedKnight.EditorTools
             }
         }
 
+
+        static readonly string[] BushGroupAIds =
+        {
+            "r1c3", "r3c1", "r3c3", "r1c4", "r2c4", "r3c4", "r4c4", "r4c2"
+        };
+        static readonly string[] BushGroupBIds =
+        {
+            "r1c1", "r1c2", "r2c1", "r2c2", "r2c3", "r3c2", "r4c1", "r4c3"
+        };
+
+        static Sprite[] LoadBushSprites(bool groupB)
+        {
+            string group = groupB ? "b" : "a";
+            string[] ids = groupB ? BushGroupBIds : BushGroupAIds;
+            var sprites = new Sprite[ids.Length];
+            for (int i = 0; i < ids.Length; i++)
+                sprites[i] = AssetDatabase.LoadAssetAtPath<Sprite>(
+                    Root + "/GroundV9/shrub_" + group + "_" + ids[i] + ".png");
+            return sprites;
+        }
+
+        static bool SameSprites(Sprite[] a, Sprite[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
 
         const int GroundReferencePixelsPerTile = 2;
         const int GroundReferenceSize = 640 * GroundReferencePixelsPerTile;
@@ -750,6 +795,11 @@ namespace TiltedKnight.EditorTools
                 var worldScatter = camGo.AddComponent<WorldPropScatter>();
                 worldScatter.tintMaterial=propTintMaterial;
                 worldScatter.Initialize(rig, null, propsRoot, propTypeCatalog, propCatalog, shadowRoot, shadowMat, quad);
+
+                var bushRenderer = camGo.AddComponent<MapBushRenderer>();
+                bushRenderer.rig = rig;
+                bushRenderer.groupASprites = LoadBushSprites(false);
+                bushRenderer.groupBSprites = LoadBushSprites(true);
 
                 // Stage 1 + 2: the C# biome / forest ground code, wired in as the L-key live ground layer and the biome HUD
                 var live = camGo.AddComponent<MapLiveGround>();
