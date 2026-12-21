@@ -541,6 +541,21 @@ namespace TiltedKnight.EditorTools
                 Sprite[] propCatalog;
                 BuildPropCatalogue(data,out propTypeCatalog,out propCatalog);
                 var propTintMaterial=GetPropTintMaterial();
+                if(propTintMaterial!=null)
+                {
+                    var propBlock=new MaterialPropertyBlock();
+                    foreach(Transform child in propsRoot)
+                    {
+                        var sr=child.GetComponent<SpriteRenderer>();
+                        if(sr==null)continue;
+                        sr.sharedMaterial=propTintMaterial;
+                        sr.GetPropertyBlock(propBlock);
+                        propBlock.SetFloat("_TKGroundY",child.position.y);
+                        propBlock.SetFloat("_TintCount",0f);
+                        sr.SetPropertyBlock(propBlock);
+                        propBlock.Clear();
+                    }
+                }
 
                 // ---- camera ----
                 var camGo = new GameObject("Main Camera");
