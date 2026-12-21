@@ -13,6 +13,20 @@ static class GroundParity
     static float N(string json, string k) { var m = Regex.Match(json, "\"" + k + "\"\\s*:\\s*(-?[0-9.]+)"); return float.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture); }
     static void Main(string[] a)
     {
+        // Startup regression: Unity can execute map/render components before the
+        // forest bake TextAssets have been loaded. These public samplers must remain
+        // usable during that window rather than throwing "Init has not been called".
+        GroundRgb startupColour = ForestGround.SampleColor(0.5, 0.5);
+        GroundRgb startupMeadow = ForestGround.SampleMeadowColor(0.5, 0.5);
+        double startupSoil, startupPath, startupForest;
+        ForestGround.VegetationSample(0.5, 0.5, out startupSoil, out startupPath, out startupForest);
+        double startupShade = ForestGround.PropGroundShade(0.5, 0.5);
+        if (ForestGround.IsReady) throw new Exception("ForestGround unexpectedly reported ready before Init().");
+        if (double.IsNaN(startupColour.r) || double.IsNaN(startupMeadow.g)
+            || double.IsNaN(startupSoil) || double.IsNaN(startupPath)
+            || double.IsNaN(startupForest) || double.IsNaN(startupShade))
+            throw new Exception("Pre-init forest sampling returned NaN.");
+
         string pj = File.ReadAllText(a[0]), rj = File.ReadAllText(a[1]);
         var plb = new PlateBake { w = (int)N(pj, "w"), h = (int)N(pj, "h"), x0 = N(pj, "x0"), z0 = N(pj, "z0"), cs = N(pj, "cs"), rgb = S(pj, "rgb"), valid = S(pj, "valid"), soil = S(pj, "soil"), path = S(pj, "path") };
         var rb = new RefBake { w = (int)N(rj, "w"), h = (int)N(rj, "h"), x0 = N(rj, "x0"), z0 = N(rj, "z0"), cs = N(rj, "cs"), soil = S(rj, "soil"), sand = S(rj, "sand"), valid = S(rj, "valid"), gr = S(rj, "gr"), so = S(rj, "so"), sa = S(rj, "sa") };
