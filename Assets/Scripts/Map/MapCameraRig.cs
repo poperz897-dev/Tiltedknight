@@ -142,6 +142,7 @@ namespace TiltedKnight.MapPreview
             // A small fixed near plane preserves those silhouettes without destabilising
             // the custom floor/wall projection matrices.
             cam.nearClipPlane = 0.1f;
+            cam.useOcclusionCulling = false;
             if (hiRoot != null && Application.isPlaying) hiRoot.gameObject.SetActive(dist < 400f && hiOn);
             UpdateProjectionMatrices();
         }
@@ -165,15 +166,35 @@ namespace TiltedKnight.MapPreview
         {
             if (cam == null) cam = GetComponent<Camera>();
             if (cam == null) return;
-            Matrix4x4 gpuProjection = GL.GetGPUProjectionMatrix(cam.projectionMatrix, cam.targetTexture != null);
-            Matrix4x4 floorView = ViewAt(transform.position, transform.rotation);
-            float a = wallPitch * Mathf.Deg2Rad;
-            Vector3 wallPosition = new Vector3(focus.x, Mathf.Sin(a) * dist, focus.y - Mathf.Cos(a) * dist);
-            Quaternion wallRotation = Quaternion.Euler(wallPitch, 0f, 0f);
-            Shader.SetGlobalMatrix("_TKFloorVP", gpuProjection * floorView);
-            Shader.SetGlobalMatrix("_TKWallVP", gpuProjection * ViewAt(wallPosition, wallRotation));
+
             bool independent = !linkFloorWall && Mathf.Abs(wallPitch - pitch) > 0.001f;
-            Shader.SetGlobalFloat("_TKProjectIndependent", independent ? 1f : 0f);
+            Rect viewport = cam.pixelRect;
+            float aspect = viewport.height > 0.5f
+                ? viewport.width / viewport.height
+                : cam.aspect;
+            float tanHalfFov = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            Matrix4x4 gpuProjection = GL.GetGPUProjectionMatrix(
+                cam.projectionMatrix, cam.targetTexture != null);
+
+            // The browser projects from these camera values directly. Supplying
+            // them avoids platform-dependent clip-space matrix differences.
+            Shader.SetGlobalVector("_TKCameraParams",
+                new Vector4(focus.x, focus.y, dist, tanHalfFov));
+            Shader.SetGlobalVector("_TKCameraAngles",
+                new Vector4(pitch * Mathf.Deg2Rad, wallPitch * Mathf.Deg2Rad,
+                    Mathf.Max(0.0001f, aspect), independent ? 1f : 0f));
+            Shader.SetGlobalVector("_TKDepthProjection",
+                new Vector4(gpuProjection.m22, gpuProjection.m23, 0f, 0f));
+        }
+
+        public static void ApplyBrowserProjectionBounds(Renderer renderer)
+        {
+            if (renderer == null) return;
+            // WebPreview clips projected pixels at the canvas edge. Unity performs
+            // CPU frustum culling before the custom vertex shader, so give these
+            // projected renderers world bounds that cover the complete browser map.
+            renderer.bounds = new Bounds(Vector3.zero,
+                new Vector3(10000f, 10000f, 10000f));
         }
 
         void OnPreCull()
