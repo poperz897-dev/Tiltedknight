@@ -244,7 +244,7 @@ namespace TiltedKnight.MapPreview
 
             // Exact MUSH_ZONES from WebPreview's two SHOWLIST mushroom groupings.
             // The browser keeps all painted vegetation clear of these picture bounds.
-            if (wx > -4.37765 && wx < -1.12235 && wz > -24.99 && wz < -23.1069) return false;
+            if (wx > -4.37765 && wx < -1.12235 && wz > -25.99 && wz < -23.1069) return false;
             if (wx > 17.22495 && wx < 19.91505 && wz > -15.32 && wz < -12.512) return false;
 
             // Match the browser's path exclusion test at the centre and the four
