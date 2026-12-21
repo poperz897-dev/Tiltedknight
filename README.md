@@ -59,7 +59,7 @@ Then use **Add image…** in the game menu to load them.
 
 The original baked ground includes its hand-painted decoration layers. The Unity port currently supports the colour/look/seed/clearing/dip/snow controls, but the original browser controls for independently changing **speckles and dots**, **brush strokes**, and **bush group A/B** are not yet independently editable. Those controls require separating the original decoration layers from the bake; drawing another set of marks over the existing detailed art would create duplicates, so the port does not do that.
 
-The stone-floor renderer is a first pass. Exact stone-floor perspective, the distinct HTML menu styling, and final visual parity still need screenshot comparison in Unity. Alpha-aware sprite picking is implemented but also needs an in-Unity test.
+The stone-floor renderer is a first pass. The original stone-atlas mode and the browser's black-and-white style selector are wired in Unity, but exact stone-floor perspective, one-pixel outline sizing, pit faces and ore overlays still need screenshot comparison in Unity. Alpha-aware sprite picking is implemented but also needs an in-Unity test.
 
 ## Automated parity checks
 
