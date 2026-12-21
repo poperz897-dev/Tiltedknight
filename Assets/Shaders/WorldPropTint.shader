@@ -13,6 +13,7 @@ Shader "TiltedKnight/WorldPropTint"
         _TintAlpha0 ("Tint alpha 0", Float) = 0
         _TintAlpha1 ("Tint alpha 1", Float) = 0
         _TintAlpha2 ("Tint alpha 2", Float) = 0
+        _TKGroundY ("Ground anchor Y", Float) = 0
     }
 
     SubShader
@@ -29,8 +30,10 @@ Shader "TiltedKnight/WorldPropTint"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "WorldProjection.cginc"
 
             sampler2D _MainTex;
+            float _TKGroundY;
             float4 _MainTex_ST;
             float _TintCount;
             float _TintMode0, _TintMode1, _TintMode2;
@@ -54,7 +57,8 @@ Shader "TiltedKnight/WorldPropTint"
             v2f vert(appdata v)
             {
                 v2f o;
-                o.vertex = UnityObjectToClipPos(v.vertex);
+                float4 world = mul(unity_ObjectToWorld, v.vertex);
+                o.vertex = TK_ProjectClip(world.xyz, _TKGroundY);
                 o.color = v.color;
                 o.uv = TRANSFORM_TEX(v.uv, _MainTex);
                 return o;
