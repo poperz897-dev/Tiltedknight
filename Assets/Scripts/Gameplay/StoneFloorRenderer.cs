@@ -101,6 +101,7 @@ namespace TiltedKnight.MapPreview
             var colors = new List<Color>(vertices.Capacity);
             var triangles = new List<int>(vertices.Capacity * 2);
             var pitUv = new Vector2[4];
+            Vector3 cameraPosition = rig.GetComponent<Camera>().transform.position;
             for (int z = z0; z <= z1; z++)
                 for (int x = x0; x <= x1; x++)
                 {
@@ -128,6 +129,10 @@ namespace TiltedKnight.MapPreview
                         int nx = x + SideX[side], nz = z + SideZ[side];
                         int nd = world.WallDepth(nx, nz);
                         if (nd <= d) continue;
+                        // The browser only paints pit faces whose outward normal points toward the camera.
+                        float mx = side < 2 ? x + (side == 0 ? 1f : 0f) : x + .5f;
+                        float mz = side < 2 ? z + .5f : z + (side == 2 ? 1f : 0f);
+                        if (SideX[side] * (cameraPosition.x - mx) + SideZ[side] * (cameraPosition.z - mz) <= 0f) continue;
                         Vector3 a, b;
                         if (side == 0) { a = new Vector3(x+1, 0, z); b = new Vector3(x+1, 0, z+1); }
                         else if (side == 1) { a = new Vector3(x, 0, z); b = new Vector3(x, 0, z+1); }
@@ -145,7 +150,21 @@ namespace TiltedKnight.MapPreview
                                 : ((((side < 2 ? z : x) & 1) == 0) ? 36 : 37);
                             Vector2[] wallUv = (side == 0 || side == 3) ? UvWallA : UvWallB;
                             Color tint = WallTint[Mathf.Clamp(k, 0, 3)] * WallShade[side];
-                            AddQuad(vertices, uvs, colors, triangles, p0, p1, p2, p3, cell, 4 + Mathf.Min(k,3)*4 + side, wallUv, tint);
+                            AddQuadGradient(vertices, uvs, colors, triangles, p0, p1, p2, p3,
+                                cell, 4 + Mathf.Min(k,3)*4 + side, wallUv, tint, tint * .8f);
+
+                            // Ore is painted onto exposed pit faces too, offset slightly toward the viewer like the browser renderer.
+                            int wallOre = world.OreAt(x, z, k);
+                            if (wallOre > 0)
+                            {
+                                const float oreOffset = .012f;
+                                Vector3 o0 = new Vector3(a.x + (b.x-a.x)*.15f + SideX[side]*oreOffset, -k-.15f, a.z + (b.z-a.z)*.15f + SideZ[side]*oreOffset);
+                                Vector3 o1 = new Vector3(a.x + (b.x-a.x)*.85f + SideX[side]*oreOffset, -k-.15f, a.z + (b.z-a.z)*.85f + SideZ[side]*oreOffset);
+                                Vector3 o2 = new Vector3(a.x + (b.x-a.x)*.85f + SideX[side]*oreOffset, -k-.85f, a.z + (b.z-a.z)*.85f + SideZ[side]*oreOffset);
+                                Vector3 o3 = new Vector3(a.x + (b.x-a.x)*.15f + SideX[side]*oreOffset, -k-.85f, a.z + (b.z-a.z)*.15f + SideZ[side]*oreOffset);
+                                AddQuad(vertices, uvs, colors, triangles, o0, o1, o2, o3,
+                                    39, 20 + wallOre, wallUv, OreTint[wallOre]);
+                            }
                         }
                     }
                 }
@@ -176,6 +195,18 @@ namespace TiltedKnight.MapPreview
             r[0] = UvTop[rot]; r[1] = UvTop[(1 + rot) & 3];
             r[2] = UvTop[(2 + rot) & 3]; r[3] = UvTop[(3 + rot) & 3];
             if (Noise.Hash(x, z, world.SEED + 13) < .5) { Vector2 swap = r[1]; r[1] = r[3]; r[3] = swap; }
+        }
+
+        void AddQuadGradient(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
+            Vector3 a, Vector3 b, Vector3 c, Vector3 d, int cell, int tint, Vector2[] localUv,
+            Color topColor, Color bottomColor)
+        {
+            int start = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+            for (int i = 0; i < 4; i++) uv.Add(AtlasUv(cell, localUv[i]));
+            col.Add(topColor); col.Add(topColor); col.Add(bottomColor); col.Add(bottomColor);
+            tri.Add(start); tri.Add(start+1); tri.Add(start+2);
+            tri.Add(start); tri.Add(start+2); tri.Add(start+3);
         }
 
         void AddQuad(List<Vector3> v, List<Vector2> uv, List<Color> col, List<int> tri,
