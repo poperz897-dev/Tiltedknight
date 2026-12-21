@@ -1,4 +1,4 @@
-name: Ground parity
+name: Browser and C# parity
 
 on:
   push:
@@ -10,10 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  ground-parity:
-    name: Compare browser and C# ground colours
+  parity:
+    name: Compare original browser logic with C# port
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -37,7 +37,21 @@ jobs:
           npm --prefix "$PLAYWRIGHT_DIR" install --no-audit --no-fund playwright
           node "$PLAYWRIGHT_DIR/node_modules/playwright/cli.js" install --with-deps chromium
 
-      - name: Compare original browser maths with Unity C# port
+      - name: Compare biome fields and deterministic noise
+        run: bash Tools/parity/run_parity.sh
+        env:
+          NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
+
+      - name: Compare digging, walls and player movement
+        run: bash Tools/parity/run_gameplay_parity.sh
+
+      - name: Compare wall crumble physics
+        run: bash Tools/parity/run_crumble_parity.sh
+
+      - name: Compare mob and turret simulation
+        run: bash Tools/parity/run_mobs_parity.sh
+
+      - name: Compare forest and world ground colours
         run: bash Tools/parity/run_ground_parity.sh
         env:
           NODE_PATH: ${{ runner.temp }}/tk-playwright/node_modules
