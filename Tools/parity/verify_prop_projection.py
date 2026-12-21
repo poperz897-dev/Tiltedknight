@@ -16,6 +16,7 @@ scatter = read("Assets/Scripts/Map/WorldPropScatter.cs")
 rig = read("Assets/Scripts/Map/MapCameraRig.cs")
 builder = read("Assets/Editor/MapSceneBuilder.cs")
 controller = read("Assets/Scripts/Gameplay/GameController.cs")
+picker = read("Assets/Scripts/Gameplay/WindowsImagePicker.cs")
 mob = read("Assets/Scripts/Gameplay/MobRenderer.cs")
 project_texture = read("Assets/Shaders/ProjectTexture.shader")
 project_color = read("Assets/Shaders/ProjectColor.shader")
@@ -47,6 +48,16 @@ checks = {
     "user-imported props are registered with the projection path":
         "rig.ConfigurePropRenderer(sr)" in controller
         and "public void ConfigurePropRenderer(SpriteRenderer renderer)" in rig,
+    "standalone Windows exposes the native multi-select image picker":
+        "WindowsImagePicker.Open(\"Add image prop\")" in controller
+        and "#if UNITY_STANDALONE_WIN && !UNITY_EDITOR" in picker
+        and "OFN_ALLOWMULTISELECT" in picker,
+    "non-Windows standalone builds have a documented import-folder fallback":
+        "Application.persistentDataPath,\"TiltedKnight\",\"UserProps\"" in controller,
+    "user image loading runs in player builds, not only in the Unity Editor":
+        "bool AddUserPropImageFromPath(string path)" in controller
+        and "File.ReadAllBytes(path)" in controller
+        and "LoadImage(bytes, false)" in controller,
     "mob billboard material uses the projection-aware texture shader":
         'Shader.Find("TiltedKnight/ProjectTexture")' in mob,
     "mob body and hurt-flash meshes carry per-vertex ground anchors":
