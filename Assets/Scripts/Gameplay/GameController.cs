@@ -37,6 +37,10 @@ namespace TiltedKnight.Gameplay
         Rect menuRect, hudRect; Vector2 scroll; string colBuf = "#c99b5e", selColBuf = "";
         static readonly Regex Hex = new Regex("^#[0-9a-fA-F]{6}$");
 
+        [System.Serializable] sealed class LayoutExport { public CameraExport camera; public WallExport[] walls; }
+        [System.Serializable] sealed class CameraExport { public float floorAngle, wallAngle, fov, distance; public bool linked; }
+        [System.Serializable] sealed class WallExport { public string name, color; public double x, z, w, d, h; public bool pillars; }
+
         void Start()
         {
             player = GetComponent<PlayerController>();
@@ -300,6 +304,34 @@ namespace TiltedKnight.Gameplay
             if (painted != W.COVER) W.SetCover(painted);
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
+            if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
+
+            GUILayout.Space(6); GUILayout.Label("View angles");
+            if (rig != null && cam != null)
+            {
+                float oldPitch = rig.pitch;
+                rig.pitch = Sld("Floor angle", rig.pitch, 20f, 90f, "0");
+                cam.fieldOfView = Sld("Lens / FOV", cam.fieldOfView, 4f, 50f, "0");
+                rig.dist = Sld("Distance", rig.dist, 16f, 150f, "0");
+                if (!Mathf.Approximately(oldPitch, rig.pitch)) rig.Apply();
+                if (GUILayout.Button("Reset view to project values"))
+                { rig.pitch = 44f; rig.dist = 36f; cam.fieldOfView = 22f; rig.Apply(); }
+            }
+
+            GUILayout.Space(6); GUILayout.Label("Old stone floor settings");
+            GUILayout.Label("Changing these regenerates the original diggable floor and resets mined cells.");
+            double oldPit = W.PIT_AMOUNT, oldNoise = W.NOISE_SCALE, oldFlat = W.FLAT_RADIUS;
+            W.PIT_AMOUNT = Sld("Pit amount", (float)W.PIT_AMOUNT, 0f, 1f, "0.00");
+            W.NOISE_SCALE = Sld("Noise scale", (float)W.NOISE_SCALE, .02f, .2f, "0.00");
+            W.FLAT_RADIUS = Sld("Flat radius", (float)W.FLAT_RADIUS, 0f, 20f, "0");
+            int oldSeed = W.SEED;
+            int newSeed = Step("Seed", W.SEED, -99999, 99999);
+            if (newSeed != W.SEED) W.SEED = newSeed;
+            if (oldPit != W.PIT_AMOUNT || oldNoise != W.NOISE_SCALE || oldFlat != W.FLAT_RADIUS || oldSeed != W.SEED) W.Regenerate();
+            if (GUILayout.Button("Regenerate floor")) W.Regenerate();
+            if (GUILayout.Button("Reset floor settings"))
+            { W.PIT_AMOUNT = .5; W.NOISE_SCALE = .07; W.FLAT_RADIUS = 7; W.SEED = 7; W.Regenerate(); }
+
 
             GUILayout.Space(6); GUILayout.Label("Walls");
             int ty = GUILayout.Toolbar(pillarType ? 1 : 0, new[] { "Standard (3)", "Pillar (5)" });
@@ -363,6 +395,27 @@ namespace TiltedKnight.Gameplay
                 GUILayout.EndHorizontal();
             }
             GUILayout.EndScrollView(); GUILayout.EndArea();
+        }
+
+        void CopyLayout()
+        {
+            var export = new LayoutExport
+            {
+                camera = new CameraExport
+                {
+                    floorAngle = rig != null ? rig.pitch : 44f,
+                    wallAngle = rig != null ? rig.pitch : 44f,
+                    linked = true,
+                    fov = cam != null ? cam.fieldOfView : 22f,
+                    distance = rig != null ? rig.dist : 36f
+                },
+                walls = W.walls.ConvertAll(w => new WallExport
+                {
+                    name = w.name, x = w.x, z = w.z, w = w.w, d = w.d, h = w.h, color = w.col, pillars = w.pil
+                }).ToArray()
+            };
+            GUIUtility.systemCopyBuffer = JsonUtility.ToJson(export, true);
+            Debug.Log("[TiltedKnight] Layout JSON copied to clipboard.");
         }
 
         static Color ParseCol(string hex) { int n = System.Convert.ToInt32(hex.Substring(1), 16); return new Color32((byte)(n >> 16), (byte)((n >> 8) & 255), (byte)(n & 255), 255); }
