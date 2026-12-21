@@ -383,6 +383,14 @@ namespace TiltedKnight.Gameplay
                 if (player == null && rig != null) { W.plX = rig.spawn.x; W.plZ = rig.spawn.y; }
             }
             if (W == null) return;
+            if (player == null && rig != null)
+            {
+                // In the current no-player stage, WASD and goTo shortcuts move
+                // the same logical anchor that the browser's player occupied.
+                Vector2 logicalPosition = rig.NavigationPosition;
+                W.plX = logicalPosition.x;
+                W.plZ = logicalPosition.y;
+            }
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
             if (pendOn) { pendOn = false; var ph = PickAt(pendPos); if (ph.vox || ph.deb != null) HitAct(pendBtn, ph); }   // processPend()
