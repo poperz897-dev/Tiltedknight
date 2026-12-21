@@ -157,7 +157,7 @@ namespace TiltedKnight.MapPreview
             }
 
             if (Input.GetKeyDown(KeyCode.T)) SetPitch(pitch > 80f ? tiltedPitch : 90f);
-            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
+            if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null) propsRoot.gameObject.SetActive(!propsRoot.gameObject.activeSelf);
             if (Input.GetKeyDown(KeyCode.J)) hiOn = !hiOn;
             if (Input.GetKeyDown(KeyCode.F1)) showHelp = !showHelp;
             if (Input.GetKeyDown(KeyCode.Alpha0)) JumpTo(spawn.x, spawn.y);
