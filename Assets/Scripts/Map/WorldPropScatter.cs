@@ -178,11 +178,17 @@ namespace TiltedKnight.MapPreview
 
         bool ResolveAsset(string id,string baseId,out PropType type,out Sprite sprite)
         {
+            bool ignored;
+            return ResolveAsset(id,baseId,out type,out sprite,out ignored);
+        }
+
+        bool ResolveAsset(string id,string baseId,out PropType type,out Sprite sprite,out bool usedBaseFallback)
+        {
             if(typeById.TryGetValue(id,out type) && spriteById.TryGetValue(id,out sprite) && sprite!=null)
-                return true;
+            { usedBaseFallback=false; return true; }
             if(typeById.TryGetValue(baseId,out type) && spriteById.TryGetValue(baseId,out sprite) && sprite!=null)
-                return true;
-            type=null;sprite=null;return false;
+            { usedBaseFallback=id!=baseId; return true; }
+            type=null;sprite=null;usedBaseFallback=false;return false;
         }
 
         void ApplyTint(SpriteRenderer renderer,string variantId,string baseId)
@@ -434,14 +440,14 @@ namespace TiltedKnight.MapPreview
 
         bool InstantiatePlacement(Placement p)
         {
-            Sprite sprite;PropType type;
-            if(!ResolveAsset(p.id,p.baseId,out type,out sprite))return false;
+            Sprite sprite;PropType type;bool usedBaseFallback;
+            if(!ResolveAsset(p.id,p.baseId,out type,out sprite,out usedBaseFallback))return false;
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
             go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,true),(float)p.z);
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
-            ApplyTint(sr,p.id,p.baseId);
+            if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
             rig.RegisterPropScale(go.transform);spawned.Add(go.transform);
 

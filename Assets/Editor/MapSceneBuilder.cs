@@ -166,7 +166,7 @@ namespace TiltedKnight.EditorTools
             for(int i=0;i<typeList.Count;i++)
             {
                 var t=typeList[i];
-                if(t==null)continue;
+                if(t==null){spriteList.Add(null);continue;}
                 byId[t.id]=i;
                 spriteList.Add(LoadPropSprite(t.id,t.ay));
             }
