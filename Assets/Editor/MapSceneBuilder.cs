@@ -48,6 +48,42 @@ namespace TiltedKnight.EditorTools
             return m;
         }
 
+        // Browser buildDip(): ground is lowered by the dip field, except the dirt clearing.
+        // Four samples per tile match the source's DR=4 height field.
+        static Mesh GroundDipMesh(float x0, float z0, float size)
+        {
+            const int perTile = 4;
+            int n = Mathf.Max(1, Mathf.RoundToInt(size * perTile));
+            var vertices = new Vector3[(n + 1) * (n + 1)];
+            var uv = new Vector2[vertices.Length];
+            var triangles = new int[n * n * 6];
+            for (int j = 0; j <= n; j++)
+            {
+                float v = j / (float)n;
+                for (int i = 0; i <= n; i++)
+                {
+                    float u = i / (float)n;
+                    float wx = x0 + u * size, wz = z0 + v * size;
+                    int k = j * (n + 1) + i;
+                    vertices[k] = new Vector3(u, -(float)TiltedKnight.World.ForestGround.DipAt(wx, wz), v);
+                    uv[k] = new Vector2(u, 1f - v);
+                }
+            }
+            int ti = 0;
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                {
+                    int a = j * (n + 1) + i, b = a + 1, d = a + n + 1, cc = d + 1;
+                    triangles[ti++] = a; triangles[ti++] = d; triangles[ti++] = cc;
+                    triangles[ti++] = a; triangles[ti++] = cc; triangles[ti++] = b;
+                }
+            var mesh = new Mesh { name = "GroundDip_" + x0 + "_" + z0 };
+            if (vertices.Length > 65535) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.vertices = vertices; mesh.uv = uv; mesh.triangles = triangles;
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
+        }
+
         static Material GetMat(string path, Texture tex, string shaderName)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -112,6 +148,15 @@ namespace TiltedKnight.EditorTools
                 AssetDatabase.ImportAsset(Root, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
 
                 var data = JsonUtility.FromJson<MapData>(File.ReadAllText(Path.Combine(ProjectRoot, Root + "/WorldProps.json")));
+                var plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
+                var refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
+                if (plateBake != null && refBake != null)
+                {
+                    TiltedKnight.World.ForestGround.Init(
+                        JsonUtility.FromJson<TiltedKnight.World.PlateBake>(plateBake.text),
+                        JsonUtility.FromJson<TiltedKnight.World.RefBake>(refBake.text));
+                }
+                else Debug.LogWarning("[TiltedKnight] Ground dip data missing; the map will use flat ground.");
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 float pitch = data.cam.floor;
 
@@ -135,7 +180,7 @@ namespace TiltedKnight.EditorTools
                         go.transform.SetParent(tr, false);
                         go.transform.position = new Vector3(f.x0, tier.y, f.z0);
                         go.transform.localScale = new Vector3(f.size, 1f, f.size);
-                        go.AddComponent<MeshFilter>().sharedMesh = quad;
+                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(f.x0, f.z0, f.size);
                         var mr = go.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = mat;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -167,7 +212,7 @@ namespace TiltedKnight.EditorTools
 
                     var go = new GameObject(p.t);
                     go.transform.SetParent(propsRoot, false);
-                    go.transform.position = new Vector3(p.x, 0f, p.z);
+                    go.transform.position = new Vector3(p.x, -(float)TiltedKnight.World.ForestGround.DipAt(p.x, p.z), p.z);
                     go.transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
                     float s = p.wt * 100f / ty.w;                         // sprites are 100 px per unit
                     go.transform.localScale = new Vector3(s, s, 1f);
@@ -183,7 +228,7 @@ namespace TiltedKnight.EditorTools
                         float d = w * (p.sh == 1 ? 0.32f : 0.23f);
                         var sg = new GameObject("shadow");
                         sg.transform.SetParent(shadowRoot, false);
-                        sg.transform.position = new Vector3(p.x - w * 0.5f, 0.02f, p.z - d * 0.5f);
+                        sg.transform.position = new Vector3(p.x - w * 0.5f, -(float)TiltedKnight.World.ForestGround.DipAt(p.x, p.z) + 0.02f, p.z - d * 0.5f);
                         sg.transform.localScale = new Vector3(w, 1f, d);
                         sg.AddComponent<MeshFilter>().sharedMesh = quad;
                         var smr = sg.AddComponent<MeshRenderer>();
