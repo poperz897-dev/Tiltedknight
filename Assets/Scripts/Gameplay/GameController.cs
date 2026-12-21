@@ -73,6 +73,13 @@ namespace TiltedKnight.Gameplay
             worldScatter = FindObjectOfType<WorldPropScatter>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player != null ? player.World : new GameWorld();
+            if (player == null && rig != null)
+            {
+                // Until gameplay adds a player, editor actions and world simulation use
+                // the map's authored spawn as their logical origin.
+                W.plX = rig.spawn.x;
+                W.plZ = rig.spawn.y;
+            }
             bakedGround = GameObject.Find("Ground");
             var floorGo = new GameObject("Stone floor runtime");
             stoneFloor = floorGo.AddComponent<StoneFloorRenderer>();
@@ -370,7 +377,11 @@ namespace TiltedKnight.Gameplay
                 if (candidate != null && candidate.isActiveAndEnabled) player = candidate;
             }
             if (player != null) player.EnsureWorld();
-            if (W == null) W = player != null ? player.World : new GameWorld();
+            if (W == null)
+            {
+                W = player != null ? player.World : new GameWorld();
+                if (player == null && rig != null) { W.plX = rig.spawn.x; W.plZ = rig.spawn.y; }
+            }
             if (W == null) return;
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
@@ -792,7 +803,7 @@ namespace TiltedKnight.Gameplay
             colBuf = GUILayout.TextField(colBuf, 7); if (Hex.IsMatch(colBuf)) nwCol = colBuf.ToLowerInvariant();
             var oc = GUI.color; GUI.color = Hex.IsMatch(colBuf) ? ParseCol(colBuf) : Color.gray; GUILayout.Label(white, GUILayout.Width(24), GUILayout.Height(18)); GUI.color = oc; GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Add wall at player"))
+            if (GUILayout.Button(player != null ? "Add wall at player" : "Add wall at spawn"))
             {
                 int w, d, h; Dims(out w, out d, out h);
                 var o = AddWallHere((int)System.Math.Floor(W.plX) - (int)System.Math.Floor(w / 2.0), (int)System.Math.Floor(W.plZ) + 2, w, d, h); sel = o.id; SyncSel();
@@ -804,7 +815,7 @@ namespace TiltedKnight.Gameplay
             GUILayout.Space(4); GUILayout.Label("Room preset (PixelForge layout)");
             presetIx = GUILayout.SelectionGrid(presetIx, presetNames, 1);
             roomL = Step("Length", roomL, 1, 6); roomH = Step("Height", roomH, 1, 12); roomT = Step("Thickness", roomT, 1, 3);
-            if (GUILayout.Button("Build room around player")) { W.NewPillar = pillarType; W.NewCol = nwCol; W.BuildRoom(presetKeys[presetIx], roomL, roomH, roomT); Changed(); }
+            if (GUILayout.Button(player != null ? "Build room around player" : "Build room at spawn")) { W.NewPillar = pillarType; W.NewCol = nwCol; W.BuildRoom(presetKeys[presetIx], roomL, roomH, roomT); Changed(); }
 
             GUILayout.Space(6);
             if (W.walls.Count == 0) GUILayout.Label("No walls yet. Add one, build a room, or switch to the Walls tool and click the floor.");
