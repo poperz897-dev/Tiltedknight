@@ -121,7 +121,14 @@ namespace TiltedKnight.Gameplay
         // Browser crumble impulses use CWl.cp (the wall camera eye), not the floor camera.
         double[] CamPos()
         {
-            Vector3 p = rig != null ? rig.WallCameraPosition : cam.transform.position;
+            // GameController can receive its first Update while the camera rig is
+            // still being resolved (for example during scene reloads). Never let
+            // a missing camera turn the world tick into a NullReferenceException.
+            Vector3 p;
+            if (rig != null) p = rig.WallCameraPosition;
+            else if (cam != null) p = cam.transform.position;
+            else if (Camera.main != null) p = Camera.main.transform.position;
+            else p = transform.position + new Vector3(0f, 24f, -24f);
             return new[] { (double)p.x, (double)p.y, (double)p.z };
         }
 
