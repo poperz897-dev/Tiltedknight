@@ -79,16 +79,37 @@ namespace TiltedKnight.Gameplay
         // ---------- picking ----------
         double[] CamPos() { var p = cam.transform.position; return new[] { (double)p.x, (double)p.y, (double)p.z }; }
 
+        // Resolve the ground hit against the same local dip field used by the rendered clearing.
+        // A flat y=0 ray hit makes clicks drift away from the visible tile on sloped terrain.
+        bool GroundHit(Ray ray, out Vector3 hit, out float distance)
+        {
+            hit = Vector3.zero;
+            distance = 0f;
+            float planeY = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
+                if (!plane.Raycast(ray, out distance)) return false;
+                hit = ray.GetPoint(distance);
+                planeY = -(float)TiltedKnight.World.ForestGround.DipAt(hit.x, hit.z);
+            }
+            return true;
+        }
+
         // JS pickHit() takes the topmost polygon it drew; here: the nearest thing along the mouse ray.
         Pick PickAt(Vector2 m)
         {
             var p = new Pick();
             Ray ray = cam.ScreenPointToRay(m);
             double ox = ray.origin.x, oy = ray.origin.y, oz = ray.origin.z, dx = ray.direction.x, dy = ray.direction.y, dz = ray.direction.z, best = double.MaxValue, t, t1;
-            if (dy < -1e-9)
+            Vector3 groundHit;
+            float groundDistance;
+            if (GroundHit(ray, out groundHit, out groundDistance))
             {
-                best = -oy / dy; double gx = ox + dx * best, gz = oz + dz * best;
-                p.cell = true; p.cx = Mathf.FloorToInt((float)gx); p.cz = Mathf.FloorToInt((float)gz);
+                best = groundDistance;
+                p.cell = true;
+                p.cx = Mathf.FloorToInt(groundHit.x);
+                p.cz = Mathf.FloorToInt(groundHit.z);
             }
             foreach (var b in W.All())
             {
