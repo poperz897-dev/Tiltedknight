@@ -867,7 +867,7 @@ namespace TiltedKnight.MapPreview
             Sprite sprite;PropType type;bool usedBaseFallback;
             if(!ResolveAsset(p.id,p.baseId,out type,out sprite,out usedBaseFallback))return false;
             var go=new GameObject(p.id);go.transform.SetParent(propsRoot,false);
-            bool cover = player == null || player.World == null || player.World.COVER;
+            bool cover = PaintedGroundActive;
             go.transform.position=new Vector3((float)p.x,GroundElevation.YAt(p.x,p.z,cover),(float)p.z);
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
