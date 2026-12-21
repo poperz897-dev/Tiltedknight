@@ -250,7 +250,7 @@ namespace TiltedKnight.MapPreview
                 // Grass belongs to world space, not the camera. Parenting it to the
                 // moving camera makes every blade drift as the camera pans/zooms.
                 go.transform.SetParent(bladeRoot, false);
-                go.transform.position = new Vector3(wx, .035f, wz);
+                go.transform.position = new Vector3(wx, -(float)ForestGround.DipAt(wx, wz) + .035f, wz);
                 // Browser bladeDraw paints the cut-outs onto the ground plane. These objects
                 // are children of the tilted camera, so set a world-space ground orientation
                 // instead of inheriting the camera-facing SpriteRenderer orientation.
