@@ -86,6 +86,13 @@ bash Tools/parity/run_mobs_parity.sh
 bash Tools/parity/run_ground_parity.sh
 bash Tools/parity/run_projection_parity.sh
 python3 Tools/parity/verify_prop_projection.py
+python3 Tools/parity/verify_prop_asset_sources.py
+python3 Tools/parity/verify_world_prop_table_parity.py
+python3 Tools/parity/verify_prop_lock_semantics.py
+python3 Tools/parity/verify_playerless_ground_state.py
+python3 Tools/parity/verify_map_scene_preflight.py
+bash Tools/parity/run_stonefloor_tracking_parity.sh
+python3 Tools/parity/verify_stonefloor_style.py
 ```
 
 These tests do **not** compile the whole Unity project, render the Unity shaders, test Play mode or produce a standalone build. Those checks must still be done in Unity 2022.3.62f1.
