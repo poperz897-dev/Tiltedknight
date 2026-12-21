@@ -35,6 +35,15 @@ namespace TiltedKnight.World
         public static int SettingsRevision { get; private set; }
         static double[] LegacyO = {61,122,92}, LegacyG = {103,168,102}, LegacyD = {138,115,80};
         static double[] LegacyOd, LegacyOl, LegacyGd, LegacyGl;
+
+        // Startup sampling uses the procedural fallback before the reference bakes
+        // are assigned. Build its derived palette during type initialization, not
+        // only after the user first changes a paint setting.
+        static ForestGround()
+        {
+            BuildLegacyPalette();
+        }
+
         const double ShowX = 6, ShowZ = -16;                   // SHOW (grove centre)
         const int X0 = BiomeWorld.X0, Z0 = BiomeWorld.Z0, MapW = BiomeWorld.MapW, MapH = BiomeWorld.MapH;
 
