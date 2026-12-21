@@ -267,6 +267,8 @@ namespace TiltedKnight.MapPreview
         // the newly generated full-world layout.
         readonly List<GameObject> bakedProps=new List<GameObject>();
         readonly List<GameObject> bakedShadows=new List<GameObject>();
+        readonly HashSet<GameObject> bakedShowcaseProps=new HashSet<GameObject>();
+        readonly HashSet<GameObject> bakedShowcaseShadows=new HashSet<GameObject>();
         readonly Dictionary<Transform,Transform> shadowByProp=new Dictionary<Transform,Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
         readonly MaterialPropertyBlock tintBlock = new MaterialPropertyBlock();
@@ -301,6 +303,8 @@ namespace TiltedKnight.MapPreview
             propSortInitialized = false;
             bakedProps.Clear();
             bakedShadows.Clear();
+            bakedShowcaseProps.Clear();
+            bakedShowcaseShadows.Clear();
             shadowByProp.Clear();
             var bakedByAnchor = new Dictionary<long, Transform>();
             if (propsRoot != null)
@@ -308,6 +312,9 @@ namespace TiltedKnight.MapPreview
                     if (child != null && child.GetComponent<SpriteRenderer>() != null)
                     {
                         bakedProps.Add(child.gameObject);
+                        BrowserPropDragPolicy dragPolicy = child.GetComponent<BrowserPropDragPolicy>();
+                        if (dragPolicy != null && !dragPolicy.fixedWorldProp)
+                            bakedShowcaseProps.Add(child.gameObject);
                         bakedByAnchor[PropAnchorKey(child.position.x, child.position.z)] = child;
                     }
             if (shadowRoot != null)
@@ -320,7 +327,11 @@ namespace TiltedKnight.MapPreview
                         float propZ = shadow.position.z + size.z * .5f;
                         Transform prop;
                         if (bakedByAnchor.TryGetValue(PropAnchorKey(propX, propZ), out prop))
+                        {
                             shadowByProp[prop] = shadow;
+                            if (bakedShowcaseProps.Contains(prop.gameObject))
+                                bakedShowcaseShadows.Add(shadow.gameObject);
+                        }
                     }
             typeById.Clear();spriteById.Clear();
             if(types!=null)foreach(var t in types)if(t!=null)typeById[t.id]=t;
@@ -554,16 +565,28 @@ namespace TiltedKnight.MapPreview
                 Destroy(spawnedShadows[i].gameObject);
             }
             spawnedShadows.Clear();
+            // Keep the original SHOWLIST entries (the berry-grove showcase) and
+            // their contact shadows: browser scatterProps() always appends showProps()
+            // after replacing the worldProps population.
+            var showcaseShadowPairs = new List<KeyValuePair<Transform,Transform>>();
+            foreach (var pair in shadowByProp)
+                if (pair.Key != null && bakedShowcaseProps.Contains(pair.Key.gameObject))
+                    showcaseShadowPairs.Add(pair);
             shadowByProp.Clear();
+            for (int i = 0; i < showcaseShadowPairs.Count; i++)
+                shadowByProp[showcaseShadowPairs[i].Key] = showcaseShadowPairs[i].Value;
+
             placements.Clear();spatial.Clear();used.Clear();placedCount=0;
             if(rig!=null)rig.ResetPropsToBakedLayout();
             // The browser replaces props=[] before ScatterAgain()/seed rebuild.
-            // Hide the baked art and its separately-rooted contact shadows together;
-            // otherwise the old shadows remain floating beneath the new population.
+            // Hide the fixed world scatter and its separate shadows, but preserve
+            // the non-fixed showcase props that are rebuilt by showProps().
             for(int i=0;i<bakedProps.Count;i++)
-                if(bakedProps[i]!=null) bakedProps[i].SetActive(false);
+                if(bakedProps[i]!=null && !bakedShowcaseProps.Contains(bakedProps[i]))
+                    bakedProps[i].SetActive(false);
             for(int i=0;i<bakedShadows.Count;i++)
-                if(bakedShadows[i]!=null) bakedShadows[i].SetActive(false);
+                if(bakedShadows[i]!=null && !bakedShowcaseShadows.Contains(bakedShadows[i]))
+                    bakedShadows[i].SetActive(false);
         }
 
         void LateUpdate()
