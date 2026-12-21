@@ -44,8 +44,9 @@ checks = {
         "Quaternion.Euler(rig.pitch, 0f, 0f)" in controller
         and "rig.ConfigurePropRenderer(sr)" not in controller,
     "mob sprites use the same floor-camera billboard basis as browser drawMob()":
-        "Vector3 cr = cam.transform.right, cu = cam.transform.up, cf = cam.transform.forward" in mob
-        and "Vector3 cpos = cam.transform.position" in mob,
+        "Vector3 cr = cam.transform.right, cu = cam.transform.up, cf = cam.transform.forward" in mob,
+    "mob painter depth ordering uses the browser's wall-camera position":
+        "Vector3 cpos = rig != null ? rig.WallCameraPosition : cam.transform.position" in mob,
     "mob bodies use the normal sprite material rather than wall projection":
         'new Material(Shader.Find("Sprites/Default"))' in mob
         and "MakeProjectedTexture" not in mob,
