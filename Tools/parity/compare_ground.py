@@ -17,11 +17,15 @@ sa=[l.split(',') for l in open('shade_actual.csv').read().splitlines() if l]
 assert len(se)==len(sa),(len(se),len(sa))
 shade_worst=(0,None)
 shade_bad=0
+shade_mismatches=[]
 for x,y in zip(se,sa):
     assert x[1]==y[1] and x[2]==y[2]
     d=abs(float(x[3])-float(y[3]))
     if d>shade_worst[0]: shade_worst=(d,(x[1],x[2]))
-    if d>1e-6: shade_bad+=1
+    if d>1e-6:
+        shade_bad+=1
+        if len(shade_mismatches)<60: shade_mismatches.append((x[1],x[2],x[3],y[3],d))
 print('prop ground shade max abs diff %.9g'%shade_worst[0],shade_worst[1])
+for item in shade_mismatches: print('SHADE_DIFF', *item)
 print('prop shade values differing by >1e-6:',shade_bad,'of',len(se))
 sys.exit(1 if bad or shade_bad else 0)
