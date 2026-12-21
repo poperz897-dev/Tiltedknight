@@ -619,7 +619,12 @@ namespace TiltedKnight.MapPreview
                     continue;
 
                 PropType type;
-                if (!typeById.TryGetValue(tr.gameObject.name, out type)) continue;
+                // World variants carry a "__recipe" suffix but share the base
+                // sprite's browser depth-sorting footprint.
+                string typeId = tr.gameObject.name;
+                int variantSplit = typeId.LastIndexOf("__", StringComparison.Ordinal);
+                if (variantSplit > 0) typeId = typeId.Substring(0, variantSplit);
+                if (!typeById.TryGetValue(typeId, out type)) continue;
                 double width = sr.sprite.rect.width * Math.Abs(tr.lossyScale.x) / 100.0;
                 items.Add(new PropSortItem
                 {
