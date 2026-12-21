@@ -16,6 +16,9 @@ scatter = read("Assets/Scripts/Map/WorldPropScatter.cs")
 rig = read("Assets/Scripts/Map/MapCameraRig.cs")
 builder = read("Assets/Editor/MapSceneBuilder.cs")
 controller = read("Assets/Scripts/Gameplay/GameController.cs")
+mob = read("Assets/Scripts/Gameplay/MobRenderer.cs")
+project_texture = read("Assets/Shaders/ProjectTexture.shader")
+project_color = read("Assets/Shaders/ProjectColor.shader")
 
 checks = {
     "sprite shader includes the shared projection code":
@@ -44,6 +47,20 @@ checks = {
     "user-imported props are registered with the projection path":
         "rig.ConfigurePropRenderer(sr)" in controller
         and "public void ConfigurePropRenderer(SpriteRenderer renderer)" in rig,
+    "mob billboard material uses the projection-aware texture shader":
+        'Shader.Find("TiltedKnight/ProjectTexture")' in mob,
+    "mob body and hurt-flash meshes carry per-vertex ground anchors":
+        "BaseYs(bgy,baseP.y,4)" in mob and "BaseYs(fgy,baseP.y,4)" in mob,
+    "mob health bars and contact shadows carry ground anchors":
+        "BaseYs(hgy,baseP.y,4)" in mob and "BaseYs(sgy,baseP.y,21)" in mob,
+    "mob render meshes upload per-vertex ground anchors":
+        "m.SetUVs(1,baseY)" in mob,
+    "projected texture shader reads per-vertex ground anchors":
+        "float2 baseY : TEXCOORD1" in project_texture
+        and "v.baseY.x" in project_texture,
+    "projected colour shader supports per-vertex ground anchors":
+        "float2 baseY : TEXCOORD1" in project_color
+        and "v.baseY.x" in project_color,
 }
 
 failed = [name for name, ok in checks.items() if not ok]
