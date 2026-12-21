@@ -64,6 +64,13 @@ namespace TiltedKnight.Gameplay
         void Start()
         {
             player = GetComponent<PlayerController>();
+            if (player == null)
+            {
+                Debug.LogError("TiltedKnight: GameController requires PlayerController on the same Player object.", this);
+                enabled = false;
+                return;
+            }
+            player.EnsureWorld();
             rig = FindObjectOfType<MapCameraRig>();
             liveGround = FindObjectOfType<MapLiveGround>();
             worldScatter = FindObjectOfType<WorldPropScatter>();
@@ -353,6 +360,11 @@ namespace TiltedKnight.Gameplay
         // ---------- per frame ----------
         void Update()
         {
+            if (player == null) player = GetComponent<PlayerController>();
+            if (player == null) return;
+            player.EnsureWorld();
+            if (W == null) W = player.World;
+            if (W == null) return;
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
             if (pendOn) { pendOn = false; var ph = PickAt(pendPos); if (ph.vox || ph.deb != null) HitAct(pendBtn, ph); }   // processPend()
