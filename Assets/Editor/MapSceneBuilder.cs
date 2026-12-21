@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v5_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v6_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -120,13 +120,33 @@ namespace TiltedKnight.EditorTools
                 MapCameraRig sceneRig = null;
                 TiltedKnight.Gameplay.PlayerController scenePlayer = null;
                 WorldPropScatter sceneScatter = null;
+                MapLiveGround sceneLiveGround = null;
                 TiltedKnight.Gameplay.GameController sceneController = null;
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (sceneRig == null) sceneRig = root.GetComponentInChildren<MapCameraRig>(true);
                     if (scenePlayer == null) scenePlayer = root.GetComponentInChildren<TiltedKnight.Gameplay.PlayerController>(true);
                     if (sceneScatter == null) sceneScatter = root.GetComponentInChildren<WorldPropScatter>(true);
+                    if (sceneLiveGround == null) sceneLiveGround = root.GetComponentInChildren<MapLiveGround>(true);
                     if (sceneController == null) sceneController = root.GetComponentInChildren<TiltedKnight.Gameplay.GameController>(true);
+                }
+
+                if (sceneRig != null)
+                {
+                    // Existing generated scenes can retain missing bake references after
+                    // assets were moved/reimported. Restore the exact data sources used by
+                    // the current map preview before any Paint coroutine starts.
+                    if (sceneLiveGround == null)
+                    {
+                        sceneLiveGround = sceneRig.gameObject.AddComponent<MapLiveGround>();
+                        changed = true;
+                    }
+                    var plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
+                    var refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
+                    if (sceneLiveGround.plateBake == null && plateBake != null)
+                    { sceneLiveGround.plateBake = plateBake; changed = true; }
+                    if (sceneLiveGround.refBake == null && refBake != null)
+                    { sceneLiveGround.refBake = refBake; changed = true; }
                 }
 
                 bool hasPlayablePlayer = scenePlayer != null && scenePlayer.gameplayEnabled
