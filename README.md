@@ -34,7 +34,7 @@ The menu contains Mine, Walls, Hit and Turret tools; crumble settings; turret an
 
 ## What's included
 
-- The 640 × 640 world and the original baked ground/prop artwork, extracted from the LFS map archive.
+- The 640 × 640 world and the original baked ground/prop artwork, extracted from the LFS map archive. The map preflight verifies full 640 × 640 base-ground coverage, every referenced prop image, all 20 browser cutouts, the stone atlas and slime sheet before rebuilding the scene.
 - Player movement, collision and marker; camera pan/zoom and biome jumps/minimap.
 - Mine/fill, stone depth data, wall construction and editing, room presets, wall hit/crumble physics, debris and repair.
 - Turret placement, targeting, firing, bullets and damage; slime state/animation/spawning and turret interactions.
