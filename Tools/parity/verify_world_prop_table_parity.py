@@ -119,9 +119,9 @@ if js_cutouts != cs_cutouts:
 # Guard the shared RNG, seed composition, site order, blocking and footprint tests.
 algorithm_checks = {
     "browser and Unity use the same Mulberry32 random stream":
-        "a=a+0x6D2B79F5|0" in browser
+        "a=a+0x6D2B79F5|0" in browser_index
         and "state+=0x6D2B79F5u;" in unity
-        and "Math.imul(a^a>>>15,1|a)" in browser
+        and "Math.imul(a^a>>>15,1|a)" in browser_index
         and "t=(t^(t>>15))*(1u|t);" in unity,
     "browser and Unity derive the world scatter seed from PG and WP seeds":
         "rng(Math.imul(PG.seed+5,2654435761)^Math.imul(WP.seed,40503))" in browser
