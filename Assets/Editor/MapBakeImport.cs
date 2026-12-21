@@ -10,7 +10,7 @@ namespace TiltedKnight.EditorTools
     public class MapBakeImport : AssetPostprocessor
     {
         // Bump this when import settings change so Unity reimports existing baked textures.
-        public override uint GetVersion() { return 5; }
+        public override uint GetVersion() { return 6; }
 
         static Dictionary<string, float> ay;
 
@@ -48,6 +48,7 @@ namespace TiltedKnight.EditorTools
                 ti.isReadable = false;
             }
             else if (assetPath.StartsWith("Assets/MapBake/Props/")
+                || assetPath.StartsWith("Assets/Art/props/")
                 || assetPath.StartsWith("Assets/Art/world/cutouts/"))
             {
                 var ti = (TextureImporter)assetImporter;
