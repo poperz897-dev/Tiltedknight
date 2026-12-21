@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TiltedKnight.Gameplay;
 using TiltedKnight.MapPreview;
 using UnityEngine;
@@ -24,6 +25,8 @@ namespace TiltedKnight.MapPreview
         Vector2 pan;
         public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
         public bool propsLocked = true;
+        public float propsScale { get; private set; } = 1f;
+        readonly Dictionary<Transform, Vector3> propBaseScales = new Dictionary<Transform, Vector3>();
         public bool propDragging { get; private set; }
         Transform draggedProp;
         Vector2 propOffset;
@@ -110,6 +113,26 @@ namespace TiltedKnight.MapPreview
             if (follow != null) { pan = new Vector2(x, z) - follow.Position; ClampPan(); return; }
             focus = new Vector2(x, z + lookZ);
         }
+
+        /// <summary>Apply the browser preview-size control without moving props or changing their spacing.</summary>
+        public void SetPropsScale(float value)
+        {
+            propsScale = Mathf.Clamp(value, 0.4f, 2.5f);
+            if (propsRoot == null) return;
+            foreach (Transform child in propsRoot)
+            {
+                Vector3 baseScale;
+                if (!propBaseScales.TryGetValue(child, out baseScale))
+                {
+                    baseScale = child.localScale / Mathf.Max(0.0001f, propsScale);
+                    propBaseScales[child] = baseScale;
+                }
+                child.localScale = baseScale * propsScale;
+            }
+        }
+
+        public void JumpToSpawn() { JumpTo(spawn.x, spawn.y); }
+        public void JumpToGrove() { JumpTo(grove.x, grove.y); }
 
         // JS clampPan(): keep the camera target inside the map
         void ClampPan()
