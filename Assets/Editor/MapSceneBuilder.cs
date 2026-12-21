@@ -119,8 +119,7 @@ namespace TiltedKnight.EditorTools
         static Sprite LoadArtCutout(string id,float ay)
         {
             string path="Assets/Art/world/cutouts/"+id+".png";
-            var sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if(sprite==null)return null;
+            if(AssetDatabase.LoadAssetAtPath<Texture2D>(path)==null)return null;
             var ti=AssetImporter.GetAtPath(path) as TextureImporter;
             if(ti!=null)
             {
@@ -145,10 +144,9 @@ namespace TiltedKnight.EditorTools
                     ti.SetTextureSettings(settings);
                     ti.spritePivot=new Vector2(.5f,1f-ay);
                     ti.SaveAndReimport();
-                    sprite=AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 }
             }
-            return sprite;
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
         static Sprite LoadPropSprite(string id,float ay)
