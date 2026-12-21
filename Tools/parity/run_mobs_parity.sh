@@ -2,7 +2,7 @@
 # usage: Tools/parity/run_mobs_parity.sh  (node + mono-mcs). Real JS mobs physics vs C# port, seeded RNG.
 set -e; cd "$(dirname "$0")"; R=../../Assets/Scripts
 node mobs_parity_js.js
-mcs -out:mobs_parity.exe MobsParity.cs $R/Core/Noise.cs GameplayForestGroundStub.cs $R/Gameplay/GameWorld.cs $R/Gameplay/Crumble.cs $R/Gameplay/Mobs.cs
+mcs -out:mobs_parity.exe MobsParity.cs $R/Core/Noise.cs $R/World/BiomeWorld.cs $R/World/ForestGround.cs $R/Gameplay/GameWorld.cs $R/Gameplay/Crumble.cs $R/Gameplay/Mobs.cs
 mono mobs_parity.exe mobs_cs.txt
 python3 - <<'PY'
 js=open('mobs_js.txt').read().split('\n'); cs=open('mobs_cs.txt').read().split('\n')
