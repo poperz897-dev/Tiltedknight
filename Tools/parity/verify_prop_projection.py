@@ -124,6 +124,12 @@ checks = {
         and "stoneFloor.atlas = tileAtlas" in controller
         and 'controller.tileAtlas = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/tile_atlas.png")' in builder
         and 'controller.mobSheet = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Extracted/Sheets/sprite_sheet.png")' in builder,
+    "ProjectColor shader is serialized and initialized before runtime renderers":
+        "public Shader projectColorShader" in controller
+        and "[DefaultExecutionOrder(-10000)]" in controller
+        and "TKMaterials.Initialize(projectColorShader)" in controller
+        and 'controller.projectColorShader = runtimeProjectColorShader' in builder
+        and 'AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/ProjectColor.shader")' in builder,
     "existing generated scenes are migrated to explicit runtime texture references":
         'sceneController.tileAtlas != tileAtlas' in builder
         and 'sceneController.mobSheet != mobSheet' in builder,
