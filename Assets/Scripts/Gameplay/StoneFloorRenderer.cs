@@ -44,7 +44,7 @@ namespace TiltedKnight.MapPreview
         int lastX = int.MinValue, lastZ = int.MinValue, lastRadius = -1;
         bool lastCover = true;
         float lastWallPitch = float.NaN;
-        int lastDepthHash;
+        long lastDepthVersion = -1;
 
         void Start()
         {
@@ -90,14 +90,20 @@ namespace TiltedKnight.MapPreview
             bool coverChanged = lastCover != world.COVER;
             bool moved = StoneFloorViewTracking.HasMoved(cx, cz, lastX, lastZ);
             bool wallAngleChanged = !Mathf.Approximately(lastWallPitch, rig.wallPitch);
-            if (coverChanged || moved || radius != lastRadius || wallAngleChanged) Refresh(true);
+            bool depthChanged = lastDepthVersion != world.DepthVersion;
+            if (coverChanged || moved || radius != lastRadius || wallAngleChanged || depthChanged) Refresh(true);
         }
 
         public void Refresh(bool force)
         {
             if (world == null || rig == null || mesh == null) return;
             if (surface != null) surface.SetActive(!world.COVER);
-            if (world.COVER) { lastCover = true; return; }
+            if (world.COVER)
+            {
+                lastCover = true;
+                lastDepthVersion = world.DepthVersion;
+                return;
+            }
             int cx = Mathf.FloorToInt(rig.focus.x), cz = Mathf.FloorToInt(rig.focus.y);
             int radius = Mathf.Clamp(Mathf.CeilToInt(rig.dist * 1.8f) + 12, 48, 160);
             int x0 = Mathf.Max(GameWorld.X0, cx - radius), x1 = Mathf.Min(GameWorld.X0 + GameWorld.MAP_W - 1, cx + radius);
@@ -186,6 +192,7 @@ namespace TiltedKnight.MapPreview
             surface.SetActive(true);
             lastX = cx; lastZ = cz; lastRadius = radius; lastCover = false;
             lastWallPitch = rig.wallPitch;
+            lastDepthVersion = world.DepthVersion;
         }
 
         int FloorTile(int x, int z)
