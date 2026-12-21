@@ -262,9 +262,9 @@ namespace TiltedKnight.MapPreview
         readonly List<Placement> placements=new List<Placement>();
         readonly List<Transform> spawned=new List<Transform>();
         readonly List<Transform> spawnedShadows=new List<Transform>();
-        // Fixed-seed props baked into the initial scene. Once the browser-style
-        // scatter is regenerated, these must be hidden rather than left underneath
-        // the newly generated full-world layout.
+        // Fixed-seed world scatter baked into the initial scene. On regeneration,
+        // hide only objects with the browser's fixed=true flag; the non-fixed SHOWLIST
+        // showcase objects remain visible just as showProps() appends them in the browser.
         readonly List<GameObject> bakedProps=new List<GameObject>();
         readonly List<GameObject> bakedShadows=new List<GameObject>();
         readonly HashSet<GameObject> bakedShowcaseProps=new HashSet<GameObject>();
