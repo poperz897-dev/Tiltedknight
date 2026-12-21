@@ -164,7 +164,7 @@ namespace TiltedKnight.MapPreview
             GUI.Box(new Rect(r.x-1,r.y-23,r.width+2,r.height+24),"");
             GUI.color=Color.white;
             if (rig.follow != null) rig.follow.EnsureWorld();
-            Vector2 p=rig.follow!=null?rig.follow.Position:new Vector2(rig.focus.x,rig.focus.y-rig.lookZ);
+            Vector2 p=rig.NavigationPosition;
             GUI.Label(new Rect(r.x+5,r.y-21,r.width-10,20),biome+"  ·  1–5 jump");
             GUI.DrawTexture(r,minimap,ScaleMode.StretchToFill,false);
             float mx=r.x+(p.x-BiomeWorld.X0)/BiomeWorld.MapW*r.width;
@@ -290,7 +290,7 @@ namespace TiltedKnight.MapPreview
             if (bladeRenderer == null) bladeRenderer = GetComponent<GrassBladeRenderer>();
             if (!mapOverlayResourcesChecked) TryInitialiseFullMapOverlay();
             if (rig.follow != null) rig.follow.EnsureWorld();
-            Vector2 location = rig.follow != null ? rig.follow.Position : new Vector2(rig.focus.x, rig.focus.y - rig.lookZ);
+            Vector2 location = rig.NavigationPosition;
             biome = BiomeWorld.Names[BiomeWorld.BiomeAt(location.x, location.y)];
 
             bool dipChanged = lastDipOn != ForestGround.DipOn
