@@ -27,12 +27,86 @@ namespace TiltedKnight.EditorTools
             {
                 if (Application.isPlayingOrWillChangePlaymode) return;
                 EnsureGroundReferenceResources();
-                if (File.Exists(Path.Combine(ProjectRoot, ScenePath))) return;
+
+                // Existing local scenes are generated and intentionally not committed.
+                // Migrate the current generated scene once so it stops adding a second
+                // copy of the already-baked browser grass layer and removes the old
+                // whole-sprite tint approximation from baked props.
+                if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
+                {
+                    string migrationKey = "TK_MapVisualFix_v2_" + Application.dataPath;
+                    if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
+                        EditorPrefs.SetBool(migrationKey, true);
+                    return;
+                }
+
                 string key = "TK_MapAutoBuild_v1_" + Application.dataPath;
                 if (EditorPrefs.GetBool(key, false)) return;
                 EditorPrefs.SetBool(key, true);
                 Build(false);
             };
+        }
+
+        static bool MigrateExistingGeneratedScene()
+        {
+            var scene = EditorSceneManager.GetSceneByPath(ScenePath);
+            bool openedHere = !scene.IsValid() || !scene.isLoaded;
+            try
+            {
+                if (openedHere)
+                    scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Additive);
+
+                // Do not save over unrelated unsaved work in a scene the user is editing.
+                if (!openedHere && scene.isDirty)
+                {
+                    Debug.LogWarning("[TiltedKnight] Visual migration skipped because TK_Map has unsaved edits. Save/reload the scene to apply it.");
+                    return false;
+                }
+
+                bool changed = false;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    var duplicateBlades = root.GetComponentInChildren<GrassBladeRenderer>(true);
+                    if (duplicateBlades != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(duplicateBlades, true);
+                        changed = true;
+                    }
+
+                    Transform props = root.name == "Props" ? root.transform : root.transform.Find("Props");
+                    if (props != null)
+                    {
+                        foreach (var sprite in props.GetComponentsInChildren<SpriteRenderer>(true))
+                        {
+                            if (sprite == null || sprite.color == Color.white) continue;
+                            sprite.color = Color.white;
+                            changed = true;
+                        }
+                    }
+                }
+
+                if (changed)
+                {
+                    EditorSceneManager.MarkSceneDirty(scene);
+                    if (!EditorSceneManager.SaveScene(scene))
+                    {
+                        Debug.LogError("[TiltedKnight] Could not save the generated TK_Map visual migration.");
+                        return false;
+                    }
+                    Debug.Log("[TiltedKnight] Updated generated TK_Map: removed duplicate runtime grass blades and restored untinted source prop sprites.");
+                }
+                return true;
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogError("[TiltedKnight] Could not migrate generated TK_Map: " + e);
+                return false;
+            }
+            finally
+            {
+                if (openedHere && scene.IsValid() && scene.isLoaded)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
 
