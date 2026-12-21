@@ -72,6 +72,9 @@ def main() -> None:
     for message in (
         "Required Assets/Data/ForestClearingBake.json is missing.",
         "Required Assets/Data/ForestRefBake.json is missing.",
+        "Required Assets/Art/Extracted/Sheets/tile_atlas.png is missing",
+        "Required Assets/Art/Extracted/Sheets/sprite_sheet.png is missing",
+        "Missing browser cutout source image",
         "Ground image disappeared after preflight",
         "Validated prop source disappeared",
         'placed != data.props.Length',
@@ -82,6 +85,10 @@ def main() -> None:
         errors.append("Scene builder still contains silent missing-tile/prop skip reporting.")
     if "live.plateBake = plateBake;" not in builder or "live.refBake = refBake;" not in builder:
         errors.append("The live-ground component must receive the already validated forest bakes.")
+    if "foreach (var cutout in BrowserCutouts)" not in builder:
+        errors.append("Every optional biome cutout must be validated before the scene is replaced.")
+    if 'if(sprite==null)continue;' in builder:
+        errors.append("The extra browser cutout catalogue must not silently omit missing sprites.")
 
     print(f"Checked {low_count} low-tier tiles covering {width * height - missing}/{width * height} world cells "
           f"and {high_count} high-tier tiles.")
