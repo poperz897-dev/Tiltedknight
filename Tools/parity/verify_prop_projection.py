@@ -90,6 +90,20 @@ checks = {
         "TKMaterials.Opaque()" in crumble,
     "turret geometry supplies per-vertex ground anchors to the projection shader":
         '"_TKUseVertexBaseY", 1f' in turret and "new Vector2(baseElevation, 0f)" in turret,
+    "turret plinths and drums cull faces hidden from the wall camera":
+        "if(cp.z<z0)side" in turret and "if(cp.z>z1)side" in turret
+        and "if(cp.x<x0)side" in turret and "if(cp.x>x1)side" in turret
+        and "if(!Facing(t,nx,nz))continue;" in turret,
+    "turret barrels follow the browser's aim-dependent painter order":
+        "bool barrelBehind=Math.Sin(t.a)>0;" in turret
+        and "if(barrelBehind)Barrel(t);" in turret
+        and "if(!barrelBehind)Barrel(t);" in turret,
+    "turret barrel side faces are culled against the camera":
+        "FacingAt(faceX,faceZ,faceNormals[i][0],faceNormals[i][1])" in turret,
+    "turret stone seams, metal outlines and pulsing crystal glow are rendered":
+        "ScreenOutline(q,mortar,1f)" in turret
+        and "ScreenOutline(wedge,Rgba(40,24,10,.75),1f)" in turret
+        and "Glow(F,(float)(.3+.06*pulse),.28f+.16f*(float)pulse)" in turret,
     "player pole/ring projection is anchored to local ground height":
         'Shader.Find("TiltedKnight/ProjectColor")' in player
         and 'projectionBlock.SetFloat("_TKGroundY", groundY)' in player,
