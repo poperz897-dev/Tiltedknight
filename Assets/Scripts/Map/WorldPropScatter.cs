@@ -356,6 +356,12 @@ namespace TiltedKnight.MapPreview
             float spriteHeight = sprite.rect.height;
             if (width <= 0f || height <= 0f || spriteHeight <= 0f) return null;
             float anchorFromTop = 1f - sprite.pivot.y / spriteHeight;
+            string typeId = sr.gameObject.name;
+            int variantSplit = typeId.LastIndexOf("__", StringComparison.Ordinal);
+            if (variantSplit > 0) typeId = typeId.Substring(0, variantSplit);
+            PropType shadeType;
+            if (typeById.TryGetValue(typeId, out shadeType) && shadeType != null)
+                anchorFromTop = shadeType.ay;
             float anchorX = sr.transform.position.x;
             float anchorZ = sr.transform.position.z;
             bool berryBush = sr.gameObject.name.StartsWith("berry_bush", StringComparison.Ordinal);
