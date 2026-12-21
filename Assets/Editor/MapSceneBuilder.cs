@@ -56,10 +56,10 @@ namespace TiltedKnight.EditorTools
         }
 
         // Browser buildDip(): ground is lowered by the dip field, except the dirt clearing.
-        // Four samples per tile match the source's DR=4 height field.
+        // The browser samples the DR=4 field at integer tile corners for ground cells.
         static Mesh GroundDipMesh(string assetName, float x0, float z0, float size)
         {
-            const int perTile = 4;
+            const int perTile = 1;
             int n = Mathf.Max(1, Mathf.RoundToInt(size * perTile));
             var vertices = new Vector3[(n + 1) * (n + 1)];
             var uv = new Vector2[vertices.Length];
