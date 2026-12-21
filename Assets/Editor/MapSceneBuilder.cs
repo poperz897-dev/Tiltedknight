@@ -459,9 +459,8 @@ namespace TiltedKnight.EditorTools
             new CutoutMeta("crystals_purple",.88f,.32f,.18f),new CutoutMeta("crystals_turquoise_purple",.88f,.34f,.2f)
         };
 
-        static Sprite LoadArtCutout(string id,float ay)
+        static Sprite LoadArtSprite(string path,float ay)
         {
-            string path="Assets/Art/world/cutouts/"+id+".png";
             if(AssetDatabase.LoadAssetAtPath<Texture2D>(path)==null)return null;
             var ti=AssetImporter.GetAtPath(path) as TextureImporter;
             if(ti!=null)
@@ -495,6 +494,11 @@ namespace TiltedKnight.EditorTools
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
+        static Sprite LoadArtCutout(string id,float ay)
+        {
+            return LoadArtSprite("Assets/Art/world/cutouts/"+id+".png",ay);
+        }
+
         static CutoutMeta BrowserCutoutOf(string id)
         {
             for(int i=0;i<BrowserCutouts.Length;i++)
@@ -512,6 +516,12 @@ namespace TiltedKnight.EditorTools
                 Sprite browserSprite=LoadArtCutout(id,cutout.ay);
                 if(browserSprite!=null)return browserSprite;
             }
+            // WebPreview's exact original image is also mirrored under Assets/Art.
+            // Prefer it to the old extracted map-bake copy, which can be from an
+            // earlier crop/anchor revision even when its filename is identical.
+            Sprite sourceProp=LoadArtSprite("Assets/Art/props/"+id+".png",ay);
+            if(sourceProp!=null)return sourceProp;
+
             Sprite sprite=AssetDatabase.LoadAssetAtPath<Sprite>(Root+"/Props/"+id+".png");
             if(sprite!=null)return sprite;
             return LoadArtCutout(id,ay);
