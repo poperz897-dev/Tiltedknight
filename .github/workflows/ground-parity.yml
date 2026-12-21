@@ -138,7 +138,7 @@ jobs:
 
 
   prop_projection:
-    name: World-prop projection and standalone import wiring
+    name: Floor-camera sprite and standalone import wiring
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -150,5 +150,5 @@ jobs:
           sudo apt-get install --yes mono-devel
       - name: Compile the Windows native image picker
         run: mcs -define:UNITY_STANDALONE_WIN -target:library -out:${{ runner.temp }}/WindowsImagePicker.dll Assets/Scripts/Gameplay/WindowsImagePicker.cs
-      - name: Verify baked, scattered and imported sprite projection
+      - name: Verify browser-equivalent floor-camera sprite billboards and imports
         run: python3 Tools/parity/verify_prop_projection.py
