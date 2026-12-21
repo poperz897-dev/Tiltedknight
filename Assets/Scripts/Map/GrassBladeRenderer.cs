@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using TiltedKnight.World;
 using UnityEngine;
 
@@ -20,11 +21,33 @@ namespace TiltedKnight.MapPreview
 
         public TextAsset plateBake, refBake;
         public Sprite[] lightMarks, darkMarks, clumps;
+        public TextAsset bladeMeta;
+        readonly Dictionary<string, float[]> bladeRatios = new Dictionary<string, float[]>();
 
         [Serializable] sealed class BladeMeta
         {
+            public string file;
             public float[] g;
         }
+
+        [Serializable] sealed class BladeMetaFile
+        {
+            public BladeMeta[] items;
+        }
+
+        struct MushroomZone
+        {
+            public float x0, x1, z0, z1;
+            public MushroomZone(float x0, float x1, float z0, float z1)
+            { this.x0 = x0; this.x1 = x1; this.z0 = z0; this.z1 = z1; }
+        }
+
+        static readonly MushroomZone[] MushroomZones =
+        {
+            // Exact SHOWLIST positions, source image dimensions and scales from WebPreview/index.html.
+            new MushroomZone(-4.37765f, -1.12235f, -25.99f, -23.1069f),
+            new MushroomZone(17.22495f, 19.91505f, -15.32f, -12.512f)
+        };
 
         readonly Dictionary<Vector2Int, List<GameObject>> live = new Dictionary<Vector2Int, List<GameObject>>();
         MapCameraRig rig;
@@ -38,10 +61,45 @@ namespace TiltedKnight.MapPreview
             {
                 if (plateBake == null || refBake == null) throw new InvalidOperationException("Forest bake TextAssets are not assigned.");
                 ForestGround.Init(JsonUtility.FromJson<PlateBake>(plateBake.text), JsonUtility.FromJson<RefBake>(refBake.text));
+                LoadBladeMetadata();
                 initialized = true;
                 Refresh(true);
             }
             catch (Exception e) { Debug.LogError("[TiltedKnight] Grass blade initialization failed: " + e); enabled = false; }
+        }
+
+        void LoadBladeMetadata()
+        {
+            if (bladeMeta == null) throw new InvalidOperationException("The original blades_meta.json asset is not assigned.");
+            var wrapped = "{\"items\":" + bladeMeta.text + "}";
+            var data = JsonUtility.FromJson<BladeMetaFile>(wrapped);
+            if (data == null || data.items == null || data.items.Length != 29)
+                throw new InvalidOperationException("blades_meta.json must contain the 29 original blade sprite records.");
+            bladeRatios.Clear();
+            foreach (var item in data.items)
+            {
+                if (item == null || string.IsNullOrEmpty(item.file) || item.g == null || item.g.Length < 3) continue;
+                bladeRatios[Path.GetFileNameWithoutExtension(item.file)] = item.g;
+            }
+            if (bladeRatios.Count != 29)
+                throw new InvalidOperationException("Could not read all 29 blade colour-ratio records.");
+        }
+
+        static bool MushroomAllowed(float wx, float wz)
+        {
+            for (int i = 0; i < MushroomZones.Length; i++)
+            {
+                var m = MushroomZones[i];
+                if (wx > m.x0 && wx < m.x1 && wz > m.z0 && wz < m.z1) return false;
+            }
+            return true;
+        }
+
+        float[] BladeRatio(Sprite sprite)
+        {
+            float[] ratio;
+            if (sprite != null && bladeRatios.TryGetValue(sprite.name, out ratio)) return ratio;
+            return new[] { 1f, 1f, 1f };
         }
 
         void Update()
@@ -102,8 +160,11 @@ namespace TiltedKnight.MapPreview
         List<GameObject> BuildChunk(Vector2Int chunk)
         {
             var output = new List<GameObject>();
-            BuildGrid(chunk, false, output, new RandomStream(MixSeed(chunk.x, chunk.y, 3)));
-            BuildGrid(chunk, true, output, new RandomStream(MixSeed(chunk.x, chunk.y, 4)));
+            // The browser uses one deterministic stream for the complete dBlades layer:
+            // mark cells consume their draws first, then clump cells continue that same stream.
+            var random = new RandomStream(MixSeed(chunk.x, chunk.y, 4));
+            BuildGrid(chunk, false, output, random);
+            BuildGrid(chunk, true, output, random);
             return output;
         }
 
@@ -125,7 +186,7 @@ namespace TiltedKnight.MapPreview
 
                 double soil, path, forest;
                 ForestGround.VegetationSample(wx, wz, out soil, out path, out forest);
-                if (soil > .22 || path > .05 || forest < .4) continue;
+                if (soil > .22 || path > .05 || !MushroomAllowed(wx, wz)) continue;
                 double[] c = ForestGround.Color(wx, wz);
                 if (c[1] < c[0] * 1.03) continue;
 
@@ -141,7 +202,11 @@ namespace TiltedKnight.MapPreview
                     if (k0 > density || clumps == null || clumps.Length == 0) continue;
                     sprite = clumps[Mathf.Min(clumps.Length - 1, (int)(k3 * clumps.Length))];
                     float t = (float)Smooth(70, 165, lum), lift = 1 + .1f * (1 - t);
-                    tint = new Color((float)c[0] / 255f * lift * 1.02f, (float)c[1] / 255f * lift, (float)c[2] / 255f * lift * .94f, 1);
+                    float[] g = BladeRatio(sprite);
+                    tint = new Color(
+                        Mathf.Clamp01((float)c[0] / 255f * lift * 1.02f * g[0]),
+                        Mathf.Clamp01((float)c[1] / 255f * lift * g[1]),
+                        Mathf.Clamp01((float)c[2] / 255f * lift * .94f * g[2]), 1);
                     scale = ClumpScale * (.8f + .5f * k5);
                 }
                 else
@@ -157,8 +222,12 @@ namespace TiltedKnight.MapPreview
                     {
                         // Original blade metadata ratios are baked into the PNG; this keeps the ground hue and lifts only slightly.
                         float lift = 1 + .3f * (1 - (float)Smooth(55, 140, lum));
-                        tint = new Color(Mathf.Clamp01((float)c[0] / 255f * lift), Mathf.Clamp01((float)c[1] / 255f * lift),
-                            Mathf.Clamp01((float)c[2] / 255f * lift), 1);
+                        float[] g = BladeRatio(sprite);
+                        float blueRatio = Mathf.Min(g[2], (g[0] + g[1]) * .45f);
+                        tint = new Color(
+                            Mathf.Clamp01((float)c[0] / 255f * (1 + (g[0] - 1) * lift)),
+                            Mathf.Clamp01((float)c[1] / 255f * (1 + (g[1] - 1) * lift)),
+                            Mathf.Clamp01((float)c[2] / 255f * (1 + (blueRatio - 1) * lift)), 1);
                     }
                     scale = MarkScale * (.78f + .5f * k5);
                 }
@@ -170,7 +239,7 @@ namespace TiltedKnight.MapPreview
                 go.transform.localScale = new Vector3(flip * scale * 100f / PixelsPerTile, scale * 100f / PixelsPerTile, 1);
                 var sr = go.AddComponent<SpriteRenderer>();
                 sr.sprite = sprite; sr.color = tint;
-                sr.sortingOrder = Mathf.RoundToInt(-wz * 50f) + 1;
+                sr.sortingOrder = Mathf.RoundToInt(wz * 50f) + 1;
                 output.Add(go);
             }
         }
