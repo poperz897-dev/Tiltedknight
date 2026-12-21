@@ -259,7 +259,123 @@ namespace TiltedKnight.World
         }
 
         // ---------------- ground colours (RGB 0..255, unclamped like the JS) ----------------
-        public static double[] IceCol(double wx, double wz)
+
+        static GroundRgb RgbFast(double r,double g,double b) { return new GroundRgb(r,g,b); }
+        static GroundRgb MixFast(GroundRgb a,GroundRgb b,double t)
+        {
+            return new GroundRgb(a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t);
+        }
+
+        static void SnowSlabFast(double wx,double wz,out int kind,out double amount,
+            out double detail2,out double detail3,out double detail4)
+        {
+            double length=SnowUp*1.7,h0=SnowH(wx,wz),hb=SnowH(wx,wz-length),hs=SnowH(wx+.3,wz-length-.5);
+            kind=0;amount=detail2=detail3=detail4=0;
+            if(h0<=.02&&hb<=.02&&hs<=.02)return;
+            double top=SStep(.07,.1,h0),bas=SStep(.07,.1,hb);
+            if(top>.5)
+            {
+                double lip=1-SStep(.07,.1,SnowH(wx-.13,wz-.13));
+                double soft=1-SStep(.07,.1,SnowH(wx+.22,wz+.22));
+                kind=1;amount=top;detail2=lip;detail3=soft;detail4=h0;
+                return;
+            }
+            if(bas>.02&&top<.98)
+            {
+                double foot=1-SStep(.07,.1,SnowH(wx,wz-length-.12));
+                kind=2;amount=bas*(1-top);detail2=foot;detail3=top;detail4=h0;
+                return;
+            }
+            double shadow=SStep(.05,.3,hs)*(1-bas);
+            if(shadow>.01){kind=4;amount=shadow;}
+        }
+
+        public static GroundRgb SampleIceCol(double wx,double wz)
+        {
+            int s=Seed+500;
+            double n1=V(wx*.04,wz*.04,s+7),n2=V(wx*.11+5,wz*.11-3,s+8);
+            double n3=V(wx*.35,wz*.35,s+2),n4=V(wx*1.4,wz*1.4,s+3),cov=SnowCover(wx,wz);
+            GroundRgb ice=MixFast(RgbFast(150,204,226),RgbFast(192,230,244),SStep(.25,.8,n2));
+            ice=MixFast(ice,RgbFast(118,176,208),SStep(.55,.9,n1)*.45);
+            ice=MixFast(ice,RgbFast(196,230,250),SStep(.7,.95,n3)*.35);
+            double r1=Math.Abs(V(wx*.5+11,wz*.5-6,s+5)-.5);
+            ice=MixFast(ice,RgbFast(120,164,204),(1-SStep(0,.012,r1))*.18);
+            GroundRgb snow=MixFast(RgbFast(226,238,250),RgbFast(250,253,255),SStep(.3,.8,n3));
+            snow=MixFast(snow,RgbFast(176,204,232),SStep(.55,.9,V(wx*.18-4,wz*.18+9,s+4))*.5);
+            GroundRgb c=MixFast(ice,snow,cov*.96);
+
+            int slabKind;double slabAmount,slab2,slab3,slab4;
+            SnowSlabFast(wx,wz,out slabKind,out slabAmount,out slab2,out slab3,out slab4);
+            if(slabKind==1)
+            {
+                GroundRgb lit=MixFast(RgbFast(236,244,252),RgbFast(252,254,255),slab4);
+                GroundRgb q=MixFast(c,lit,slabAmount*.9);
+                q=MixFast(q,RgbFast(170,196,226),slab3*.22*slabAmount);
+                q=MixFast(q,RgbFast(255,255,255),slab2*.8*slabAmount);
+                c=q;
+            }
+            else if(slabKind==2)
+            {
+                GroundRgb q=MixFast(c,RgbFast(142,180,216),slabAmount*.92);
+                q=MixFast(q,RgbFast(92,132,182),slab2*.55*slabAmount);
+                c=q;
+            }
+            else if(slabKind!=0) c=MixFast(c,RgbFast(104,148,196),slabAmount*.3);
+            double k=(n4-.5)*12;
+            return RgbFast(c.r+k,c.g+k,c.b+k*.6);
+        }
+
+        public static GroundRgb SampleDesertCol(double wx,double wz)
+        {
+            int s=Seed+600;
+            double t=wx*.82+wz*.57+V(wx*.06,wz*.06,s)*9+(V(wx*.2,wz*.2,s+1)-.5)*3;
+            double ph=t*.33+V(wx*.03,wz*.03,s+2)*6;
+            double dune=.5+.5*Math.Sin(ph),rip=.5+.5*Math.Sin(t*2.1),lit=Math.Cos(ph);
+            GroundRgb c=MixFast(RgbFast(224,172,96),RgbFast(244,210,142),
+                Math.Min(1,Math.Max(0,dune*.8+(V(wx*.3,wz*.3,s+3)-.5)*.5)));
+            if(lit<0)c=MixFast(c,RgbFast(196,130,74),Math.Min(.45,-lit*.4*dune));
+            double hard=DesertHard(wx,wz);
+            c=MixFast(c,MixFast(RgbFast(192,120,72),RgbFast(166,94,58),V(wx*.4,wz*.4,s+6)),hard*.85);
+            double cr=Math.Abs(V(wx*.7+2,wz*.7-9,s+7)-.5);
+            c=MixFast(c,RgbFast(110,60,38),(1-SStep(0,.02,cr))*hard*.55);
+            double f=(1-hard)*(.955+.075*rip)+hard*1;
+            return RgbFast(c.r*f,c.g*f,c.b*f);
+        }
+
+        public static GroundRgb SampleMushCol(double wx,double wz)
+        {
+            int s=Seed+700;
+            double n1=V(wx*.05,wz*.05,s),n2=V(wx*.14+4,wz*.14-7,s+1);
+            double n3=V(wx*.5,wz*.5,s+2),n4=V(wx*1.7,wz*1.7,s+3);
+            GroundRgb c=MixFast(RgbFast(54,50,128),RgbFast(108,76,172),SStep(.35,.7,n1));
+            c=MixFast(c,RgbFast(56,112,200),SStep(.55,.85,n2)*.7);
+            c=MixFast(c,RgbFast(30,28,80),SStep(.5,.8,V(wx*.09-3,wz*.09+2,s+4))*.4);
+            c=MixFast(c,RgbFast(112,186,226),SStep(.74,.9,n3*.6+n2*.4)*.4);
+            c=MixFast(c,RgbFast(196,120,226),SStep(.8,.95,V(wx*.25+9,wz*.25,s+5))*.28);
+            double k=(n4-.5)*16;
+            return RgbFast(c.r+k*.7,c.g+k*.6,c.b+k);
+        }
+
+        public static GroundRgb SampleCaveCol(double wx,double wz)
+        {
+            int s=Seed+800;
+            double n1=V(wx*.07,wz*.07,s),n2=V(wx*.3,wz*.3,s+1),n3=V(wx*1.3,wz*1.3,s+2);
+            GroundRgb c=MixFast(RgbFast(36,34,52),RgbFast(60,56,80),SStep(.35,.75,n1));
+            c=MixFast(c,RgbFast(26,24,40),SStep(.55,.85,n2)*.5);
+            c=MixFast(c,RgbFast(64,94,120),SStep(.78,.92,V(wx*.15+3,wz*.15-5,s+3))*.5);
+            double cr=Math.Abs(V(wx*.6+7,wz*.6+1,s+4)-.5);
+            c=MixFast(c,RgbFast(20,18,32),(1-SStep(0,.012,cr))*.45);
+            double k=(n3-.5)*10;
+            return RgbFast(c.r+k,c.g+k,c.b+k*1.2);
+        }
+
+        // Existing array-returning methods remain as compatibility wrappers.
+        public static double[] IceCol(double wx,double wz) { return SampleIceCol(wx,wz).ToArray(); }
+        public static double[] DesertCol(double wx,double wz) { return SampleDesertCol(wx,wz).ToArray(); }
+        public static double[] MushCol(double wx,double wz) { return SampleMushCol(wx,wz).ToArray(); }
+        public static double[] CaveCol(double wx,double wz) { return SampleCaveCol(wx,wz).ToArray(); }
+
+        public static double[] IceColLegacy(double wx, double wz)
         {
             int s = Seed + 500;
             double n1 = V(wx * .04, wz * .04, s + 7), n2 = V(wx * .11 + 5, wz * .11 - 3, s + 8), n3 = V(wx * .35, wz * .35, s + 2), n4 = V(wx * 1.4, wz * 1.4, s + 3), cov = SnowCover(wx, wz);
@@ -300,7 +416,7 @@ namespace TiltedKnight.World
             return SStep(.57, .69, V(wx * .07 + 8, wz * .07 - 2, s + 4) * .7 + V(wx * .25, wz * .25, s + 5) * .3);
         }
 
-        public static double[] DesertCol(double wx, double wz)
+        static double[] DesertColLegacy(double wx, double wz)
         {
             int s = Seed + 600;
             double t = wx * .82 + wz * .57 + V(wx * .06, wz * .06, s) * 9 + (V(wx * .2, wz * .2, s + 1) - .5) * 3;
@@ -316,7 +432,7 @@ namespace TiltedKnight.World
             return C(c[0] * f, c[1] * f, c[2] * f);
         }
 
-        public static double[] MushCol(double wx, double wz)
+        static double[] MushColLegacy(double wx, double wz)
         {
             int s = Seed + 700;
             double n1 = V(wx * .05, wz * .05, s), n2 = V(wx * .14 + 4, wz * .14 - 7, s + 1), n3 = V(wx * .5, wz * .5, s + 2), n4 = V(wx * 1.7, wz * 1.7, s + 3);
@@ -329,7 +445,7 @@ namespace TiltedKnight.World
             return C(c[0] + k * .7, c[1] + k * .6, c[2] + k);
         }
 
-        public static double[] CaveCol(double wx, double wz)
+        static double[] CaveColLegacy(double wx, double wz)
         {
             int s = Seed + 800;
             double n1 = V(wx * .07, wz * .07, s), n2 = V(wx * .3, wz * .3, s + 1), n3 = V(wx * 1.3, wz * 1.3, s + 2);

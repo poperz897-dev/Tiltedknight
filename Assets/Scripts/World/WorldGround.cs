@@ -33,14 +33,10 @@ namespace TiltedKnight.World
                 if(w<.002)continue;
                 GroundRgb c;
                 if(i==0) c=ForestGround.SampleColor(wx,wz);
-                else
-                {
-                    double[] a=i==1?BiomeWorld.IceCol(wx,wz)
-                        :i==2?BiomeWorld.DesertCol(wx,wz)
-                        :i==3?BiomeWorld.MushCol(wx,wz)
-                        :BiomeWorld.CaveCol(wx,wz);
-                    c=new GroundRgb(a[0],a[1],a[2]);
-                }
+                else if(i==1)c=BiomeWorld.SampleIceCol(wx,wz);
+                else if(i==2)c=BiomeWorld.SampleDesertCol(wx,wz);
+                else if(i==3)c=BiomeWorld.SampleMushCol(wx,wz);
+                else c=BiomeWorld.SampleCaveCol(wx,wz);
                 r+=c.r*w;g+=c.g*w;b+=c.b*w;
             }
             return new GroundRgb(r,g,b);
