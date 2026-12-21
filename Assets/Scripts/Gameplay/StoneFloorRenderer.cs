@@ -51,7 +51,9 @@ namespace TiltedKnight.MapPreview
 
         void Start()
         {
-            sceneCamera = GetComponent<Camera>();
+            // StoneFloorRenderer is created on its own helper GameObject, not on the camera.
+            // Resolve the actual projection camera through the rig or viewport bounds silently fall back.
+            sceneCamera = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             if (atlas == null)
             {
                 atlas = Resources.Load<Texture2D>("tile_atlas");
