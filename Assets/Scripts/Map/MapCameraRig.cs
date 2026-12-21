@@ -24,6 +24,8 @@ namespace TiltedKnight.MapPreview
         public float lookZ = 3f;
         /// <summary>When set, the camera follows the player like the web game (focus = player + pan + LOOK_Z); WASD/arrows then move the player, drag pans, C / Home recentres.</summary>
         public PlayerController follow;
+        [Tooltip("Enable only after the actual player is implemented and present in the scene.")]
+        public bool enablePlayerFollow;
         Vector2 pan;
         public bool mouseBlocked;      // set by GameController while the pointer is over the menu / HUD
         public bool propsLocked = true;
@@ -67,6 +69,9 @@ namespace TiltedKnight.MapPreview
         {
             cam = GetComponent<Camera>();
             liveGround = GetComponent<MapLiveGround>();
+            // This port currently has no playable player. Ignore stale scene references
+            // unless player-follow is deliberately enabled for a later gameplay build.
+            if (!enablePlayerFollow) follow = null;
             tiltedPitch = pitch;
             tiltedWallPitch = wallPitch;
             if (linkFloorWall) wallPitch = pitch;
@@ -605,7 +610,8 @@ namespace TiltedKnight.MapPreview
         // JS clampPan(): keep the camera target inside the map
         void ClampPan()
         {
-            if (follow == null) return;
+            if (!enablePlayerFollow || follow == null || !follow.isActiveAndEnabled
+                || !follow.gameObject.activeInHierarchy) return;
             follow.EnsureWorld();
             Vector2 p = follow.Position;
             pan.x = Mathf.Clamp(pan.x, GameWorld.X0 - p.x, GameWorld.X0 + GameWorld.MAP_W - p.x);
