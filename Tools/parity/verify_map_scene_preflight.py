@@ -161,7 +161,7 @@ def main() -> None:
         errors.append("The map builder must treat a failed scene save as a failed build.")
     if "float.IsNaN(data.cam.lookZ) || float.IsInfinity(data.cam.lookZ)" not in builder:
         errors.append("The full camera record must be checked for non-finite values.")
-    if "TK_MapVisualFix_v13_" not in builder:
+    if "TK_MapVisualFix_v14_" not in builder:
         errors.append("Existing generated scenes must run the current source-reference migration.")
     migration_start = builder.find("static bool MigrateExistingGeneratedScene()")
     migration_end = builder.find("static void Build(bool interactive)", migration_start)
