@@ -4,10 +4,9 @@ float4x4 _TKFloorVP;
 float4x4 _TKWallVP;
 float _TKProjectIndependent;
 
-// WebPreview.pr() deliberately clamps camera depth to 0.3 instead of
-// clipping vertices at the perspective near plane. Reproduce that behaviour
-// in clip space so geometry crossing/behind a virtual camera is not sliced
-// into large missing wedges by Unity's hardware near-plane clipping.
+// WebPreview.pr() clamps camera depth to 0.3 rather than clipping vertices
+// at the perspective near plane. Keep projected X/Y and replace only clip W
+// and depth for vertices inside/behind that virtual-camera threshold.
 float TK_ProjectionDepth(float w)
 {
     return max(w, 0.3);
@@ -15,14 +14,12 @@ float TK_ProjectionDepth(float w)
 
 float4 TK_ClampClipDepth(float4 clipPoint)
 {
-    float depth = TK_ProjectionDepth(clipPoint.w);
     if (clipPoint.w >= 0.3) return clipPoint;
-
-    float2 ndc = clipPoint.xy / max(abs(clipPoint.w), 0.000001);
-    // Keep the vertex inside the GPU depth range. The browser has no depth
-    // buffer; a neutral mid-depth is the closest stable equivalent for the
-    // browser's intentionally clamped, behind-camera projection.
-    return float4(ndc * depth, depth * 0.5, depth);
+    float depth = 0.3;
+    // clipPoint.xy already contains the perspective numerator. Keeping it
+    // unchanged while setting W=0.3 exactly matches x/z and y/z clamping.
+    // Use a neutral depth value because the browser renderer has no Z buffer.
+    return float4(clipPoint.xy, depth * 0.5, depth);
 }
 
 float4 TK_ProjectClip(float3 worldPosition, float groundY)
