@@ -791,7 +791,7 @@ namespace TiltedKnight.MapPreview
             {
                 BiomeWorld.BiomeMix(site.x,site.z,biomeWeights);
                 double density=0;
-                for(int b=0;b<BiomeWorld.NB;b++)density+=(float)biomeWeights[b]*Density[b];
+                for(int b=0;b<BiomeWorld.NB;b++)density+=biomeWeights[b]*Density[b];
                 double cl=Noise.VNoise(site.x*.055+3,site.z*.055-9,BiomeWorld.Seed+420)*.65+
                           Noise.VNoise(site.x*.16,site.z*.16,BiomeWorld.Seed+421)*.35;
                 if(site.a>density*(.15+1.7*Noise.SStep(.35,.7,cl)))continue;
