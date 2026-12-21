@@ -72,6 +72,16 @@ namespace TiltedKnight.MapPreview
             CaptureInitialProps();
         }
 
+        void Start()
+        {
+            // Renderer.bounds overrides are runtime-only in Unity scenes. Reapply
+            // them after the generated scene has loaded, before the first camera draw.
+            foreach (var renderer in FindObjectsOfType<Renderer>())
+                ApplyBrowserProjectionBounds(renderer);
+            if (cam != null) cam.useOcclusionCulling = false;
+            UpdateProjectionMatrices();
+        }
+
         public void CaptureInitialProps()
         {
             initialProps.Clear();
