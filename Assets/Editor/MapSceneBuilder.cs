@@ -48,6 +48,13 @@ namespace TiltedKnight.EditorTools
             return m;
         }
 
+        static bool IntersectsDipWindow(float x0, float z0, float size)
+        {
+            const float showX = 6f, showZ = -16f, window = 44f;
+            return x0 < showX + window && x0 + size > showX - window
+                && z0 < showZ + window && z0 + size > showZ - window;
+        }
+
         // Browser buildDip(): ground is lowered by the dip field, except the dirt clearing.
         // Four samples per tile match the source's DR=4 height field.
         static Mesh GroundDipMesh(string assetName, float x0, float z0, float size)
@@ -181,9 +188,14 @@ namespace TiltedKnight.EditorTools
                         var mat = GetMat(Root + "/Materials/" + Path.GetFileNameWithoutExtension(f.file) + ".mat", tex, "Unlit/Texture");
                         var go = new GameObject(Path.GetFileNameWithoutExtension(f.file));
                         go.transform.SetParent(tr, false);
-                        go.transform.position = new Vector3(f.x0, tier.y, f.z0);
+                        bool detailedDip = TiltedKnight.World.ForestGround.IsReady && IntersectsDipWindow(f.x0, f.z0, f.size);
+                        float baseDip = TiltedKnight.World.ForestGround.IsReady
+                            ? (float)TiltedKnight.World.ForestGround.DipAt(f.x0 + f.size * 0.5f, f.z0 + f.size * 0.5f) : 0f;
+                        go.transform.position = new Vector3(f.x0, tier.y - (detailedDip ? 0f : baseDip), f.z0);
                         go.transform.localScale = new Vector3(f.size, 1f, f.size);
-                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(tier.name + "_" + Path.GetFileNameWithoutExtension(f.file), f.x0, f.z0, f.size);
+                        go.AddComponent<MeshFilter>().sharedMesh = detailedDip
+                            ? GroundDipMesh(tier.name + "_" + Path.GetFileNameWithoutExtension(f.file), f.x0, f.z0, f.size)
+                            : quad;
                         var mr = go.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = mat;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
