@@ -19,5 +19,5 @@ const fl=[];for(let i=0;i<400;i++)fl.push([(rnd()-.5)*300,(rnd()-.5)*300,Math.fl
    for(let i=0;i<5;i++){const c=i===0?[2,-6]:spots[i];L.push(['J',i,c[0],c[1]].join(','));}
    return L.join('\n');},{pts,ints,fl});
  fs.writeFileSync('expected.csv',res+'\n');
- const pl=[];for(const a of ints){pl.push('H,'+a.join(','));pl.push('D,'+a.join(','));}for(const a of fl)pl.push('V,'+a.join(','));for(const a of pts)pl.push('P,'+a.join(','));for(let i=0;i<5;i++)pl.push('J,'+i+',0);fs.writeFileSync('points.csv',pl.join('\n')+'\n');
+ const pl=[];for(const a of ints){pl.push('H,'+a.join(','));pl.push('D,'+a.join(','));}for(const a of fl)pl.push('V,'+a.join(','));for(const a of pts)pl.push('P,'+a.join(','));for(let i=0;i<5;i++)pl.push('J,'+i+',0');fs.writeFileSync('points.csv',pl.join('\n')+'\n');
  console.log('expected lines',res.split('\n').length);await b.close();})();
