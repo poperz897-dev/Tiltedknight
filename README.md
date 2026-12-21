@@ -39,8 +39,8 @@ The menu contains Mine, Walls, Hit and Turret tools; crumble settings; turret an
 - Player movement, collision and marker; camera pan/zoom and biome jumps/minimap.
 - Mine/fill, stone depth data, wall construction and editing, room presets, wall hit/crumble physics, debris and repair.
 - Turret placement, targeting, firing, bullets and damage; slime state/animation/spawning and turret interactions.
-- Independent floor and wall camera angles, linked-angle toggle, FOV/distance controls and projected hit-testing for genuine 3D geometry.
-- Original world-prop cutouts, deterministic browser-style scatter, tint recipes, contact shadows, show/hide, scale, lock and drag.
+- Independent floor and wall camera angles (floor 20°–90°, wall 10°–90°), linked-angle toggle, FOV/distance controls and projected hit-testing for genuine 3D geometry.
+- Original world-prop cutouts, deterministic browser-style scatter, tint recipes, contact shadows, show/hide, scale, lock and alpha-aware drag picking that ignores transparent PNG pixels.
 - Painted-ground colour/seed controls, browser-equivalent ground colour maths, full-map colour updates, terrain dip and snow height.
 - Floor-camera sprite billboards for world props and slimes, matching the browser's screen-facing drawing.
 
@@ -60,7 +60,7 @@ Then use **Add image…** in the game menu to load them.
 
 The original baked ground includes its hand-painted decoration layers. The Unity port currently supports the colour/look/seed/clearing/dip/snow controls, but the original browser controls for independently changing **speckles and dots**, **brush strokes**, and **bush group A/B** are not yet independently editable. Those controls require separating the original decoration layers from the bake; drawing another set of marks over the existing detailed art would create duplicates, so the port does not do that.
 
-The stone-floor renderer is a first pass. Exact stone-floor perspective, all menu presentation details, sprite-alpha prop picking, and final visual parity still need screenshot comparison in Unity.
+The stone-floor renderer is a first pass. Exact stone-floor perspective, the distinct HTML menu styling, and final visual parity still need screenshot comparison in Unity. Alpha-aware sprite picking is implemented but also needs an in-Unity test.
 
 ## Automated parity checks
 
@@ -72,7 +72,8 @@ GitHub Actions compares browser output and the C# port for:
 - Mob and turret simulation.
 - Forest/world ground colours.
 - Browser `P(x,y,z)` camera projection maths.
-- Floor-camera billboard wiring and standalone Windows image-picker compilation.
+- Floor-camera billboard semantics, alpha-aware prop-hit wiring and readable PNG import settings.
+- Standalone Windows image-picker compilation.
 
 To run the checks locally, use Node.js, Python 3, Playwright Chromium and Mono (`mcs`/`mono`). From the repository root:
 
