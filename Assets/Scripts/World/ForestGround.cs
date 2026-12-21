@@ -510,6 +510,76 @@ namespace TiltedKnight.World
             return RgbFast(G5);
         }
 
+        // Browser WebPreview/index.html: meadowCol(), shadeRange() and shadeAt().
+        // The percentile sample stream is intentionally fixed at mulb(5), while the
+        // sampled colour field still follows PG.seed, just like the browser.
+        static int propShadeRangeSeed = int.MinValue;
+        static double propShadeDark, propShadeLight, propShadeHigh;
+
+        static double MulberryNext(ref uint state)
+        {
+            unchecked
+            {
+                state += 0x6D2B79F5u;
+                uint t = state;
+                t = (t ^ (t >> 15)) * (1u | t);
+                t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
+                return (t ^ (t >> 14)) / 4294967296.0;
+            }
+        }
+
+        public static GroundRgb SampleMeadowColor(double wx, double wz)
+        {
+            if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
+            double warpedX, warpedZ;
+            RefWarpFast(wx, wz, out warpedX, out warpedZ);
+            FastRefLook look = RefLookFast(warpedX - ShowX, warpedZ - ShowZ);
+            int seed = Seed;
+            double nf = .6 * V(wx * .05, wz * .05, seed + 51)
+                + .4 * V(wx * .13 + 7, wz * .13 - 4, seed + 52);
+            GroundRgb grass = RampGFast(Math.Min(1, Math.Max(0, (nf - .28) * 2.1)));
+            if (look.valid > 0) grass = MixFast(grass, look.grass, look.valid);
+            double tone = (V(wx * .5 + 3.1, wz * .5 + 8.8, seed + 3) - .5) * .30
+                + (V(wx * 1.6, wz * 1.6, seed + 4) - .5) * .14;
+            return tone < 0
+                ? MixFast(grass, RgbFast(34, 62, 50), -tone * 1.3)
+                : MixFast(grass, RgbFast(168, 198, 96), tone * 1.1);
+        }
+
+        static void EnsurePropShadeRange()
+        {
+            if (propShadeRangeSeed == Seed) return;
+            var luminance = new double[2500];
+            uint randomState = 5u;
+            for (int i = 0; i < luminance.Length; i++)
+            {
+                double x = ShowX + (MulberryNext(ref randomState) - .5) * 34;
+                double z = ShowZ + (MulberryNext(ref randomState) - .5) * 34;
+                GroundRgb colour = SampleMeadowColor(x, z);
+                luminance[i] = colour.r * .3 + colour.g * .59 + colour.b * .11;
+            }
+            Array.Sort(luminance);
+            propShadeDark = luminance[(int)(luminance.Length * .04)];
+            propShadeLight = luminance[(int)(luminance.Length * .70)];
+            propShadeHigh = luminance[(int)(luminance.Length * .97)];
+            propShadeRangeSeed = Seed;
+        }
+
+        // Returns the browser's shadeAt() result, gated by the actual ground's
+        // green-vs-red channel just as shadedSprite() does. Soil and sand are not shaded.
+        public static double PropGroundShade(double wx, double wz)
+        {
+            if (LookPreset != 0) return 0;
+            EnsurePropShadeRange();
+            GroundRgb meadow = SampleMeadowColor(wx, wz);
+            double lum = meadow.r * .3 + meadow.g * .59 + meadow.b * .11;
+            double shade = lum < propShadeLight
+                ? -Math.Min(1, (propShadeLight - lum) / Math.Max(1e-9, propShadeLight - propShadeDark))
+                : Math.Min(1, (lum - propShadeLight) / Math.Max(1e-9, propShadeHigh - propShadeLight));
+            GroundRgb ground = SampleColor(wx, wz);
+            return Math.Max(-1, shade * SStep(4, 26, ground.g - ground.r));
+        }
+
         static double RefSoilAtFast(double wx,double wz)
         {
             double valid,soil,path;
