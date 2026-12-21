@@ -39,8 +39,9 @@ checks = {
         and "if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId)" in scatter,
     "baked props are not assigned a wall-projection material":
         "sr.sharedMaterial=propTintMaterial" not in builder,
-    "prop dragging ray-tests the actual floor-camera sprite plane":
-        "TryHitPropAlpha(sr, ray, out distance)" in rig
+    "prop dragging ray-tests candidates in visible sprite order on the floor-camera plane":
+        "TryHitPropAlpha(candidates[i], ray, out distance)" in rig
+        and "candidates.Sort((a, b) => b.sortingOrder.CompareTo(a.sortingOrder))" in rig
         and "new Plane(renderer.transform.forward,renderer.transform.position)" in rig,
     "prop dragging ignores transparent sprite pixels at the browser alpha threshold":
         "alpha[py*width+px]>40" in rig and "sprite.textureRect" in rig,
