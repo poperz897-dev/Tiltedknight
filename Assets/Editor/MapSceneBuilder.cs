@@ -516,7 +516,9 @@ namespace TiltedKnight.EditorTools
                     var sr = go.AddComponent<SpriteRenderer>();
                     sr.sprite = sp;
                     sr.sortingOrder = Mathf.RoundToInt(-p.z * 50f);       // nearer to the camera (smaller z) draws on top, like the game's depth sort
-                    if (p.tint != null && p.tint.Length == 3) sr.color = new Color(p.tint[0], p.tint[1], p.tint[2], 1f);
+                    // Keep the source sprite's authored colours. WebPreview shades props per pixel
+                    // from the ground beneath them; applying p.tint as one SpriteRenderer colour
+                    // washes the entire image and is not equivalent to shadedSprite().
                     placed++;
 
                     if (p.sh > 0)
