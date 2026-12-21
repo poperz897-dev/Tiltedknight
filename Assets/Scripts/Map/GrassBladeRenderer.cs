@@ -238,6 +238,14 @@ namespace TiltedKnight.MapPreview
                     scale = MarkScale * (.78f + .5f * k5);
                 }
                 if (sprite == null) continue;
+
+                // WebPreview paints the complete forest decor layer through a biome mask:
+                // alpha = smoothstep(.4, .65, forestWeight). Without this, Unity's blades
+                // remain fully visible right across the forest/ice/desert/mushroom borders.
+                float forestAlpha = (float)Smooth(.4, .65, forest);
+                if (forestAlpha <= 0f) continue;
+                tint.a *= forestAlpha;
+
                 var go = new GameObject(isClump ? "GrassBlade_Clump" : "GrassBlade_Mark");
                 // Grass belongs to world space, not the camera. Parenting it to the
                 // moving camera makes every blade drift as the camera pans/zooms.
