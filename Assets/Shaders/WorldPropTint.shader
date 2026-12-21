@@ -13,6 +13,8 @@ Shader "TiltedKnight/WorldPropTint"
         _TintAlpha0 ("Tint alpha 0", Float) = 0
         _TintAlpha1 ("Tint alpha 1", Float) = 0
         _TintAlpha2 ("Tint alpha 2", Float) = 0
+        [PerRendererData] _GroundShadeTex ("Ground shade map", 2D) = "white" {}
+        _HasGroundShade ("Use ground shade map", Float) = 0
     }
 
     SubShader
@@ -36,6 +38,8 @@ Shader "TiltedKnight/WorldPropTint"
             float _TintMode0, _TintMode1, _TintMode2;
             float4 _TintColor0, _TintColor1, _TintColor2;
             float _TintAlpha0, _TintAlpha1, _TintAlpha2;
+            sampler2D _GroundShadeTex;
+            float _HasGroundShade;
 
             struct appdata
             {
@@ -122,6 +126,14 @@ Shader "TiltedKnight/WorldPropTint"
                 if (_TintCount > 0.5) channels = ApplyTint(channels, _TintColor0, _TintMode0, _TintAlpha0);
                 if (_TintCount > 1.5) channels = ApplyTint(channels, _TintColor1, _TintMode1, _TintAlpha1);
                 if (_TintCount > 2.5) channels = ApplyTint(channels, _TintColor2, _TintMode2, _TintAlpha2);
+
+                // Match WebPreview/shadedSprite(): per-pixel ground multiply first,
+                // then its subtle warm highlight. The 16x12 map is generated per prop.
+                float4 groundShade = tex2D(_GroundShadeTex, i.uv);
+                float useGroundShade = saturate(_HasGroundShade);
+                channels *= lerp(float3(1,1,1), groundShade.rgb, useGroundShade);
+                channels = lerp(channels, float3(1.0, 0.9411765, 0.6745098),
+                    saturate(groundShade.a * useGroundShade));
 
                 #if defined(UNITY_COLORSPACE_GAMMA)
                     c.rgb = channels;
