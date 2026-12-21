@@ -64,6 +64,10 @@ namespace TiltedKnight.Gameplay
         }
         void Board(Vector3 p, float half, Color32 col)          // little camera-facing square (the JS fillRect rivets)
         {
+            // JS fillRect keeps a 1.6 device-pixel minimum even when the map is
+            // zoomed far out; the world-scaled term remains the authored .03/.035.
+            float pixelsPerWorld=PixelsPerUnit(p,cr);
+            if(pixelsPerWorld>.0001f)half=Mathf.Max(half,1.6f/pixelsPerWorld);
             p -= (cp - p).normalized * 0.012f;
             Poly(new[] { p - cr * half - cu * half, p + cr * half - cu * half, p + cr * half + cu * half, p - cr * half + cu * half }, col);
         }
@@ -83,6 +87,12 @@ namespace TiltedKnight.Gameplay
             return new Vector2(screen.x,screen.y);
         }
 
+        float PixelsPerUnit(Vector3 point,Vector3 direction)
+        {
+            const float probe=.1f;
+            return Vector2.Distance(ScreenPoint(point),ScreenPoint(point+direction.normalized*probe))/probe;
+        }
+
         // Canvas strokes in the browser have a pixel width independent of world zoom.
         // Build a narrow world-space strip whose projected width matches that stroke.
         void ScreenLine(Vector3 a,Vector3 b,Color32 colour,float widthPixels=1f)
@@ -95,8 +105,7 @@ namespace TiltedKnight.Gameplay
             if(side.sqrMagnitude<1e-10f)side=Vector3.Cross(delta.normalized,cr);
             if(side.sqrMagnitude<1e-10f)return;
             side.Normalize();
-            const float probe=.1f;
-            float pixelsPerWorld=Vector2.Distance(ScreenPoint(midpoint),ScreenPoint(midpoint+side*probe))/probe;
+            float pixelsPerWorld=PixelsPerUnit(midpoint,side);
             if(pixelsPerWorld<.0001f)return;
             float halfWidth=Mathf.Clamp(widthPixels/pixelsPerWorld*.5f,.00005f,.05f);
             Vector3 offset=side*halfWidth;
@@ -259,8 +268,10 @@ namespace TiltedKnight.Gameplay
             var vent=new[] { at(-.33,-.13),at(-.1,-.13),at(-.1,.13),at(-.33,.13) };
             Poly(wedge,Sh(bronze,1));ScreenOutline(wedge,Rgba(40,24,10,.75),1f);       // forward wedge
             Poly(vent,Sh(bronzeD,1));ScreenOutline(vent,Rgba(40,24,10,.75),1f);       // rear vent plate
-            foreach (double d in new[] { -.27, -.21, -.15 }) Line(at(d, -.1) + Vector3.up * .001f, at(d, .1) + Vector3.up * .001f, .018f, Rgba(20, 12, 6, .8));
-            Line(at(0, -.36) + Vector3.up * .001f, at(0, .36) + Vector3.up * .001f, .012f, Rgba(40, 24, 10, .45));            // panel seam
+            float pixelsPerWorld=PixelsPerUnit(P(t.x,y,t.z),Vector3.right);
+            foreach (double d in new[] { -.27, -.21, -.15 })
+                ScreenLine(at(d,-.1)+Vector3.up*.001f,at(d,.1)+Vector3.up*.001f,Rgba(20,12,6,.8),Mathf.Max(1f,pixelsPerWorld*.018f));
+            ScreenLine(at(0,-.36)+Vector3.up*.001f,at(0,.36)+Vector3.up*.001f,Rgba(40,24,10,.45),1f); // panel seam
             for (int i = 0; i < 8; i++) { double a = t.a + i * .7854 + .3927; Board(P(t.x + Math.Cos(a) * .3, y + .006, t.z + Math.Sin(a) * .3), .03f, Sh(brass, 1)); }   // bolt ring
             Poly(Ring(t, .17, y + .006), Sh(iron, 1)); Poly(Ring(t, .125, y + .008), Sh("#26272f", 1));                      // crystal socket
         }
