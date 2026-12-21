@@ -728,8 +728,29 @@ namespace TiltedKnight.EditorTools
             if (data.map == null || data.cam == null || data.spawn == null || data.show == null
                 || data.types == null || data.props == null || data.tiers == null || data.jumps == null)
                 throw new InvalidOperationException("WorldProps.json is missing a required map, camera, spawn, show, types, props, tiers or jumps section.");
+            if (data.map.X0 != TiltedKnight.Gameplay.GameWorld.X0
+                || data.map.Z0 != TiltedKnight.Gameplay.GameWorld.Z0
+                || data.map.W != TiltedKnight.Gameplay.GameWorld.MAP_W
+                || data.map.H != TiltedKnight.Gameplay.GameWorld.MAP_H
+                || data.map.PCH != 8)
+                throw new InvalidOperationException("WorldProps.json map dimensions/origin no longer match the Unity world constants.");
+            if (data.cam.floor < 20f || data.cam.floor > 90f
+                || data.cam.fov <= 0f || data.cam.fov >= 180f || data.cam.dist <= 0f
+                || float.IsNaN(data.cam.floor) || float.IsNaN(data.cam.fov) || float.IsNaN(data.cam.dist))
+                throw new InvalidOperationException("WorldProps.json contains invalid default camera values.");
+            if (!TiltedKnight.Gameplay.GameWorld.InMap(
+                Mathf.FloorToInt(data.spawn.x), Mathf.FloorToInt(data.spawn.z)))
+                throw new InvalidOperationException("WorldProps.json spawn point is outside the playable map.");
             if (data.tiers.Length == 0 || data.types.Length == 0 || data.props.Length == 0)
                 throw new InvalidOperationException("WorldProps.json contains an empty ground, prop-type or placement list.");
+
+            // The authored forest masks are required by the map's terrain height, palette,
+            // navigation exclusions and prop placement. Never save a plausible-looking but
+            // flat/incomplete scene when either source is absent.
+            if (AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json") == null)
+                throw new InvalidOperationException("Required Assets/Data/ForestClearingBake.json is missing.");
+            if (AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json") == null)
+                throw new InvalidOperationException("Required Assets/Data/ForestRefBake.json is missing.");
 
             var sprites = new Dictionary<string,Sprite>(data.types.Length);
             var types = new Dictionary<string,PropType>(data.types.Length);
@@ -769,22 +790,61 @@ namespace TiltedKnight.EditorTools
             }
 
             int groundFiles = 0;
+            var groundPaths = new HashSet<string>();
+            var coveredLowTiles = new bool[checked(data.map.W * data.map.H)];
             foreach (var tier in data.tiers)
             {
                 if (tier == null || string.IsNullOrEmpty(tier.name) || tier.files == null)
                     throw new InvalidOperationException("WorldProps.json contains an invalid ground tier.");
                 foreach (var file in tier.files)
                 {
-                    if (file == null || string.IsNullOrEmpty(file.file) || file.size <= 0f)
+                    if (file == null || string.IsNullOrEmpty(file.file) || file.size <= 0f
+                        || float.IsNaN(file.x0) || float.IsNaN(file.z0) || float.IsInfinity(file.size))
                         throw new InvalidOperationException("Ground tier '" + tier.name + "' contains an invalid tile record.");
+                    if (Path.GetFileName(file.file) != file.file || !file.file.EndsWith(".png",StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Ground tier '" + tier.name + "' contains an unsafe/non-PNG file path.");
                     string path = Root + "/Ground/" + file.file;
+                    if (!groundPaths.Add(path))
+                        throw new InvalidOperationException("WorldProps.json references the ground image more than once: '" + path + "'.");
                     if (AssetDatabase.LoadAssetAtPath<Texture2D>(path) == null)
                         throw new InvalidOperationException("Missing required ground image '" + path + "'.");
+                    if (tier.name == "low")
+                    {
+                        int ix = Mathf.RoundToInt(file.x0 - data.map.X0);
+                        int iz = Mathf.RoundToInt(file.z0 - data.map.Z0);
+                        int side = Mathf.RoundToInt(file.size);
+                        if (!Mathf.Approximately(file.x0, data.map.X0 + ix)
+                            || !Mathf.Approximately(file.z0, data.map.Z0 + iz)
+                            || !Mathf.Approximately(file.size, side)
+                            || ix < 0 || iz < 0 || side <= 0 || ix + side > data.map.W || iz + side > data.map.H)
+                            throw new InvalidOperationException("Low-detail ground tile '" + path + "' is not aligned to the map tile grid.");
+                        for (int z = iz; z < iz + side; z++)
+                        for (int x = ix; x < ix + side; x++)
+                        {
+                            int index = z * data.map.W + x;
+                            if (coveredLowTiles[index])
+                                throw new InvalidOperationException("Low-detail ground tiles overlap at world tile ("
+                                    + (data.map.X0 + x) + "," + (data.map.Z0 + z) + ").");
+                            coveredLowTiles[index] = true;
+                        }
+                    }
+                    else
+                    {
+                        float x1 = file.x0 + file.size, z1 = file.z0 + file.size;
+                        if (file.x0 < data.map.X0 || file.z0 < data.map.Z0
+                            || x1 > data.map.X0 + data.map.W || z1 > data.map.Z0 + data.map.H)
+                            throw new InvalidOperationException("Ground tile '" + path + "' extends outside the map bounds.");
+                    }
                     groundFiles++;
                 }
             }
             if (groundFiles == 0)
                 throw new InvalidOperationException("WorldProps.json contains no ground image files.");
+            int lowCoverage = 0;
+            for (int i = 0; i < coveredLowTiles.Length; i++) if (coveredLowTiles[i]) lowCoverage++;
+            if (lowCoverage != data.map.W * data.map.H)
+                throw new InvalidOperationException("Low-detail ground tier covers " + lowCoverage + " of "
+                    + (data.map.W * data.map.H) + " map tiles; every world tile must have a base ground image.");
 
             Debug.Log("[TiltedKnight] Map input preflight passed: " + groundFiles + " ground images, "
                 + sprites.Count + " prop source images and " + placementIndex + " placements.");
@@ -819,13 +879,11 @@ namespace TiltedKnight.EditorTools
 
                 var plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
                 var refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
-                if (plateBake != null && refBake != null)
-                {
-                    TiltedKnight.World.ForestGround.Init(
-                        JsonUtility.FromJson<TiltedKnight.World.PlateBake>(plateBake.text),
-                        JsonUtility.FromJson<TiltedKnight.World.RefBake>(refBake.text));
-                }
-                else Debug.LogWarning("[TiltedKnight] Ground dip data missing; the map will use flat ground.");
+                if (plateBake == null || refBake == null)
+                    throw new InvalidOperationException("Required forest ground bake JSON files are missing.");
+                TiltedKnight.World.ForestGround.Init(
+                    JsonUtility.FromJson<TiltedKnight.World.PlateBake>(plateBake.text),
+                    JsonUtility.FromJson<TiltedKnight.World.RefBake>(refBake.text));
                 EnsureGroundReferenceResources();
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 float pitch = data.cam.floor;
@@ -835,7 +893,7 @@ namespace TiltedKnight.EditorTools
                 var quad = UnitQuad();
                 var groundRoot = new GameObject("Ground").transform;
                 Transform hiRoot = null;
-                int groundCount = 0, groundMissing = 0;
+                int groundCount = 0;
                 foreach (var tier in data.tiers)
                 {
                     var tr = new GameObject("Ground_" + tier.name).transform;
@@ -844,7 +902,8 @@ namespace TiltedKnight.EditorTools
                     foreach (var f in tier.files)
                     {
                         var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Ground/" + f.file);
-                        if (tex == null) { groundMissing++; continue; }
+                        if (tex == null)
+                            throw new InvalidOperationException("Ground image disappeared after preflight: '" + f.file + "'.");
                         var mat = GetMat(Root + "/Materials/" + Path.GetFileNameWithoutExtension(f.file) + ".mat", tex, "TiltedKnight/ProjectTexture");
                         var go = new GameObject(Path.GetFileNameWithoutExtension(f.file));
                         go.transform.SetParent(tr, false);
@@ -871,18 +930,14 @@ namespace TiltedKnight.EditorTools
                 var propsRoot = new GameObject("Props").transform;
                 var shadowRoot = new GameObject("ContactShadows").transform;
                 var shadowMat = GetMat(Root + "/Materials/ShadowBlob.mat", ShadowTexture(), "TiltedKnight/ProjectTransparentTexture");
-                int placed = 0, skipped = 0, shadows = 0;
+                int placed = 0, shadows = 0;
                 foreach (var p in data.props)
                 {
                     PropType ty;
                     Sprite sp;
                     if (!types.TryGetValue(p.t, out ty)
                         || !sourceSprites.TryGetValue(p.t, out sp) || sp == null)
-                    {
-                        // ValidateMapInputs() checks all records before NewScene(), so
-                        // this is a defensive guard against data changing mid-build.
                         throw new InvalidOperationException("Validated prop source disappeared for '" + p.t + "'.");
-                    }
 
                     var go = new GameObject(p.t);
                     go.transform.SetParent(propsRoot, false);
@@ -916,6 +971,10 @@ namespace TiltedKnight.EditorTools
                         shadows++;
                     }
                 }
+
+                if (placed != data.props.Length)
+                    throw new InvalidOperationException("Only " + placed + " of " + data.props.Length
+                        + " validated prop placements were built.");
 
                 // Load baked props plus the complete browser cutout pack, including sprites absent from the fixed-seed map bake.
                 TiltedKnight.MapPreview.PropType[] propTypeCatalog;
