@@ -20,7 +20,7 @@ namespace TiltedKnight.Gameplay
         // what the mouse is over: the ground cell, or the nearest thing in front of it (wall id, a pixel of a crumbled wall, a whole intact wall box, a debris cube, a turret)
         struct Pick { public bool cell; public int cx, cz; public int wall; public Wall body; public int vi; public bool vox, box; public Debris deb; public Turret tur; }
 
-        PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W;
+        PlayerController player; MapCameraRig rig; Camera cam; WallRenderer walls; GameWorld W; StoneFloorRenderer stoneFloor; GameObject bakedGround; bool lastCoverMode = true;
         public Texture2D mobSheet;   // Assets/Art/Extracted/Sheets/sprite_sheet.png (found automatically in the editor)
         bool pendOn; Vector2 pendPos; int pendBtn;   // JS pend: the first hit on an intact wall only turns it into pixels; the strike lands next frame
 
@@ -47,6 +47,11 @@ namespace TiltedKnight.Gameplay
             rig = FindObjectOfType<MapCameraRig>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
             W = player.World;
+            bakedGround = GameObject.Find("Ground");
+            var floorGo = new GameObject("Stone floor runtime");
+            stoneFloor = floorGo.AddComponent<StoneFloorRenderer>();
+            stoneFloor.world = W;
+            stoneFloor.rig = rig;
             var go = new GameObject("Walls"); walls = go.AddComponent<WallRenderer>(); walls.world = W;
             var cg = new GameObject("Crumbled walls + debris"); cg.AddComponent<CrumbleRenderer>().world = W;
             var tg = new GameObject("Turrets"); var tr = tg.AddComponent<TurretRenderer>(); tr.world = W; tr.cam = cam;
@@ -66,6 +71,13 @@ namespace TiltedKnight.Gameplay
         static int ClampI(double v, int a, int b) { int r = (int)System.Math.Floor(v + 0.5); return Mathf.Max(a, Mathf.Min(b, r)); }
         void Dims(out int w, out int d, out int h) { if (sideFacing) { w = nwD; d = nwW; } else { w = nwW; d = nwD; } h = nwH; }
         void Changed() { walls.Rebuild(); }
+
+        void SyncFloorMode(bool force)
+        {
+            if (bakedGround != null && bakedGround.activeSelf != W.COVER) bakedGround.SetActive(W.COVER);
+            if (stoneFloor != null) stoneFloor.Refresh(force);
+            lastCoverMode = W.COVER;
+        }
 
         Wall AddWallHere(double x, double z, int w, int d, int h)
         {
@@ -151,7 +163,7 @@ namespace TiltedKnight.Gameplay
                 }
                 return;
             }
-            if (h.cell && W.Dig(btn, h.cx, h.cz)) { /* depths / inventory changed; pit drawing for the stone floor is not ported */ }
+            if (h.cell && W.Dig(btn, h.cx, h.cz)) { if (stoneFloor != null) stoneFloor.Refresh(true); }
         }
         // JS hitAct(): left = strike, right = heavy blow (x2.2). The first hit on an intact wall only turns it into pixels; the strike lands next frame.
         void HitAct(int btn, Pick h)
@@ -167,6 +179,7 @@ namespace TiltedKnight.Gameplay
         void Update()
         {
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
+            if (lastCoverMode != W.COVER) SyncFloorMode(true);
             if (pendOn) { pendOn = false; var ph = PickAt(pendPos); if (ph.vox || ph.deb != null) HitAct(pendBtn, ph); }   // processPend()
             Vector2 m = Input.mousePosition;
             bool over = OverUI(m);
@@ -323,7 +336,7 @@ namespace TiltedKnight.Gameplay
 
             GUILayout.Space(6); GUILayout.Label("Display");
             bool painted = GUILayout.Toggle(W.COVER, " Painted ground (digging paused)");
-            if (painted != W.COVER) W.SetCover(painted);
+            if (painted != W.COVER) { W.SetCover(painted); SyncFloorMode(true); }
             player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
             if (rig != null && rig.propsRoot != null)
@@ -362,10 +375,10 @@ namespace TiltedKnight.Gameplay
             int oldSeed = W.SEED;
             int newSeed = Step("Seed", W.SEED, -99999, 99999);
             if (newSeed != W.SEED) W.SEED = newSeed;
-            if (oldPit != W.PIT_AMOUNT || oldNoise != W.NOISE_SCALE || oldFlat != W.FLAT_RADIUS || oldSeed != W.SEED) W.Regenerate();
-            if (GUILayout.Button("Regenerate floor")) W.Regenerate();
+            if (oldPit != W.PIT_AMOUNT || oldNoise != W.NOISE_SCALE || oldFlat != W.FLAT_RADIUS || oldSeed != W.SEED) { W.Regenerate(); if (stoneFloor != null) stoneFloor.Refresh(true); }
+            if (GUILayout.Button("Regenerate floor")) { W.Regenerate(); if (stoneFloor != null) stoneFloor.Refresh(true); }
             if (GUILayout.Button("Reset floor settings"))
-            { W.PIT_AMOUNT = .5; W.NOISE_SCALE = .07; W.FLAT_RADIUS = 7; W.SEED = 7; W.Regenerate(); }
+            { W.PIT_AMOUNT = .5; W.NOISE_SCALE = .07; W.FLAT_RADIUS = 7; W.SEED = 7; W.Regenerate(); if (stoneFloor != null) stoneFloor.Refresh(true); }
 
 
             GUILayout.Space(6); GUILayout.Label("Walls");
