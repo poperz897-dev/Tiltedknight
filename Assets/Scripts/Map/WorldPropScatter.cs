@@ -234,6 +234,16 @@ namespace TiltedKnight.MapPreview
         public int seed=1;
         public int placedCount { get; private set; }
 
+        Vector2 PlayerPosition
+        {
+            get
+            {
+                if (player != null && player.isActiveAndEnabled && player.gameObject.activeInHierarchy)
+                    return player.Position;
+                return rig != null ? rig.spawn : new Vector2(.5f, .5f);
+            }
+        }
+
         readonly Dictionary<string,PropType> typeById=new Dictionary<string,PropType>();
         readonly Dictionary<string,Sprite> spriteById=new Dictionary<string,Sprite>();
         readonly Dictionary<string,int> used=new Dictionary<string,int>();
@@ -275,7 +285,9 @@ namespace TiltedKnight.MapPreview
             if(types!=null)foreach(var t in types)if(t!=null)typeById[t.id]=t;
             if(types!=null&&sprites!=null)for(int i=0;i<Math.Min(types.Length,sprites.Length);i++)
                 if(types[i]!=null&&sprites[i]!=null)spriteById[types[i].id]=sprites[i];
-            initialized=rig!=null&&player!=null&&propsRoot!=null&&typeById.Count>0;
+            // The browser map and editor are valid before a playable player exists.
+            // Use the authored spawn point anywhere the scatter logic needs a player anchor.
+            initialized=rig!=null&&propsRoot!=null&&typeById.Count>0;
             lastGroundSeed = BiomeWorld.Seed;
             lastGroundSettingsRevision = ForestGround.IsReady ? ForestGround.SettingsRevision : int.MinValue;
             lastGroundSnowUp = BiomeWorld.SnowUp;
@@ -586,7 +598,7 @@ namespace TiltedKnight.MapPreview
                     int local;localCounts.TryGetValue(ch.VariantId,out local);
                     double weight=already>=cap?0:ch.weight*(1-.6*already/(double)cap)/(1+2.2*local);
                     if(ch.id.StartsWith("tree_",StringComparison.Ordinal)&&
-                       (Distance(site.x,site.z,player.Position.x,player.Position.y)<7||
+                       (Distance(site.x,site.z,PlayerPosition.x,PlayerPosition.y)<7||
                         Distance(site.x,site.z,ShowX,ShowZ)<ShowRadius+6||TreeTouchesPath(site.x,site.z)))weight=0;
                     weights[i]=weight;total+=weight;
                 }
@@ -609,7 +621,7 @@ namespace TiltedKnight.MapPreview
 
         bool Blocked(double x,double z)
         {
-            if(Distance(x,z,player.Position.x,player.Position.y)<2.5)return true;
+            if(Distance(x,z,PlayerPosition.x,PlayerPosition.y)<2.5)return true;
             if(Distance(x,z,ShowX,ShowZ)<ShowRadius+2.5)return true;
             double soil,path,forest;ForestGround.VegetationSample(x,z,out soil,out path,out forest);
             return path>.12||soil>.25||BiomeWorld.BiomeW(x,z,BiomeWorld.Ice)>.12;
