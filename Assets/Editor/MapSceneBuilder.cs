@@ -183,7 +183,7 @@ namespace TiltedKnight.EditorTools
                         go.transform.SetParent(tr, false);
                         go.transform.position = new Vector3(f.x0, tier.y, f.z0);
                         go.transform.localScale = new Vector3(f.size, 1f, f.size);
-                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(Path.GetFileNameWithoutExtension(f.file), f.x0, f.z0, f.size);
+                        go.AddComponent<MeshFilter>().sharedMesh = GroundDipMesh(tier.name + "_" + Path.GetFileNameWithoutExtension(f.file), f.x0, f.z0, f.size);
                         var mr = go.AddComponent<MeshRenderer>();
                         mr.sharedMaterial = mat;
                         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
