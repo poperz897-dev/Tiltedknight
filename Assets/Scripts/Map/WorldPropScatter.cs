@@ -271,11 +271,22 @@ namespace TiltedKnight.MapPreview
         readonly Dictionary<SpriteRenderer, Texture2D> groundShadeTextures = new Dictionary<SpriteRenderer, Texture2D>();
         Coroutine groundShadeRefresh;
 
+        sealed class PropSortItem
+        {
+            public SpriteRenderer renderer;
+            public double x0, x1, z0, z1;
+        }
+        bool propSortInitialized;
+        float lastSortCameraX = float.NaN, lastSortCameraZ = float.NaN;
+        float lastSortDistance = float.NaN, lastSortFloorPitch = float.NaN, lastSortWallPitch = float.NaN;
+        bool lastSortLinked;
+
         public void Initialize(MapCameraRig cameraRig,PlayerController playerController,Transform root,PropType[] types,Sprite[] sprites,
             Transform shadows,Material shadowMat,Mesh shadowQuad)
         {
             rig=cameraRig;player=playerController;propsRoot=root;propTypes=types;propSprites=sprites;
             shadowRoot=shadows;shadowMaterial=shadowMat;shadowMesh=shadowQuad;
+            propSortInitialized = false;
             bakedProps.Clear();
             if (propsRoot != null)
                 foreach (Transform child in propsRoot)
@@ -524,6 +535,19 @@ namespace TiltedKnight.MapPreview
 
         void LateUpdate()
         {
+            if (initialized && rig != null && propsRoot != null)
+            {
+                Vector3 camera = rig.WallCameraPosition;
+                bool viewChanged = !propSortInitialized
+                    || Mathf.Abs(camera.x - lastSortCameraX) > .01f
+                    || Mathf.Abs(camera.z - lastSortCameraZ) > .01f
+                    || !Mathf.Approximately(rig.dist, lastSortDistance)
+                    || !Mathf.Approximately(rig.pitch, lastSortFloorPitch)
+                    || !Mathf.Approximately(rig.wallPitch, lastSortWallPitch)
+                    || rig.linkFloorWall != lastSortLinked;
+                if (viewChanged) ApplyBrowserPropSort();
+            }
+
             if (shadowByProp.Count == 0) return;
             bool cover = player == null || player.World == null || player.World.COVER;
             foreach (var pair in shadowByProp)
@@ -536,6 +560,117 @@ namespace TiltedKnight.MapPreview
                     GroundElevation.YAt(p.x,p.z,cover)+.025f,
                     p.z-size.z*.5f);
             }
+        }
+
+        // Port of WebPreview's rel()/sortItems() for the visible prop billboards.
+        // Bounding boxes use the same per-type fx/fz footprints; the camera tie-break
+        // uses the wall camera position, exactly like ecx() and CWl.cp[2].
+        void ApplyBrowserPropSort()
+        {
+            var items = new List<PropSortItem>();
+            SpriteRenderer[] renderers = propsRoot.GetComponentsInChildren<SpriteRenderer>(false);
+            float margin = Mathf.Max(Screen.width, Screen.height) * .22f;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                SpriteRenderer sr = renderers[i];
+                if (sr == null || !sr.enabled || sr.sprite == null) continue;
+                Transform tr = sr.transform;
+                Vector3 position = tr.position;
+                Vector3 screen = rig.ProjectWorldToScreen(position, position.y);
+                float screenY = Screen.height - screen.y;
+                if (screen.x < -margin || screen.x > Screen.width + margin
+                    || screenY < -margin * 1.6f || screenY > Screen.height + margin)
+                    continue;
+
+                PropType type;
+                if (!typeById.TryGetValue(tr.gameObject.name, out type)) continue;
+                double width = sr.sprite.rect.width * Math.Abs(tr.lossyScale.x) / 100.0;
+                items.Add(new PropSortItem
+                {
+                    renderer = sr,
+                    x0 = position.x - type.fx * width,
+                    x1 = position.x + type.fx * width,
+                    z0 = position.z - type.fz * width,
+                    z1 = position.z + type.fz * width
+                });
+            }
+
+            int n = items.Count;
+            if (n == 0)
+            {
+                propSortInitialized = true;
+                return;
+            }
+
+            var degree = new int[n];
+            var adjacent = new List<int>[n];
+            var done = new bool[n];
+            for (int i = 0; i < n; i++) adjacent[i] = new List<int>();
+
+            double cameraX = rig.WallCameraPosition.x;
+            double cameraZ = rig.WallCameraPosition.z;
+            for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+            {
+                int relation = BrowserPropRelation(items[i], items[j], cameraX, cameraZ);
+                if (relation > 0) { adjacent[i].Add(j); degree[j]++; }
+                else if (relation < 0) { adjacent[j].Add(i); degree[i]++; }
+            }
+
+            int step = Math.Max(1, 32000 / Math.Max(1, n));
+            for (int rank = 0; rank < n; rank++)
+            {
+                int chosen = -1;
+                // The browser chooses the zero-indegree item with the greatest z0.
+                for (int i = 0; i < n; i++)
+                    if (!done[i] && degree[i] == 0
+                        && (chosen < 0 || items[i].z0 > items[chosen].z0))
+                        chosen = i;
+                // If overlapping footprints create a cycle, match the browser's
+                // deterministic fallback: select the remaining item with least degree.
+                if (chosen < 0)
+                    for (int i = 0; i < n; i++)
+                        if (!done[i] && (chosen < 0 || degree[i] < degree[chosen]))
+                            chosen = i;
+
+                done[chosen] = true;
+                items[chosen].renderer.sortingOrder = -16000 + rank * step;
+                List<int> outgoing = adjacent[chosen];
+                for (int i = 0; i < outgoing.Count; i++) degree[outgoing[i]]--;
+            }
+
+            propSortInitialized = true;
+            lastSortCameraX = (float)cameraX;
+            lastSortCameraZ = (float)cameraZ;
+            lastSortDistance = rig.dist;
+            lastSortFloorPitch = rig.pitch;
+            lastSortWallPitch = rig.wallPitch;
+            lastSortLinked = rig.linkFloorWall;
+        }
+
+        static int BrowserPropRelation(PropSortItem a, PropSortItem b, double cameraX, double cameraZ)
+        {
+            if (a.z0 >= b.z1)
+            {
+                double midpoint = (a.z0 + b.z1) * .5;
+                return cameraZ < midpoint ? 1 : -1;
+            }
+            if (b.z0 >= a.z1)
+            {
+                double midpoint = (b.z0 + a.z1) * .5;
+                return cameraZ < midpoint ? -1 : 1;
+            }
+            if (a.x0 >= b.x1)
+            {
+                double midpoint = (a.x0 + b.x1) * .5;
+                return cameraX < midpoint ? 1 : -1;
+            }
+            if (b.x0 >= a.x1)
+            {
+                double midpoint = (b.x0 + a.x1) * .5;
+                return cameraX < midpoint ? -1 : 1;
+            }
+            return 0;
         }
 
         void OnDestroy()
@@ -616,6 +751,7 @@ namespace TiltedKnight.MapPreview
 
             int rendered=0;
             foreach(var p in placements)if(InstantiatePlacement(p))rendered++;
+            propSortInitialized=false;
             return rendered;
         }
 
