@@ -11,6 +11,7 @@ This is a working audit, not a claim that the port is complete. â€œImplementedâ€
 - Ground-aware picking and prop dragging.
 - Mine/fill controls and old stone depth data.
 - Wall placement, selection, deletion, resizing, recolouring, pillars, duplication, rotation and room presets.
+- Layout JSON export and validated JSON import, including camera settings for linked-angle layouts; imported walls replace the previous layout and clear old wall debris.
 - Wall hit/crumble physics, debris and repair controls.
 - Turret placement, targeting, firing, bullets and damage.
 - Slime state machine, animations, spawning, sleeper rule and turret interactions.
@@ -27,7 +28,7 @@ This is a working audit, not a claim that the port is complete. â€œImplementedâ€
 - **Old stone-floor modes:** browser includes the TiltedKnight and black-and-white floor styles. Unity's current stone renderer is a first pass and does not yet establish exact style/atlas/perspective parity.
 - **Wall outlines:** Off/At hit/All modes now exist. Unity's hit mode draws hot voxel bounds and All mode draws body bounds; exact browser face-level outlines and grid subdivision are not yet matched.
 - **Menu presentation:** Unity uses an IMGUI menu; it is functional but not styled like the browser's responsive HTML menu.
-- **Persistence:** browser's available layout export is copied as JSON. Unity currently has copy-layout export; import/reload parity is not established.
+- **Persistence:** Unity now supports copying a layout as JSON and importing a pasted layout. Unlinked floor/wall camera-angle imports are rejected because independent wall-angle rendering is not implemented; disk-based save slots are also not implemented.
 
 ## Required verification
 
