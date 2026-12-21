@@ -154,6 +154,8 @@ jobs:
         run: python3 Tools/parity/verify_prop_projection.py
       - name: Verify exact WebPreview prop art sources and crop dimensions
         run: python3 Tools/parity/verify_prop_asset_sources.py
+      - name: Verify playerless world COVER state for props and shadows
+        run: python3 Tools/parity/verify_playerless_ground_state.py
 
   stonefloor_tracking:
     name: Stone-floor first-frame overflow regression
