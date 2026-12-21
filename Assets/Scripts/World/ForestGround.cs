@@ -449,8 +449,194 @@ namespace TiltedKnight.World
             }
         }
 
-        /// <summary>Forest ground colour (RGB 0..255, unclamped) at a world position. Port of forestGround()/groundColRef().</summary>
+
+        struct FastRefLook
+        {
+            public double soil, sand, valid;
+            public GroundRgb grass, soilColour, sandColour;
+        }
+
+        static GroundRgb RgbFast(double r,double g,double b) { return new GroundRgb(r,g,b); }
+        static GroundRgb RgbFast(double[] c) { return new GroundRgb(c[0],c[1],c[2]); }
+        static GroundRgb MixFast(GroundRgb a,GroundRgb b,double t)
+        {
+            return new GroundRgb(a.r+(b.r-a.r)*t,a.g+(b.g-a.g)*t,a.b+(b.b-a.b)*t);
+        }
+
+        static void RefWarpFast(double wx,double wz,out double x,out double z)
+        {
+            int s=Seed;
+            x=wx+(V(wx*.33+5.1,wz*.33-9.7,s+41)-.5)+(V(wx*1.3,wz*1.3,s+42)-.5)*.35;
+            z=wz+(V(wx*.33-3.3,wz*.33+6.2,s+43)-.5)+(V(wx*1.3+9,wz*1.3,s+45)-.5)*.35;
+        }
+
+        static FastRefLook RefLookFast(double rx,double rz)
+        {
+            FastRefLook o=default(FastRefLook);
+            double u=(rx-rX0)/rCs,v=(rz-rZ0)/rCs;
+            if(u<1||v<1||u>rW-1||v>rH-1)return o;
+            o.soil=Bl(rSoil,rW,rH,1,0,u,v)/255;
+            o.sand=Bl(rSand,rW,rH,1,0,u,v)/255;
+            o.valid=Bl(rValid,rW,rH,1,0,u,v)/255;
+            double u2=u/2,v2=v/2;
+            o.grass=new GroundRgb(Bl(rGr,72,50,3,0,u2,v2),Bl(rGr,72,50,3,1,u2,v2),Bl(rGr,72,50,3,2,u2,v2));
+            o.soilColour=new GroundRgb(Bl(rSo,72,50,3,0,u2,v2),Bl(rSo,72,50,3,1,u2,v2),Bl(rSo,72,50,3,2,u2,v2));
+            o.sandColour=new GroundRgb(Bl(rSa,72,50,3,0,u2,v2),Bl(rSa,72,50,3,1,u2,v2),Bl(rSa,72,50,3,2,u2,v2));
+            return o;
+        }
+
+        static GroundRgb PlateAtFast(double rx,double rz,out double valid,out double soil,out double path)
+        {
+            double u=(rx-plX0)/plCs,v=(rz-plZ0)/plCs;
+            if(u<1||v<1||u>plW-1||v>plH-1)
+            {valid=soil=path=0;return default(GroundRgb);}
+            GroundRgb colour=new GroundRgb(
+                Bl(plRgb,plW,plH,3,0,u,v),
+                Bl(plRgb,plW,plH,3,1,u,v),
+                Bl(plRgb,plW,plH,3,2,u,v));
+            valid=Bl(plValid,plW,plH,1,0,u,v)/255;
+            soil=Bl(plSoil,plW,plH,1,0,u,v)/255;
+            path=Bl(plPath,plW,plH,1,0,u,v)/255;
+            return colour;
+        }
+
+        static GroundRgb RampGFast(double t)
+        {
+            if(t<=.22)return MixFast(RgbFast(Dg),RgbFast(G1),t/.22);
+            if(t<=.42)return MixFast(RgbFast(G1),RgbFast(G2),(t-.22)/.20);
+            if(t<=.60)return MixFast(RgbFast(G2),RgbFast(G3),(t-.42)/.18);
+            if(t<=.80)return MixFast(RgbFast(G3),RgbFast(G4),(t-.60)/.20);
+            if(t<=1.0)return MixFast(RgbFast(G4),RgbFast(G5),(t-.80)/.20);
+            return RgbFast(G5);
+        }
+
+        static double RefSoilAtFast(double wx,double wz)
+        {
+            double valid,soil,path;
+            PlateAtFast(wx-ShowX,wz-ShowZ,out valid,out soil,out path);
+            if(valid>.999)return SStep(.3,.7,soil+(V(wx*1.8,wz*1.8,Seed+46)-.5)*.14);
+            double x,z;
+            RefWarpFast(wx,wz,out x,out z);
+            FastRefLook look=RefLookFast(x-ShowX,z-ShowZ);
+            return SStep(.4,.6,look.soil*look.valid+(V(wx*1.8,wz*1.8,Seed+46)-.5)*.2);
+        }
+
+        static double DirtAtFast(double wx,double wz)
+        {
+            if(LookPreset==0)return RefSoilAtFast(wx,wz);
+            int seed=Seed;
+            double n=.7*V(wx*.17+61,wz*.17-23,seed+11)
+                +.3*V(wx*.6,wz*.6,seed+12)
+                +(V(wx*2.6,wz*2.6,seed+13)-.5)*.14;
+            return SStep(.56,.76,n)*Math.Min(1,DirtAmount);
+        }
+
+        static GroundRgb ColorProcFast(double wx,double wz)
+        {
+            int s=Seed;
+            double warpedX,warpedZ;
+            RefWarpFast(wx,wz,out warpedX,out warpedZ);
+            FastRefLook L=RefLookFast(warpedX-ShowX,warpedZ-ShowZ);
+            double vd=L.valid;
+            double nf=.6*V(wx*.05,wz*.05,s+51)+.4*V(wx*.13+7,wz*.13-4,s+52);
+            GroundRgb gr=RampGFast(Math.Min(1,Math.Max(0,(nf-.28)*2.1)));
+            if(vd>0)gr=MixFast(gr,L.grass,vd);
+            double tone=(V(wx*.5+3.1,wz*.5+8.8,s+3)-.5)*.30+(V(wx*1.6,wz*1.6,s+4)-.5)*.14;
+            gr=tone<0?MixFast(gr,RgbFast(34,62,50),-tone*1.3):MixFast(gr,RgbFast(168,198,96),tone*1.1);
+
+            double sandF=PathProc(wx,wz),sm0=vd>0?sandF*(1-vd)+L.sand*vd:sandF;
+            double sa=SStep(.38,.62,sm0+(V(wx*1.7,wz*1.7,s+47)-.5)*.3+(V(wx*4.2,wz*4.2,s+48)-.5)*.12);
+            GroundRgb sc=vd>0?MixFast(RgbFast(Sand),L.sandColour,vd*.7):RgbFast(Sand);
+            double sn=V(wx*.8,wz*.8,s+49)-.5;
+            sc=sn<0?MixFast(sc,RgbFast(SandOl),-sn*.9):MixFast(sc,RgbFast(196,170,112),sn*.6);
+            GroundRgb c=MixFast(gr,sc,sa*.97);
+
+            double soilR=L.soil*vd;
+            double sm=SStep(.4,.6,soilR+(V(wx*1.8,wz*1.8,s+46)-.5)*.2+(V(wx*5.3,wz*5.3,s+50)-.5)*.07);
+            if(sm>0)
+            {
+                double n1=V(wx*.38+11,wz*.38-5,s+60),n2=V(wx*.9-4,wz*.9+13,s+61),n3=V(wx*2.4,wz*2.4,s+62);
+                GroundRgb so=L.soilColour;
+                so=n1<.5?MixFast(so,RgbFast(SoilD),(.5-n1)*1.4):MixFast(so,RgbFast(SoilW),(n1-.5)*1.3);
+                so=MixFast(so,RgbFast(SoilO),SStep(.55,.8,n2)*.6);
+                so=n3<.5?MixFast(so,RgbFast(72,58,42),(.5-n3)*.5):MixFast(so,RgbFast(118,100,74),(n3-.5)*.5);
+                double edge=1-SStep(.55,.95,soilR);
+                so=MixFast(so,RgbFast(Olive),edge*.5*(.5+n2));
+                c=MixFast(c,so,sm);
+                double ring=1-Math.Abs(2*sm-1);
+                c=MixFast(c,RgbFast(Moss),ring*.28);
+            }
+            return c;
+        }
+
+        static GroundRgb HillshadeFast(GroundRgb c,double wx,double wz)
+        {
+            if(!DipOn||DipAmt<=0)return c;
+            const double e=.25;
+            double gx=(DipAt(wx+e,wz)-DipAt(wx-e,wz))/(2*e);
+            double gz=(DipAt(wx,wz+e)-DipAt(wx,wz-e))/(2*e);
+            double val=-(gx*-.75+gz*.66);
+            double factor=Math.Min(1.08,Math.Max(.92,1-.9*val*(DipAmt>0?1:0)));
+            return new GroundRgb(c.r*factor,c.g*factor,c.b*(factor>1?factor*.97:factor));
+        }
+
+        static GroundRgb RawLegacyColorFast(double wx,double wz)
+        {
+            double g=ZoneGreen(wx,wz);
+            GroundRgb baseColour=MixFast(RgbFast(LegacyO),RgbFast(LegacyG),g);
+            double tone=(V(wx*.2+3.3,wz*.2+8.8,Seed+3)-.5)*.22
+                +(V(wx*.65,wz*.65,Seed+4)-.5)*.07
+                +(V(wx*.07-5,wz*.07+2,Seed+7)-.5)*.26;
+            return tone<0
+                ?MixFast(baseColour,MixFast(RgbFast(LegacyOd),RgbFast(LegacyGd),g),-tone*1.4)
+                :MixFast(baseColour,MixFast(RgbFast(LegacyOl),RgbFast(LegacyGl),g),tone*1.1);
+        }
+
+        static GroundRgb LegacyGroundColorFast(double wx,double wz)
+        {
+            GroundRgb c=MixFast(RawLegacyColorFast(wx,wz),RgbFast(LegacyD),DirtAtFast(wx,wz)*.7);
+            double dx=wx-ShowX,dz=wz-ShowZ;
+            if(dx*dx+dz*dz>(7.2+2)*(7.2+2))return c;
+            double n=(V(wx*.9,wz*.9,31)-.5)*1.6;
+            double d=Math.Sqrt(dx*.85*dx*.85+dz*1.15*dz*1.15)+n;
+            double w=1-SStep(7.2-2.6,7.2,d);
+            double ring=SStep(7.2-1,7.2,d)*(1-SStep(7.2,7.2+1.2,d));
+            return MixFast(MixFast(c,RgbFast(86,64,92),w*.8),RgbFast(LegacyD),ring*.55);
+        }
+
+        /// <summary>Allocation-free counterpart of the original array-based forest colour function.</summary>
+        public static GroundRgb SampleColor(double wx,double wz)
+        {
+            if(!ready)throw new InvalidOperationException("ForestGround.Init has not been called");
+            if(LookPreset!=0)return LegacyGroundColorFast(wx,wz);
+            GroundRgb c0=ColorProcFast(wx,wz);
+            double valid,soil,path;
+            GroundRgb plate=PlateAtFast(wx-ShowX,wz-ShowZ,out valid,out soil,out path);
+            if(valid<=0)return HillshadeFast(c0,wx,wz);
+            GroundRgb c=plate;
+            double n1=V(wx*.45+3.3,wz*.45-7.1,Seed+71)-.5;
+            double n2=V(wx*1.5-2,wz*1.5+5,Seed+72)-.5;
+            if(soil>.2)
+            {
+                double k=soil*(n1*26+n2*12);
+                c=RgbFast(c.r+k*1.0,c.g+k*.85,c.b+k*.6);
+            }
+            else
+            {
+                double n3=V(wx*3.4+1.7,wz*3.4-4.2,Seed+73)-.5;
+                double n4=V(wx*7.5-5,wz*7.5+2,Seed+74)-.5;
+                double k=n1*10+n2*8+n3*15+n4*9;
+                c=RgbFast(c.r+k*.7,c.g+k,c.b+k*.45);
+            }
+            return HillshadeFast(valid>=1?c:MixFast(c0,c,valid),wx,wz);
+        }
+
+        /// <summary>Forest ground colour (RGB 0..255, unclamped). Uses the allocation-free sampler.</summary>
         public static double[] Color(double wx, double wz)
+        {
+            return SampleColor(wx,wz).ToArray();
+        }
+
         {
             if (!ready) throw new InvalidOperationException("ForestGround.Init has not been called");
             if (LookPreset != 0) return LegacyGroundColor(wx, wz);
