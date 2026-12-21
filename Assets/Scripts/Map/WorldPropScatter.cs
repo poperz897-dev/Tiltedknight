@@ -877,6 +877,8 @@ namespace TiltedKnight.MapPreview
             go.transform.rotation=Quaternion.Euler(rig.pitch,0,0);
             float scale=(float)(p.k*100.0);go.transform.localScale=new Vector3(scale,scale,1);
             var sr=go.AddComponent<SpriteRenderer>();sr.sprite=sprite;
+            var dragPolicy = go.AddComponent<BrowserPropDragPolicy>();
+            dragPolicy.fixedWorldProp = true; // worldProps() calls place(..., fixed=true)
             if (tintMaterial != null) sr.sharedMaterial = tintMaterial;
             if(usedBaseFallback) ApplyTint(sr,p.id,p.baseId);
             sr.sortingOrder=Mathf.RoundToInt((float)(-p.z*50.0));
