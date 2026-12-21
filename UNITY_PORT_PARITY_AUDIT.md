@@ -1,0 +1,46 @@
+# Unity port parity audit
+
+Reference: `WebPreview/index.html` and its loaded scripts. The browser implementation is the source of truth.
+
+This is a working audit, not a claim that the port is complete. “Implemented” means a Unity-side implementation exists; it does not mean runtime parity has been verified.
+
+## Implemented in Unity (runtime verification still required)
+
+- 640x640 map data and baked world-prop/ground pipeline.
+- Player movement, collision, marker, camera pan/zoom and biome jump points.
+- Ground-aware picking and prop dragging.
+- Mine/fill controls and old stone depth data.
+- Wall placement, selection, deletion, resizing, recolouring, pillars, duplication, rotation and room presets.
+- Wall hit/crumble physics, debris and repair controls.
+- Turret placement, targeting, firing, bullets and damage.
+- Slime state machine, animations, spawning, sleeper rule and turret interactions.
+- Grass blade sprites with deterministic placement, local tint, mushroom/path/soil exclusions and forest-boundary fade.
+- Stone-floor renderer first pass, including pit surfaces, exposed sides and ore overlays.
+- Unity menu controls for mob spawning/removal and wall outline modes.
+
+## Known parity gaps
+
+- **Independent floor and wall cameras:** the browser supports separate floor and wall angles, with a link toggle. Unity currently uses one camera pitch for both.
+- **Painted-ground editor:** the browser exposes look presets, bush group, base/clearing/dirt colours, clearing amount, dots, brush strokes, dip enable/amount, seed and repaint/reset actions. Unity currently displays the baked ground but does not expose this full editing workflow.
+- **Snow V14c:** browser snow is a per-pixel painted raised-slab effect with a height control. Unity has biome/ground systems, but exact V14c snow appearance and actor height response have not been verified as equivalent.
+- **World-prop workflow:** Unity can show/hide, scale, lock, drag and jump to existing props. Browser also supports re-scattering, adding image props and removing added images; those workflows are not ported.
+- **Old stone-floor modes:** browser includes the TiltedKnight and black-and-white floor styles. Unity's current stone renderer is a first pass and does not yet establish exact style/atlas/perspective parity.
+- **Wall outlines:** Off/At hit/All modes now exist. Unity's hit mode draws hot voxel bounds and All mode draws body bounds; exact browser face-level outlines and grid subdivision are not yet matched.
+- **Menu presentation:** Unity uses an IMGUI menu; it is functional but not styled like the browser's responsive HTML menu.
+- **Persistence:** browser's available layout export is copied as JSON. Unity currently has copy-layout export; import/reload parity is not established.
+
+## Required verification
+
+- Open the project in Unity 2022.3.62f1 and confirm there are no compile errors.
+- Test each tool and setting in Play mode against the same browser map/seed.
+- Compare screenshots at matching camera angles, zoom and map coordinates.
+- Test large-map performance and memory use.
+- Build and run a standalone player.
+
+## Suggested completion order
+
+1. Close the visual gaps: stone floor, snow slab, ground height and biome transitions.
+2. Port the missing browser controls/workflows: independent wall angle, painted-ground settings and prop scatter/import.
+3. Compare every gameplay interaction and repair mismatches.
+4. Match menu behaviour and export/import.
+5. Run Unity Play-mode and standalone verification.
