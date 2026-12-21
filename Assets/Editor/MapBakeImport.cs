@@ -56,6 +56,7 @@ namespace TiltedKnight.EditorTools
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.filterMode = FilterMode.Bilinear;
+                ti.anisoLevel = 8;
                 ti.maxTextureSize = 8192;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 // The runtime prop picker samples the original sprite alpha, like browser propAt().
