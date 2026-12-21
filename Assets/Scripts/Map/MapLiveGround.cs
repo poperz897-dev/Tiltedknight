@@ -405,7 +405,7 @@ namespace TiltedKnight.MapPreview
             {
                 if (groundReferenceColor.width != 1280 || groundReferenceColor.height != 1280)
                     throw new System.InvalidOperationException("WorldGroundReference must be 1280 x 1280.");
-                groundReferenceColor.GetPixels32(); // fail early if an old/imported copy is not readable
+                groundReferencePixels = groundReferenceColor.GetPixels32(); // cache once; subsequent refreshes reuse the CPU copy
                 CacheGroundRenderers();
                 if (groundRenderers.Count > 0) RequestFullMapColourRefresh();
             }
@@ -463,12 +463,6 @@ namespace TiltedKnight.MapPreview
                 }
             }
             Color32[] baseline = groundReferencePixels;
-            catch (System.Exception e)
-            {
-                status = "Ground reference texture is not readable: " + e.Message;
-                mapColorJob = null;
-                yield break;
-            }
             if (baseline == null || baseline.Length != baselineSize * baselineSize)
             {
                 status = "Ground reference texture has the wrong dimensions.";

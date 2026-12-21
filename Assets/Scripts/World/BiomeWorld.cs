@@ -37,7 +37,7 @@ namespace TiltedKnight.World
             // This removes one heap allocation from every ground-colour sample.
             for (int i = 0; i < NB; i++)
             {
-                double dx = qx - BioCen[i][0], dz = wz - BioCen[i][1];
+                double dx = qx - BioCen[i][0], dz = qz - BioCen[i][1];
                 double dd = Math.Sqrt(dx * dx + dz * dz) * BioScale[i] + (V(wx * .01 + i * 7.3, wz * .01 - i * 3.1, s + 10 + i) - .5) * 150;
                 bw[i] = dd;
                 if (dd < dm) { dm = dd; best = i; }
