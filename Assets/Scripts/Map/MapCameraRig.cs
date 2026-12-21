@@ -15,7 +15,8 @@ namespace TiltedKnight.MapPreview
     [RequireComponent(typeof(Camera))]
     public class MapCameraRig : MonoBehaviour
     {
-        public float pitch = 44f, dist = 36f;
+        public float pitch = 44f, wallPitch = 44f, dist = 36f;
+        public bool linkFloorWall = true;
         public Vector2 focus = new Vector2(0.5f, 3.5f);   // ground point at the centre of the screen (x, z)
         public Transform propsRoot, shadowRoot, hiRoot;
         public JumpPoint[] jumps;
@@ -39,7 +40,8 @@ namespace TiltedKnight.MapPreview
         Camera cam;
         bool dragging;
         Vector2 anchor;
-        float tiltedPitch = 44f;
+        float tiltedPitch = 44f, tiltedWallPitch = 44f;
+        bool topDown;
         bool showHelp = true;
         MapLiveGround liveGround;
         float lastSnowUp = float.NaN, lastDipAmount = float.NaN;
@@ -61,6 +63,8 @@ namespace TiltedKnight.MapPreview
             cam = GetComponent<Camera>();
             liveGround = GetComponent<MapLiveGround>();
             tiltedPitch = pitch;
+            tiltedWallPitch = wallPitch;
+            if (linkFloorWall) wallPitch = pitch;
             CaptureInitialProps();
         }
 
@@ -129,8 +133,63 @@ namespace TiltedKnight.MapPreview
             float p = pitch * Mathf.Deg2Rad;
             transform.position = new Vector3(focus.x, Mathf.Sin(p) * dist, focus.y - Mathf.Cos(p) * dist);
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
-            cam.nearClipPlane = Mathf.Clamp(dist * 0.1f, 0.5f, 40f);   // keeps the depth buffer precise when zoomed far out
+            cam.nearClipPlane = Mathf.Clamp(dist * 0.1f, 0.5f, 40f);
             if (hiRoot != null && Application.isPlaying) hiRoot.gameObject.SetActive(dist < 400f && hiOn);
+            UpdateProjectionMatrices();
+        }
+
+        static Matrix4x4 ViewAt(Vector3 position, Quaternion rotation)
+        {
+            return Matrix4x4.Scale(new Vector3(1f, 1f, -1f))
+                * Matrix4x4.TRS(position, rotation, Vector3.one).inverse;
+        }
+
+        void UpdateProjectionMatrices()
+        {
+            if (cam == null) cam = GetComponent<Camera>();
+            if (cam == null) return;
+            Matrix4x4 gpuProjection = GL.GetGPUProjectionMatrix(cam.projectionMatrix, cam.targetTexture != null);
+            Matrix4x4 floorView = ViewAt(transform.position, transform.rotation);
+            float a = wallPitch * Mathf.Deg2Rad;
+            Vector3 wallPosition = new Vector3(focus.x, Mathf.Sin(a) * dist, focus.y - Mathf.Cos(a) * dist);
+            Quaternion wallRotation = Quaternion.Euler(wallPitch, 0f, 0f);
+            Shader.SetGlobalMatrix("_TKFloorVP", gpuProjection * floorView);
+            Shader.SetGlobalMatrix("_TKWallVP", gpuProjection * ViewAt(wallPosition, wallRotation));
+            bool independent = !linkFloorWall && Mathf.Abs(wallPitch - pitch) > 0.001f;
+            Shader.SetGlobalFloat("_TKProjectIndependent", independent ? 1f : 0f);
+        }
+
+        void OnPreCull()
+        {
+            UpdateProjectionMatrices();
+        }
+
+        Vector2 ProjectAtPitch(Vector3 world, float angle)
+        {
+            float a = angle * Mathf.Deg2Rad;
+            float sn = Mathf.Sin(a), cs = Mathf.Cos(a);
+            Vector3 cp = new Vector3(focus.x, sn * dist, focus.y - cs * dist);
+            float dy = world.y - cp.y, dz = world.z - cp.z;
+            float depth = Mathf.Max(0.3f, -dy * sn + dz * cs);
+            float vertical = dy * cs + dz * sn;
+            float focal = (cam.pixelRect.height * 0.5f) / Mathf.Tan(cam.fieldOfView * Mathf.Deg2Rad * 0.5f);
+            Rect r = cam.pixelRect;
+            return new Vector2(r.xMin + r.width * 0.5f + (world.x - cp.x) * focal / depth,
+                r.yMin + r.height * 0.5f + vertical * focal / depth);
+        }
+
+        public Vector3 ProjectWorldToScreen(Vector3 world)
+        {
+            if (cam == null) cam = GetComponent<Camera>();
+            Vector3 floorPoint = cam.WorldToScreenPoint(world);
+            if (linkFloorWall || Mathf.Abs(wallPitch - pitch) < 0.001f || Mathf.Abs(world.y) < 0.000001f)
+                return floorPoint;
+            Vector3 ground = new Vector3(world.x, 0f, world.z);
+            Vector3 floorGround = cam.WorldToScreenPoint(ground);
+            Vector2 wallPoint = ProjectAtPitch(world, wallPitch);
+            Vector2 wallGround = ProjectAtPitch(ground, wallPitch);
+            return new Vector3(floorGround.x + wallPoint.x - wallGround.x,
+                floorGround.y + wallPoint.y - wallGround.y, floorPoint.z);
         }
 
         bool hiOn = true;
@@ -183,29 +242,69 @@ namespace TiltedKnight.MapPreview
         public bool TryGetGroundPoint(Vector2 screenPosition, out Vector2 v)
         {
             v = Vector2.zero;
+            if (cam == null) cam = GetComponent<Camera>();
+            bool independent = !linkFloorWall && Mathf.Abs(wallPitch - pitch) > 0.001f;
             Ray ray = cam.ScreenPointToRay(screenPosition);
-            float planeY = 0f, t = 0f;
-            Vector3 h = Vector3.zero;
-            for (int i = 0; i < 4; i++)
+            float t;
+            if (!independent)
             {
-                Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
-                if (!plane.Raycast(ray, out t) || t < 0f) return false;
-                h = ray.GetPoint(t);
-                bool cover = follow == null || follow.World == null || follow.World.COVER;
-                planeY = GroundElevation.YAt(h.x, h.z, cover);
+                float planeY = 0f;
+                Vector3 h = Vector3.zero;
+                for (int i = 0; i < 4; i++)
+                {
+                    Plane plane = new Plane(Vector3.up, new Vector3(0f, planeY, 0f));
+                    if (!plane.Raycast(ray, out t) || t < 0f) return false;
+                    h = ray.GetPoint(t);
+                    bool cover = follow == null || follow.World == null || follow.World.COVER;
+                    planeY = GroundElevation.YAt(h.x, h.z, cover);
+                }
+                v = new Vector2(h.x, h.z);
+                return true;
             }
-            v = new Vector2(h.x, h.z);
-            return true;
+
+            // Solve the browser's mixed projection against the actual ground elevation.
+            Plane basePlane = new Plane(Vector3.up, Vector3.zero);
+            if (!basePlane.Raycast(ray, out t) || t < 0f) return false;
+            Vector3 seed = ray.GetPoint(t);
+            Vector2 xz = new Vector2(seed.x, seed.z);
+            bool coverMode = follow == null || follow.World == null || follow.World.COVER;
+            for (int iteration = 0; iteration < 12; iteration++)
+            {
+                float y = GroundElevation.YAt(xz.x, xz.y, coverMode);
+                Vector3 world = new Vector3(xz.x, y, xz.y);
+                Vector3 screen = ProjectWorldToScreen(world);
+                Vector2 error = new Vector2(screen.x - screenPosition.x, screen.y - screenPosition.y);
+                if (error.sqrMagnitude < 0.01f) { v = xz; return screen.z > 0f; }
+
+                const float step = 0.04f;
+                float yx = GroundElevation.YAt(xz.x + step, xz.y, coverMode);
+                float yz = GroundElevation.YAt(xz.x, xz.y + step, coverMode);
+                Vector3 sx = ProjectWorldToScreen(new Vector3(xz.x + step, yx, xz.y));
+                Vector3 sz = ProjectWorldToScreen(new Vector3(xz.x, yz, xz.y + step));
+                float ax = (sx.x - screen.x) / step, ay = (sx.y - screen.y) / step;
+                float bx = (sz.x - screen.x) / step, by = (sz.y - screen.y) / step;
+                float determinant = ax * by - bx * ay;
+                if (Mathf.Abs(determinant) < 0.0001f) return false;
+                float dx = (error.x * by - bx * error.y) / determinant;
+                float dz = (ax * error.y - error.x * ay) / determinant;
+                float magnitude = Mathf.Sqrt(dx * dx + dz * dz);
+                if (magnitude > 32f) { float scale = 32f / magnitude; dx *= scale; dz *= scale; }
+                xz.x -= dx;
+                xz.y -= dz;
+            }
+            float finalY = GroundElevation.YAt(xz.x, xz.y, coverMode);
+            Vector3 finalScreen = ProjectWorldToScreen(new Vector3(xz.x, finalY, xz.y));
+            if (new Vector2(finalScreen.x - screenPosition.x, finalScreen.y - screenPosition.y).sqrMagnitude > 1f)
+                return false;
+            v = xz;
+            return finalScreen.z > 0f;
         }
 
-        void SetPitch(float value)
+        void ApplyPropPitch()
         {
-            pitch = value;
-            if (propsRoot != null)
-            {
-                Quaternion q = Quaternion.Euler(pitch, 0f, 0f);
-                foreach (Transform c in propsRoot) c.rotation = q;
-            }
+            if (propsRoot == null) return;
+            Quaternion q = Quaternion.Euler(pitch, 0f, 0f);
+            foreach (Transform child in propsRoot) child.rotation = q;
         }
 
         void JumpTo(float x, float z)
@@ -222,17 +321,68 @@ namespace TiltedKnight.MapPreview
 
         public void SetFloorPitch(float value)
         {
-            value = Mathf.Clamp(value, 20f, 90f);
-            if (value < 80f) tiltedPitch = value;
-            SetPitch(value);
+            pitch = Mathf.Clamp(value, 20f, 90f);
+            if (pitch < 80f) tiltedPitch = pitch;
+            if (linkFloorWall)
+            {
+                wallPitch = pitch;
+                if (wallPitch < 80f) tiltedWallPitch = wallPitch;
+            }
+            topDown = pitch >= 89.5f && wallPitch >= 89.5f;
+            ApplyPropPitch();
+            Apply();
+        }
+
+        public void SetWallPitch(float value)
+        {
+            wallPitch = Mathf.Clamp(value, 20f, 90f);
+            if (wallPitch < 80f) tiltedWallPitch = wallPitch;
+            topDown = pitch >= 89.5f && wallPitch >= 89.5f;
+            Apply();
+        }
+
+        public void SetFloorWallLinked(bool linked)
+        {
+            linkFloorWall = linked;
+            if (linked)
+            {
+                wallPitch = pitch;
+                if (wallPitch < 80f) tiltedWallPitch = wallPitch;
+            }
+            topDown = pitch >= 89.5f && wallPitch >= 89.5f;
+            Apply();
+        }
+
+        void ToggleTopDown()
+        {
+            if (!topDown)
+            {
+                if (pitch < 80f) tiltedPitch = pitch;
+                if (wallPitch < 80f) tiltedWallPitch = wallPitch;
+                pitch = 90f;
+                wallPitch = 90f;
+                topDown = true;
+            }
+            else
+            {
+                pitch = tiltedPitch;
+                wallPitch = linkFloorWall ? pitch : tiltedWallPitch;
+                topDown = false;
+            }
+            ApplyPropPitch();
             Apply();
         }
 
         public void ResetViewToProjectValues()
         {
+            linkFloorWall = true;
             tiltedPitch = 44f;
+            tiltedWallPitch = 44f;
+            pitch = 44f;
+            wallPitch = 44f;
+            topDown = false;
             dist = 36f;
-            SetPitch(44f);
+            ApplyPropPitch();
             if (cam == null) cam = GetComponent<Camera>();
             if (cam != null) cam.fieldOfView = 22f;
             Apply();
@@ -418,7 +568,7 @@ namespace TiltedKnight.MapPreview
                 }
             }
 
-            if (Input.GetKeyDown(KeyCode.T)) SetPitch(pitch > 80f ? tiltedPitch : 90f);
+            if (Input.GetKeyDown(KeyCode.T)) ToggleTopDown();
             if (Input.GetKeyDown(KeyCode.H) && propsRoot != null && follow == null)
             {
                 bool show = !propsRoot.gameObject.activeSelf;
