@@ -64,18 +64,14 @@ namespace TiltedKnight.Gameplay
         void Start()
         {
             player = GetComponent<PlayerController>();
-            if (player == null)
-            {
-                Debug.LogError("TiltedKnight: GameController requires PlayerController on the same Player object.", this);
-                enabled = false;
-                return;
-            }
-            player.EnsureWorld();
+            // The map/editor port must run before a controllable player exists.
+            // Keep the player optional; GameWorld is also the standalone map-editing state.
+            if (player != null) player.EnsureWorld();
             rig = FindObjectOfType<MapCameraRig>();
             liveGround = FindObjectOfType<MapLiveGround>();
             worldScatter = FindObjectOfType<WorldPropScatter>();
             cam = rig != null ? rig.GetComponent<Camera>() : Camera.main;
-            W = player.World;
+            W = player != null ? player.World : new GameWorld();
             bakedGround = GameObject.Find("Ground");
             var floorGo = new GameObject("Stone floor runtime");
             stoneFloor = floorGo.AddComponent<StoneFloorRenderer>();
@@ -368,9 +364,8 @@ namespace TiltedKnight.Gameplay
         void Update()
         {
             if (player == null) player = GetComponent<PlayerController>();
-            if (player == null) return;
-            player.EnsureWorld();
-            if (W == null) W = player.World;
+            if (player != null) player.EnsureWorld();
+            if (W == null) W = player != null ? player.World : new GameWorld();
             if (W == null) return;
             W.Tick(System.Math.Min(.05, (double)Time.deltaTime), CamPos());   // JS frame(): collapse, doWake, stepMobs, stepTurrets, physics
             if (lastCoverMode != W.COVER) SyncFloorMode(true);
@@ -717,7 +712,10 @@ namespace TiltedKnight.Gameplay
             }
             GUILayout.Label("Preview follows the camera. Baked speckles and brush marks remain visible outside the colour preview.");
 
-            player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
+            if (player != null)
+                player.showMarker = GUILayout.Toggle(player.showMarker, " Show player marker (P)");
+            else
+                GUILayout.Label("Player: not implemented yet");
             hud = GUILayout.Toggle(hud, " Backpack and tool readout (H)");
             if (rig != null && rig.propsRoot != null)
             {
