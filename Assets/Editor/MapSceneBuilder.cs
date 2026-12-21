@@ -34,7 +34,7 @@ namespace TiltedKnight.EditorTools
                 // whole-sprite tint approximation from baked props.
                 if (File.Exists(Path.Combine(ProjectRoot, ScenePath)))
                 {
-                    string migrationKey = "TK_MapVisualFix_v6_" + Application.dataPath;
+                    string migrationKey = "TK_MapVisualFix_v7_" + Application.dataPath;
                     if (!EditorPrefs.GetBool(migrationKey, false) && MigrateExistingGeneratedScene())
                         EditorPrefs.SetBool(migrationKey, true);
                     return;
@@ -144,9 +144,9 @@ namespace TiltedKnight.EditorTools
                     }
                     var plateBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestClearingBake.json");
                     var refBake = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Data/ForestRefBake.json");
-                    if (sceneLiveGround.plateBake == null && plateBake != null)
+                    if (plateBake != null && sceneLiveGround.plateBake != plateBake)
                     { sceneLiveGround.plateBake = plateBake; changed = true; }
-                    if (sceneLiveGround.refBake == null && refBake != null)
+                    if (refBake != null && sceneLiveGround.refBake != refBake)
                     { sceneLiveGround.refBake = refBake; changed = true; }
                 }
 
@@ -188,7 +188,7 @@ namespace TiltedKnight.EditorTools
                         Debug.LogError("[TiltedKnight] Could not save the generated TK_Map visual migration.");
                         return false;
                     }
-                    Debug.Log("[TiltedKnight] Updated generated TK_Map: removed duplicate runtime grass blades and restored untinted source prop sprites.");
+                    Debug.Log("[TiltedKnight] Updated generated TK_Map: refreshed forest bake references, removed the placeholder player, and restored browser prop materials.");
                 }
                 return true;
             }
