@@ -9,6 +9,9 @@ namespace TiltedKnight.EditorTools
     /// <summary>Import settings for Assets/MapBake: ground = smooth, mip-mapped, clamped; props = sprites whose pivot is the point that touches the ground.</summary>
     public class MapBakeImport : AssetPostprocessor
     {
+        // Bump this when import settings change so Unity reimports existing baked textures.
+        public override uint GetVersion() { return 2; }
+
         static Dictionary<string, float> ay;
 
         static float AyOf(string id)
@@ -38,8 +41,10 @@ namespace TiltedKnight.EditorTools
                 ti.filterMode = FilterMode.Trilinear;
                 ti.anisoLevel = 8;
                 ti.mipmapEnabled = true;
-                ti.maxTextureSize = 2048;
-                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.maxTextureSize = 8192;
+                // Preserve the painted colour variation in the source PNGs. The old
+                // compressed 2048px import visibly smeared fine ground detail.
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
                 ti.isReadable = false;
             }
             else if (assetPath.StartsWith("Assets/MapBake/Props/"))
@@ -51,7 +56,7 @@ namespace TiltedKnight.EditorTools
                 ti.alphaIsTransparency = true;
                 ti.mipmapEnabled = false;
                 ti.filterMode = FilterMode.Bilinear;
-                ti.maxTextureSize = 2048;
+                ti.maxTextureSize = 8192;
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 // The runtime prop picker samples the original sprite alpha, like browser propAt().
                 ti.isReadable = true;
