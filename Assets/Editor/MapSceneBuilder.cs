@@ -870,13 +870,19 @@ namespace TiltedKnight.EditorTools
                 placementIndex++;
             }
 
-            int groundFiles = 0;
+            int groundFiles = 0, lowTileCount = 0, highTileCount = 0;
+            int highMinX = data.map.W, highMinZ = data.map.H, highMaxX = 0, highMaxZ = 0;
+            long highTileArea = 0;
+            var tierNames = new HashSet<string>();
             var groundPaths = new HashSet<string>();
             var coveredLowTiles = new bool[checked(data.map.W * data.map.H)];
+            var coveredHighTiles = new bool[checked(data.map.W * data.map.H)];
             foreach (var tier in data.tiers)
             {
                 if (tier == null || string.IsNullOrEmpty(tier.name) || tier.files == null)
                     throw new InvalidOperationException("WorldProps.json contains an invalid ground tier.");
+                if (!tierNames.Add(tier.name) || (tier.name != "low" && tier.name != "hi"))
+                    throw new InvalidOperationException("WorldProps.json must contain one unique 'low' tier and one unique 'hi' tier.");
                 foreach (var file in tier.files)
                 {
                     if (file == null || string.IsNullOrEmpty(file.file) || file.size <= 0f
@@ -893,6 +899,7 @@ namespace TiltedKnight.EditorTools
                         throw new InvalidOperationException("Missing required ground image '" + path + "'.");
                     if (tier.name == "low")
                     {
+                        lowTileCount++;
                         int ix = Mathf.RoundToInt(file.x0 - data.map.X0);
                         int iz = Mathf.RoundToInt(file.z0 - data.map.Z0);
                         int side = Mathf.RoundToInt(file.size);
@@ -911,23 +918,48 @@ namespace TiltedKnight.EditorTools
                             coveredLowTiles[index] = true;
                         }
                     }
-                    else
+                    else if (tier.name == "hi")
                     {
-                        float x1 = file.x0 + file.size, z1 = file.z0 + file.size;
-                        if (file.x0 < data.map.X0 || file.z0 < data.map.Z0
-                            || x1 > data.map.X0 + data.map.W || z1 > data.map.Z0 + data.map.H)
-                            throw new InvalidOperationException("Ground tile '" + path + "' extends outside the map bounds.");
+                        highTileCount++;
+                        int ix = Mathf.RoundToInt(file.x0 - data.map.X0);
+                        int iz = Mathf.RoundToInt(file.z0 - data.map.Z0);
+                        int side = Mathf.RoundToInt(file.size);
+                        if (!Mathf.Approximately(file.x0, data.map.X0 + ix)
+                            || !Mathf.Approximately(file.z0, data.map.Z0 + iz)
+                            || !Mathf.Approximately(file.size, side)
+                            || ix < 0 || iz < 0 || side <= 0 || ix + side > data.map.W || iz + side > data.map.H)
+                            throw new InvalidOperationException("High-detail ground tile '" + path + "' is not aligned to the map tile grid.");
+                        highMinX = Mathf.Min(highMinX, ix); highMinZ = Mathf.Min(highMinZ, iz);
+                        highMaxX = Mathf.Max(highMaxX, ix + side); highMaxZ = Mathf.Max(highMaxZ, iz + side);
+                        highTileArea += (long)side * side;
+                        for (int z = iz; z < iz + side; z++)
+                        for (int x = ix; x < ix + side; x++)
+                        {
+                            int index = z * data.map.W + x;
+                            if (coveredHighTiles[index])
+                                throw new InvalidOperationException("High-detail ground tiles overlap at world tile ("
+                                    + (data.map.X0 + x) + "," + (data.map.Z0 + z) + ").");
+                            coveredHighTiles[index] = true;
+                        }
                     }
                     groundFiles++;
                 }
             }
-            if (groundFiles == 0)
-                throw new InvalidOperationException("WorldProps.json contains no ground image files.");
-            int lowCoverage = 0;
-            for (int i = 0; i < coveredLowTiles.Length; i++) if (coveredLowTiles[i]) lowCoverage++;
+            if (groundFiles == 0 || !tierNames.Contains("low") || !tierNames.Contains("hi"))
+                throw new InvalidOperationException("WorldProps.json must contain both non-empty low and high ground tiers.");
+            int lowCoverage = 0, highCoverage = 0;
+            for (int i = 0; i < coveredLowTiles.Length; i++)
+            {
+                if (coveredLowTiles[i]) lowCoverage++;
+                if (coveredHighTiles[i]) highCoverage++;
+            }
             if (lowCoverage != data.map.W * data.map.H)
                 throw new InvalidOperationException("Low-detail ground tier covers " + lowCoverage + " of "
                     + (data.map.W * data.map.H) + " map tiles; every world tile must have a base ground image.");
+            long highBoundsArea = (long)(highMaxX - highMinX) * (highMaxZ - highMinZ);
+            if (lowTileCount != 25 || highTileCount != 9 || highMinX >= highMaxX || highMinZ >= highMaxZ
+                || highTileArea != highBoundsArea || highCoverage != highBoundsArea)
+                throw new InvalidOperationException("Ground detail tiles must contain 25 base chunks and a complete non-overlapping 3x3 high-detail region.");
 
             Debug.Log("[TiltedKnight] Map input preflight passed: " + groundFiles + " ground images, "
                 + sprites.Count + " prop source images and " + placementIndex + " placements.");
