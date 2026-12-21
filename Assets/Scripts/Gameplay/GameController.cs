@@ -10,7 +10,7 @@ namespace TiltedKnight.Gameplay
     /// player, room presets, wall list and inspector, Painted-ground switch), driving the ported GameWorld and drawing the walls with
     /// WallRenderer, plus the Hit (crumble) and Turret tools with the per-frame world tick (collapse, mobs, turrets, bullets, debris) and
     /// the renderers for crumbled walls / debris / bullets (CrumbleRenderer), turrets (TurretRenderer) and slimes (MobRenderer).
-    /// Not wired yet: the camera / floor / biome menu sections, props drag, copy-layout-as-JSON.
+    /// Remaining browser differences include the independent wall camera angle, stone-pit rendering, full props scatter/import workflow and exact browser menu styling.
     /// Keys: Tab menu, H HUD, R new-wall direction, Delete/Backspace delete selected wall, P player marker, C/Home recentre camera.
     /// Mouse: left click acts on release (a drag over 6 px pans instead), right click acts at once.
     /// </summary>
@@ -309,8 +309,14 @@ namespace TiltedKnight.Gameplay
             {
                 bool propsOn = GUILayout.Toggle(rig.propsRoot.gameObject.activeSelf, " Preview world props");
                 if (propsOn != rig.propsRoot.gameObject.activeSelf) rig.propsRoot.gameObject.SetActive(propsOn);
+                float previewScale = Sld("Preview size", rig.propsScale, 0.4f, 2.5f, "0.0");
+                if (!Mathf.Approximately(previewScale, rig.propsScale)) rig.SetPropsScale(previewScale);
                 rig.propsLocked = GUILayout.Toggle(rig.propsLocked, " Lock world props (clicks pass through)");
                 GUILayout.Label("Unlock props, then drag a prop with the left mouse button.");
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Berry grove")) rig.JumpToGrove();
+                if (GUILayout.Button("Back to start")) rig.JumpToSpawn();
+                GUILayout.EndHorizontal();
             }
             if (GUILayout.Button("Copy layout as JSON")) CopyLayout();
 
