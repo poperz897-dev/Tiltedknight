@@ -255,6 +255,7 @@ namespace TiltedKnight.MapPreview
         // scatter is regenerated, these must be hidden rather than left underneath
         // the newly generated full-world layout.
         readonly List<GameObject> bakedProps=new List<GameObject>();
+        readonly List<GameObject> bakedShadows=new List<GameObject>();
         readonly Dictionary<Transform,Transform> shadowByProp=new Dictionary<Transform,Transform>();
         readonly double[] biomeWeights=new double[BiomeWorld.NB];
         readonly MaterialPropertyBlock tintBlock = new MaterialPropertyBlock();
@@ -288,10 +289,28 @@ namespace TiltedKnight.MapPreview
             shadowRoot=shadows;shadowMaterial=shadowMat;shadowMesh=shadowQuad;
             propSortInitialized = false;
             bakedProps.Clear();
+            bakedShadows.Clear();
+            shadowByProp.Clear();
+            var bakedByAnchor = new Dictionary<long, Transform>();
             if (propsRoot != null)
                 foreach (Transform child in propsRoot)
                     if (child != null && child.GetComponent<SpriteRenderer>() != null)
+                    {
                         bakedProps.Add(child.gameObject);
+                        bakedByAnchor[PropAnchorKey(child.position.x, child.position.z)] = child;
+                    }
+            if (shadowRoot != null)
+                foreach (Transform shadow in shadowRoot)
+                    if (shadow != null && shadow.GetComponent<MeshRenderer>() != null)
+                    {
+                        bakedShadows.Add(shadow.gameObject);
+                        Vector3 size = shadow.lossyScale;
+                        float propX = shadow.position.x + size.x * .5f;
+                        float propZ = shadow.position.z + size.z * .5f;
+                        Transform prop;
+                        if (bakedByAnchor.TryGetValue(PropAnchorKey(propX, propZ), out prop))
+                            shadowByProp[prop] = shadow;
+                    }
             typeById.Clear();spriteById.Clear();
             if(types!=null)foreach(var t in types)if(t!=null)typeById[t.id]=t;
             if(types!=null&&sprites!=null)for(int i=0;i<Math.Min(types.Length,sprites.Length);i++)
@@ -528,10 +547,12 @@ namespace TiltedKnight.MapPreview
             placements.Clear();spatial.Clear();used.Clear();placedCount=0;
             if(rig!=null)rig.ResetPropsToBakedLayout();
             // The browser replaces props=[] before ScatterAgain()/seed rebuild.
-            // Keep the baked originals as a hidden fallback, not as a second live
-            // population underneath the newly generated placements.
+            // Hide the baked art and its separately-rooted contact shadows together;
+            // otherwise the old shadows remain floating beneath the new population.
             for(int i=0;i<bakedProps.Count;i++)
                 if(bakedProps[i]!=null) bakedProps[i].SetActive(false);
+            for(int i=0;i<bakedShadows.Count;i++)
+                if(bakedShadows[i]!=null) bakedShadows[i].SetActive(false);
         }
 
         void LateUpdate()
@@ -792,6 +813,13 @@ namespace TiltedKnight.MapPreview
 
         static double Distance(double x,double z,double px,double pz)
         {double dx=x-px,dz=z-pz;return Math.Sqrt(dx*dx+dz*dz);}
+
+        static long PropAnchorKey(float x,float z)
+        {
+            long ix=(long)Math.Round(x*1000.0,MidpointRounding.AwayFromZero);
+            uint iz=unchecked((uint)(int)Math.Round(z*1000.0,MidpointRounding.AwayFromZero));
+            return (ix<<32)^iz;
+        }
 
         static long CellKey(int x,int z){return ((long)x<<32)^(uint)z;}
 
