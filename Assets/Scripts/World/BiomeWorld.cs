@@ -80,7 +80,7 @@ namespace TiltedKnight.World
                 for (int wx = X0 + 8; wx < X0 + MapW; wx += 8)
                 {
                     int best = BiomeMix(wx, wz, weights);
-                    if ((float)weights[best] > .97f)
+                    if (weights[best] > .97)
                     {
                         sums[best, 0] += wx;
                         sums[best, 1] += wz;
@@ -98,7 +98,7 @@ namespace TiltedKnight.World
                         double px = cx + dx, pz = cz + dz;
                         if (px < X0 + 4 || pz < Z0 + 4 || px >= X0 + MapW - 4 || pz >= Z0 + MapH - 4) continue;
                         BiomeMix(px, pz, weights);
-                        double score = (float)weights[b] - Math.Sqrt(dx * dx + dz * dz) * .002;
+                        double score = weights[b] - Math.Sqrt(dx * dx + dz * dz) * .002;
                         if (score > bestScore) { bestScore = score; bx = px; bz = pz; }
                     }
                     biomeJumpPoints[b] = new[] { bx, bz };
