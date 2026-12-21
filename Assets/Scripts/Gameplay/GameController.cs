@@ -605,8 +605,7 @@ namespace TiltedKnight.Gameplay
                 if (!Mathf.Approximately(floorAngle, rig.pitch)) rig.SetFloorPitch(floorAngle);
                 if (!rig.linkFloorWall)
                 {
-                    float wallAngle = Sld("Wall angle", rig.wallPitch, 20f, 90f, "0");
-                    if (!Mathf.Approximately(wallAngle, rig.wallPitch)) rig.SetWallPitch(wallAngle);
+                    float wallAngle = Sld("Wall angle", rig.wallPitch, 10f, 90f, "0");                    if (!Mathf.Approximately(wallAngle, rig.wallPitch)) rig.SetWallPitch(wallAngle);
                 }
                 float distance = Sld("Distance", rig.dist, 16f, 150f, "0");
                 if (!Mathf.Approximately(distance, rig.dist)) { rig.dist = distance; rig.Apply(); }
@@ -1101,7 +1100,7 @@ namespace TiltedKnight.Gameplay
                 {
                     rig.SetFloorWallLinked(data.camera.linked);
                     rig.SetFloorPitch(Mathf.Clamp(data.camera.floorAngle, 20f, 90f));
-                    if (!data.camera.linked) rig.SetWallPitch(Mathf.Clamp(data.camera.wallAngle, 20f, 90f));
+                    if (!data.camera.linked) rig.SetWallPitch(Mathf.Clamp(data.camera.wallAngle, 10f, 90f));
                     rig.dist = Mathf.Clamp(data.camera.distance, 16f, 150f);
                 }
                 if (cam != null) cam.fieldOfView = Mathf.Clamp(data.camera.fov, 4f, 50f);
