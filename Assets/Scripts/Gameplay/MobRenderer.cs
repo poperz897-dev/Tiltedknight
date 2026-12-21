@@ -96,6 +96,8 @@ namespace TiltedKnight.Gameplay
         void LateUpdate()
         {
             if (world == null || cam == null) return;
+            // GameController assigns cam after AddComponent (Awake has already run).
+            if (rig == null) rig = cam.GetComponent<MapCameraRig>();
             EnsureTextures();
             // Mob sprites are screen-facing in the browser's wall camera, while their
             // ground shadows remain on the floor plane.
@@ -173,6 +175,19 @@ namespace TiltedKnight.Gameplay
             if (uv != null) m.SetUVs(0, uv);
             m.SetUVs(1,baseY);
             m.SetTriangles(t, 0); m.RecalculateBounds();
+        }
+
+        void OnDestroy()
+        {
+            if(body!=null)Destroy(body);
+            if(flash!=null)Destroy(flash);
+            if(bars!=null)Destroy(bars);
+            if(shadows!=null)Destroy(shadows);
+            if(matBody!=null)Destroy(matBody);
+            if(matFlash!=null)Destroy(matFlash);
+            if(matBars!=null)Destroy(matBars);
+            if(matShadows!=null)Destroy(matShadows);
+            if(white!=null)Destroy(white);
         }
     }
 }
