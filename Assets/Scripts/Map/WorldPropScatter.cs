@@ -744,13 +744,17 @@ namespace TiltedKnight.MapPreview
                 if(total<=0)continue;
                 double q=site.b*total;Choice chosen=choices[0];
                 for(int i=0;i<choices.Length;i++){q-=weights[i];if(q<=0){chosen=choices[i];break;}}
+                // WebPreview.registerWorldVariants() scales both the cutout sprite
+                // size and its footprint radius before any candidate-site spacing
+                // checks. Apply the 1.3 radius multiplier here, not only after acceptance.
+                double chosenRadius=chosen.radius*(Cutouts.Contains(chosen.id)?1.3:1);
                 bool ok=true;
                 Near(site.x,site.z,3.5,p=>{
                     double dx=p.x-site.x,dz=(p.z-site.z)*1.3;
-                    if(Math.Sqrt(dx*dx+dz*dz)<(p.radius>0?p.radius:1)+chosen.radius+.9)ok=false;
+                    if(Math.Sqrt(dx*dx+dz*dz)<(p.radius>0?p.radius:1)+chosenRadius+.9)ok=false;
                 });
                 if(!ok)continue;
-                Place(chosen.VariantId,chosen.id,site.x,site.z,chosen.k*(Cutouts.Contains(chosen.id)?CutoutScale:1),chosen.radius*(Cutouts.Contains(chosen.id)?1.3:1));
+                Place(chosen.VariantId,chosen.id,site.x,site.z,chosen.k*(Cutouts.Contains(chosen.id)?CutoutScale:1),chosenRadius);
             }
 
             int rendered=0;
