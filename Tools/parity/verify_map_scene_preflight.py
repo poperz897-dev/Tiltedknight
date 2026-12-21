@@ -167,7 +167,7 @@ def main() -> None:
         errors.append("The map builder must treat a failed scene save as a failed build.")
     if "float.IsNaN(data.cam.lookZ) || float.IsInfinity(data.cam.lookZ)" not in builder:
         errors.append("The full camera record must be checked for non-finite values.")
-    if "TK_MapVisualFix_v15_" not in builder:
+    if "TK_MapVisualFix_v16_" not in builder:
         errors.append("Existing generated scenes must run the current source-reference migration.")
     if not ("MoveGameObjectToScene(" in builder and "shadowRootObject, scene);" in builder):
         errors.append("A contact-shadow root created during additive migration must be moved into TK_Map.")
