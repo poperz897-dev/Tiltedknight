@@ -60,71 +60,50 @@ Shader "TiltedKnight/WorldPropTint"
                 return o;
             }
 
-            float3 RGBToHSL(float3 c)
+            // W3C/Canvas blend helpers. The browser applies these operations to
+            // sRGB canvas channels, so the fragment converts sampled linear texture
+            // values to sRGB before blending and back afterwards in Linear projects.
+            float Lum(float3 c) { return dot(c, float3(0.3, 0.59, 0.11)); }
+            float Sat(float3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+
+            float3 ClipColor(float3 c)
             {
-                float hi = max(c.r, max(c.g, c.b));
+                float l = Lum(c);
+                float n = min(c.r, min(c.g, c.b));
+                float x = max(c.r, max(c.g, c.b));
+                if (n < 0.0)
+                    c = l + ((c - l) * l) / max(0.00001, l - n);
+                if (x > 1.0)
+                    c = l + ((c - l) * (1.0 - l)) / max(0.00001, x - l);
+                return saturate(c);
+            }
+
+            float3 SetLum(float3 c, float l)
+            {
+                return ClipColor(c + (l - Lum(c)));
+            }
+
+            float3 SetSat(float3 c, float s)
+            {
                 float lo = min(c.r, min(c.g, c.b));
-                float d = hi - lo;
-                float l = (hi + lo) * 0.5;
-                float h = 0;
-                float s = 0;
-                if (d > 0.00001)
-                {
-                    s = d / max(0.00001, 1.0 - abs(2.0 * l - 1.0));
-                    if (hi == c.r) h = (c.g - c.b) / d + (c.g < c.b ? 6.0 : 0.0);
-                    else if (hi == c.g) h = (c.b - c.r) / d + 2.0;
-                    else h = (c.r - c.g) / d + 4.0;
-                    h /= 6.0;
-                }
-                return float3(h, s, l);
-            }
-
-            float HuePart(float p, float q, float t)
-            {
-                if (t < 0) t += 1;
-                if (t > 1) t -= 1;
-                if (t < 1.0/6.0) return p + (q - p) * 6.0 * t;
-                if (t < 1.0/2.0) return q;
-                if (t < 2.0/3.0) return p + (q - p) * (2.0/3.0 - t) * 6.0;
-                return p;
-            }
-
-            float3 HSLToRGB(float3 hsl)
-            {
-                if (hsl.y <= 0.00001) return hsl.zzz;
-                float q = hsl.z < 0.5 ? hsl.z * (1.0 + hsl.y) : hsl.z + hsl.y - hsl.z * hsl.y;
-                float p = 2.0 * hsl.z - q;
-                return float3(
-                    HuePart(p, q, hsl.x + 1.0/3.0),
-                    HuePart(p, q, hsl.x),
-                    HuePart(p, q, hsl.x - 1.0/3.0));
+                float hi = max(c.r, max(c.g, c.b));
+                if (hi - lo <= 0.00001) return float3(0,0,0);
+                return (c - lo) * (s / (hi - lo));
             }
 
             float3 ApplyTint(float3 baseColour, float4 tint, float mode, float amount)
             {
                 float3 blend = baseColour;
-                if (mode < 0.5) // canvas "color": use source hue/saturation, preserve destination luminance
-                {
-                    float3 a = RGBToHSL(baseColour);
-                    float3 b = RGBToHSL(tint.rgb);
-                    blend = HSLToRGB(float3(b.x, b.y, a.z));
-                }
-                else if (mode < 1.5) // canvas "saturation": preserve destination hue/luminance
-                {
-                    float3 a = RGBToHSL(baseColour);
-                    float3 b = RGBToHSL(tint.rgb);
-                    blend = HSLToRGB(float3(a.x, b.y, a.z));
-                }
-                else if (mode < 2.5) // screen
+                if (mode < 0.5) // Canvas "color": tint hue/saturation, preserve base luminosity
+                    blend = SetLum(tint.rgb, Lum(baseColour));
+                else if (mode < 1.5) // Canvas "saturation": preserve base hue, apply tint saturation
+                    blend = SetLum(SetSat(baseColour, Sat(tint.rgb)), Lum(baseColour));
+                else if (mode < 2.5) // Canvas "screen"
                     blend = 1.0 - (1.0 - baseColour) * (1.0 - tint.rgb);
-                else if (mode < 3.5) // multiply
+                else if (mode < 3.5) // Canvas "multiply"
                     blend = baseColour * tint.rgb;
-                else // hue
-                {
-                    float3 a = RGBToHSL(baseColour);
-                    float3 b = RGBToHSL(tint.rgb);
-                    blend = HSLToRGB(float3(b.x, a.y, a.z));
-                }
+                else // Canvas "hue": tint hue, preserve base saturation/luminosity
+                    blend = SetLum(SetSat(tint.rgb, Sat(baseColour)), Lum(baseColour));
                 return lerp(baseColour, blend, saturate(amount));
             }
 
@@ -132,9 +111,24 @@ Shader "TiltedKnight/WorldPropTint"
             {
                 fixed4 c = tex2D(_MainTex, i.uv) * i.color;
                 clip(c.a - 0.001);
-                if (_TintCount > 0.5) c.rgb = ApplyTint(c.rgb, _TintColor0, _TintMode0, _TintAlpha0);
-                if (_TintCount > 1.5) c.rgb = ApplyTint(c.rgb, _TintColor1, _TintMode1, _TintAlpha1);
-                if (_TintCount > 2.5) c.rgb = ApplyTint(c.rgb, _TintColor2, _TintMode2, _TintAlpha2);
+
+                float3 channels;
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    channels = c.rgb;
+                #else
+                    channels = LinearToGammaSpace(c.rgb);
+                #endif
+
+                if (_TintCount > 0.5) channels = ApplyTint(channels, _TintColor0, _TintMode0, _TintAlpha0);
+                if (_TintCount > 1.5) channels = ApplyTint(channels, _TintColor1, _TintMode1, _TintAlpha1);
+                if (_TintCount > 2.5) channels = ApplyTint(channels, _TintColor2, _TintMode2, _TintAlpha2);
+
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    c.rgb = channels;
+                #else
+                    c.rgb = GammaToLinearSpace(channels);
+                #endif
+
                 c.rgb *= c.a;
                 return c;
             }

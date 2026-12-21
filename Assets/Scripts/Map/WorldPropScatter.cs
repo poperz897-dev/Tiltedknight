@@ -208,7 +208,8 @@ namespace TiltedKnight.MapPreview
                 if(i<recipe.Length)
                 {
                     tintBlock.SetFloat("_TintMode"+i,recipe[i].mode);
-                    tintBlock.SetColor("_TintColor"+i,recipe[i].color);
+                    tintBlock.SetVector("_TintColor"+i,new Vector4(
+                        recipe[i].color.r,recipe[i].color.g,recipe[i].color.b,recipe[i].color.a));
                     tintBlock.SetFloat("_TintAlpha"+i,recipe[i].alpha);
                 }
                 else
