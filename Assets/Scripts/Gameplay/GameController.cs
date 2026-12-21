@@ -376,6 +376,7 @@ namespace TiltedKnight.Gameplay
                 PlayerController candidate = GetComponent<PlayerController>();
                 if (candidate != null && candidate.isActiveAndEnabled) player = candidate;
             }
+            bool typing = rig != null && rig.keyboardBlocked;
             if (player != null) player.EnsureWorld();
             if (W == null)
             {
@@ -391,7 +392,6 @@ namespace TiltedKnight.Gameplay
                 Vector2 logicalPosition = rig.NavigationPosition;
                 W.plX = logicalPosition.x;
                 W.plZ = logicalPosition.y;
-                bool typing = rig.keyboardBlocked;
                 if (!typing)
                     W.Move(System.Math.Min(.05, (double)Time.unscaledDeltaTime),
                         Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
